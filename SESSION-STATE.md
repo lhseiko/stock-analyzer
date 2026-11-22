@@ -1371,3 +1371,13 @@
 - **3 项全量失败核实为既有、与本轮零交集（未擅改）**：emotion_learning_health 两个假记录文件守卫从未创建；swallow_catch 清单除行号外与 HEAD 逐行一致（历史基线 138 vs 140 未收编）；valuation_huaan 8.4 评级断言（未碰其源码）。
 - **升版**：`APP_VERSION` / 全站 `?v=` / `WATCH_VERSION` → `20261121e`。
 - **状态**：本地改动完成，未 commit / 未 push / 未三端同步；当前 3005 旧进程需重启 + Ctrl+F5 硬刷新验收；等用户「同步」指令。
+
+## 11-21 三端同步：#033~#039 周榜体系重构（用户明确「同步」）
+
+- **指令依据**：用户 11-21 明确输入「同步」，按 `stock-analyzer-sync` 仪式执行；非 agent 自行动作。
+- **提交前核验**：`git status --short` 47 文件（38 改 + 9 新）；根目录无 `_tmp_*`/`_probe_*`/`_test_*` scratch、无 `*.log`、无 `scripts/__pycache__`；密钥扫描 `sk-`/`api_key`/`password`/`secret` 零命中；`APP_VERSION = 20261121e`、`WATCH_VERSION = 20261121e`、全站 57 处 `?v=20261121e` 三处一致。
+- **本地 commit**：`2a1a26d` — `feat: 11-21 周榜体系重构（#033~#039，APP_VERSION 20261121e）`，47 文件，+1175/-164，commit message 按 #033/#035/#036/#037/#038/#039 分节。
+- **GitHub push**：SSH `0b46bcf..2a1a26d master -> master`；push 后 `git ls-remote origin master` 与本地 HEAD 同为 `2a1a26dc1d43dad2d6e609e367e1cb11bc4679a7`，未出现静默不生效。
+- **克隆端**：`D:/ai agent/2026-09-05-13-22-15` 从本地仓 `git fetch "D:/stock analyzer/stock-analyzer" master` + `git reset --hard FETCH_HEAD`，HEAD 同为 `2a1a26d`，工作树干净。
+- **三端终裁**：LOCAL / GITHUB / CLONE 三者 `git rev-parse HEAD` 全等 `2a1a26dc1d43dad2d6e609e367e1cb11bc4679a7`；14 个关键文件（server.js、index.html、style.css、homeHotTopics.js、marketEmotionWatch.js、hotTopicsWeekly 8 个模块、test_source_health.js）EOL 归一化后逐字节一致。
+- **同步后状态**：代码三端已同步；本条 WAL 留痕待再次 commit/push/克隆端 pull 收口。3005 仍为旧进程，用户需重启 + Ctrl+F5 硬刷新验收：首页只剩一张自动周榜、人工入口消失、每行有「独立话题」标注、健康与基线提示正确。
