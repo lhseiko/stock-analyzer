@@ -103,3 +103,9 @@
 - 「需网络」：脚本内出现 axios/http/https/fetch/request 等外呼；「起服务」：spawn/fork server.js 或引用 child_process；「重IO」：直接读写 `data/` 大目录。
 
 > 20261111a 补记：新增 `scripts/analyze_techface.js`（一次性只读归因诊断，非回归防线，按需手动跑）与 `scripts/migrate_techface_dir_schema.js`（一次性口径迁移，幂等，已完成迁移并留备份 `data/tech-face-backup-20261111a/`）。`test_tech_accuracy.js` 断言随 normalizeDir 口径变更同步（34/34）。
+
+> 20261121a 补记（任务卡 #029）：新增 `test_social_pulse.js`，覆盖人工样本解析/去重、同来源链接防重复计数、作者可选与缺失时留空、跨平台互动统计、AI 分簇校验、92 板块与细分赛道映射、7 天基线、历史缓存、CSV 安全和首页接线，36 项；全程模拟 LLM + 项目外临时数据目录，零网络、零生产写入。
+
+> 20261121c 补记（任务卡 #033）：新增 `test_hot_topics_score.js`，覆盖可用指标重分配（缺 B 不补 0）、A/D 与 B/E 单轨道回退、7 平台覆盖与 challenge 部分成功仍计覆盖、score/rawScore 审计分离、前端覆盖标识，54 项；纯离线 `computeWeekly`，零网络。
+>
+> 20261121d 补记（任务卡 #032）：`test_hot_topics_score.js` 扩到 63 项，新增“可计分 / 仅信号 / 待授权”三态断言：淘股吧公开首页只算 signal 不计分、微博/小红书/抖音为 needs_auth、`available` 与 `scored` 同口径、页面与脚注三态文案；仍为纯离线测试。

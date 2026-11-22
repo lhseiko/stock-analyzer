@@ -1358,3 +1358,16 @@
 - **同步**：本地 SSH push `2f7dad4..ad9fd5e` 成功并核对远端已更新；克隆端走「从本地仓 fetch + reset --hard FETCH_HEAD」（HTTPS 被拦）。
 - **校验**：三端 hash 全等 `ad9fd5e73dc13fe3e494d654ec542a27000dd8bf`（本地 = GitHub origin = 克隆端）；13 个关键文件（含 capitalCharts.js / deepSummary.js / cache.js / aiRoutes.js / deepCharts.js / 两守卫 / SESSION-STATE.md）EOL 归一化后逐字节一致。
 - **说明**：当前 3005 仍为旧进程，用户需重启 + Ctrl+F5 硬刷新验收新卡片；data/ 与克隆端无该目录属 gitignore 正常。
+
+## 11-21 15:5x 任务卡 #034~#038：周榜三件核心事（本地完成，未同步）
+
+- **用户裁决**：#034 决策卡选推荐 **1A+2A+3A** = 不接授权源（接受 3/7 上限）+ 彻底取消人工入口 + 话题量能并入周榜只标注不改排序；随后逐卡执行 #035~#038。
+- **前提核实**：8 条诊断逐条对码属实；挂的 6 个金融技能是按需抓取工具、非每日定时采集器，小红书/微博为反爬限制平台 → 无法把 3/7 变可计分，认证实。
+- **#035 取消人工入口**：删首页两页签/粘贴框/格式帮助、后端 4 个 `/api/ai/social-pulse/*` 接口、`sp-*` CSS 样式块；删 7 个今天新建未提交的人工轨道文件（socialPulseStore / ai/socialPulse / socialPulse.js / test_social_pulse / 2 docs / probe 脚本 / taskcard）。
+- **#036 双轨合并**：新增 `lib/hotTopicsWeekly/topics.js` —— 从 a.posts（本周已聚合去重社区帖）用词典法确定性提炼话题（6 类：资金异动/业绩财报/涨价周期/政策题材/科技主线/情绪博弈），只挂 row.topics 展示、不进 A/B/D/E 计分、不改排序；前端 rowHtml 加「独立话题」标注（含样本/作者数、词典法误差提示）；无样本显示「样本不足，未提炼」。
+- **#037 同覆盖集基线**：`sources.js` 产出 coverageKey（可计分平台 id 排序拼接）；新增 `baseline.js::compareSameCoverage` —— 只有 coverageKey 完全相同才比，不同/旧格式/无存档一律 comparable=false 如实标注；index.js 读上周存档写 report.baseline，存档补 coverageKey + 完整 rows；前端显示可比统计或不可比原因。
+- **#038 源健康台账**：新增 `sourceHealth.js::updateHealth` —— 5 源状态按日去重落盘 `data/hotTopics/source-health.json`，算连续失败天数，≥3 天告警 + 降级提示（不静默用旧数据冒充当日）；index.js 接线 report.health，前端告警文案。
+- **验证**：新守卫 topics 24/24 + baseline 19/19 + sourceHealth 17/17；相关守卫（score 63 / merge 26 / xueqiu 60 / consistency 11 / stale_fix 6 / dashboard 52 / cache_bust 3 / emotion_watch 82）全绿；全量 `--quick` **157/160**（跳过 16 需网络）。真实数据实跑：92 行全有话题标注、半导体「科技主线12帖」、榜单仍按综合分降序；隔离实例 3099 实测接口 ok:true、台账落盘 1 天、baseline 如实返回「上周旧格式不可比」。
+- **3 项全量失败核实为既有、与本轮零交集（未擅改）**：emotion_learning_health 两个假记录文件守卫从未创建；swallow_catch 清单除行号外与 HEAD 逐行一致（历史基线 138 vs 140 未收编）；valuation_huaan 8.4 评级断言（未碰其源码）。
+- **升版**：`APP_VERSION` / 全站 `?v=` / `WATCH_VERSION` → `20261121e`。
+- **状态**：本地改动完成，未 commit / 未 push / 未三端同步；当前 3005 旧进程需重启 + Ctrl+F5 硬刷新验收；等用户「同步」指令。

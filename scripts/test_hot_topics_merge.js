@@ -146,10 +146,11 @@ console.log('\n§6 两源皆无数据 → 降级权重');
   const res = computeWeekly(boards, dailies, cfg());
   eq('degradeMode', res.meta.degradeMode, true);
   eq('communitySrcOkDays 全 0', res.meta.communitySrcOkDays, { em: 0, ths: 0 });
-  eq('weightsUsed = 降级权重', res.meta.weightsUsed, { A: 0.8, D: 0.2 });
   const r = rowOf(res);
   ok('降级下仍有榜单行（舆情 A 支撑）', !!r, res.rows);
   if (r) eq('A_raw（归属快讯 1 条）', r.A.raw, 1);
+  if (r) eq('行内 weightsUsed = 降级权重', r.weightsUsed, { A: 0.8, D: 0.2 });
+  eq('meta.weightsUsed 仍为全指标权重（兼容旧调用方）', res.meta.weightsUsed, { A: 0.4, B: 0.4, D: 0.1, E: 0.1 });
 }
 
 console.log('\n──────────────');
