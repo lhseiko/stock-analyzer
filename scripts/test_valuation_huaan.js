@@ -6,6 +6,24 @@
 const path = require('path');
 const fs = require('fs');
 process.chdir(path.join(__dirname, '..'));
+
+// 20261122 #043：本守卫的期望值写定于 2026-10-29（当时各项成熟度：PB绿/SOTP黄/PE绿、
+// 权重 0.45/0.45/0.10、置信度 55）。模型按「今天」计算契约期差，日期一走就漂移：
+// A层长鑫行情日期周末期差 2 天 > 容忍 1 天转红，C层参数快照 75 天 > 容忍 60 天转红，
+// 导致 SOTP 黄→红、权重与置信度随之变化，断言把时间漂移误判为逻辑回归。
+// 这里只在测试进程内冻结日期基准到编写日，不写 data/valuation/600909.json，
+// 避免并发全量测试读写同一份配置；显式传参的 new Date('YYYY-MM-DD') 仍按真实值解析。
+const REAL_DATE = Date;
+const FROZEN_MS = new REAL_DATE('2026-10-29T12:00:00+08:00').getTime();
+class FrozenDate extends REAL_DATE {
+  constructor(...args) {
+    if (args.length === 0) super(FROZEN_MS);
+    else super(...args);
+  }
+  static now() { return FROZEN_MS; }
+}
+global.Date = FrozenDate;
+
 const m = require('../lib/valuation/huaan600909.js');
 
 let pass = 0, fail = 0;
@@ -148,7 +166,9 @@ console.log('===== 5. run 集成（零网络注入三季报 mock + 现价 6.87�
   ok('8.1 structureRows 六行齐备（①×2/②/③/④/⑤）', sr.length === 6 && /① 分项目标价拆解/.test(sr[0].label) && /① 结构贡献/.test(sr[1].label) && /② 评级口径说明/.test(sr[2].label) && /③ 影子股溢价提示/.test(sr[3].label) && /④ 置信度说明/.test(sr[4].label) && /⑤ PB口径提示/.test(sr[5].label));
   ok('8.2 分项拆解含三法+折扣30%+长鑫贡献元/股', /PB法.*SOTP法.*PE法/.test(sr[0].value) && /折扣 30% 保守口径/.test(sr[0].value) && /元\/股/.test(sr[0].value));
   ok('8.3 结构贡献=中枢主要由SOTP贡献+PB价值底', /SOTP 贡献/.test(sr[1].value) && /价值底/.test(sr[1].value));
-  ok('8.4 评级口径说明（现价低于下限→持有/中性+买入观察区提示）', /持有\/中性/.test(sr[2].value) && /买入触发线.*下限×0.9/.test(sr[2].value) && /买入观察区/.test(sr[2].value) && sr[2].value.includes('低于区间下限'));
+  // 20261122 #042：源码两个分支都完整给出评级口径，断言只认「低于区间下限」会把
+  // 现价落在区间内的正常情形误判为失败。改为两个分支二选一，三档评级与触发线约束不放宽。
+  ok('8.4 评级口径说明（低于下限 / 处于区间内两分支均须含三档口径+买入触发线+买入观察区）', /持有\/中性/.test(sr[2].value) && /买入触发线.*下限×0.9/.test(sr[2].value) && /买入观察区/.test(sr[2].value) && (/低于区间下限/.test(sr[2].value) || /处于区间\s*\[/.test(sr[2].value)));
   ok('8.5 影子股溢价提示（长鑫−20%敏感性确定性传导）', /持股溢价/.test(sr[3].value) && /−20%/.test(sr[3].value) && /权重 45% 传导/.test(sr[3].value) && /综合中枢.*→ 约/.test(sr[3].value));
   ok('8.6 置信度说明（55%构成+红档降级路径）', /55%/.test(sr[4].value) && /绿色方法权重占比/.test(sr[4].value) && /红档.*60% 以下/.test(sr[4].value));
   ok('8.7 PB口径提示（双口径现值+合理PB口径无关+关系不变）', /含其他权益工具口径/.test(sr[5].value) && /普通股BPS/.test(sr[5].value) && /不随BPS口径变化/.test(sr[5].value) && /相对关系不变，结论稳健/.test(sr[5].value));

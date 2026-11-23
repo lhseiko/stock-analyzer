@@ -109,8 +109,8 @@ const HomeHotTopics = (() => {
       ? '<div class="htw-notice">🔄 后台正在重新采集今日数据，本列表先用已保存数据计算；完成后自动更新。</div>'
       : '';
     const coverageHtml = cov && cov.degraded
-      ? `<div class="htw-notice htw-notice-warn">⚠️ 本周社交平台覆盖：${covDetail}，未计分：${escapeHtml(covMissing)}。未计分平台不补 0、不进入计分分母；历史比较只在相同覆盖集合下有效。</div>`
-      : (cov ? `<div class="htw-notice">本周社交平台覆盖：${covDetail}，未计分：${escapeHtml(covMissing)}。</div>` : '');
+      ? `<div class="htw-notice htw-notice-warn">⚠️ 本周数据源覆盖：${covDetail}，未计分：${escapeHtml(covMissing)}。未计分平台不补 0、不进入计分分母；历史比较只在相同覆盖集合下有效。</div>`
+      : (cov ? `<div class="htw-notice">本周数据源覆盖：${covDetail}，未计分：${escapeHtml(covMissing)}。</div>` : '');
     const degradeHtml = degrade
       ? '<div class="htw-notice htw-notice-warn">⚠️ 社区讨论通道（东方财富股吧 + 同花顺讨论）本周均不可用，社区类指标(B/E)缺失，当前只按可用 A/D 计分（A×0.8+D×0.2；D 也缺失时仅 A）。</div>'
       : '';

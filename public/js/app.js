@@ -1341,7 +1341,6 @@ const App = {
     // 顶部胶囊不再重复同一句话（截图实测同屏两次）。胶囊只承载总分 / 短期倾向 / 熔断。
     if (data.circuit) html += `<span class="tp-status-z">⛔ 极端行情熔断</span>`;
     html += `</div>`;
-    html += `<button class="tp-detail-toggle" data-action="toggle-tp-detail">${detailOpen ? '▾ 隐藏详情' : '▸ 展开详情'}</button>`;
 
     // —— §十 最终输出：六行结论（始终可见）——
     const line = (k, v, cls) => `<div class="tp-emo-line"><span class="tp-emo-k">${k}</span><span class="tp-emo-v ${cls || ''}">${v}</span></div>`;
@@ -1359,6 +1358,9 @@ const App = {
     const plainSummary = this._emoPlainSummary(data);
     if (plainSummary) html += line('因子归纳', this._dirColorize(plainSummary));
     html += `</div>`;
+    // 20261122b #046：「展开详情」移到因子归纳下方——结论读完再决定是否展开，避免视线从胶囊回跳。
+    // 间距沿用 .tp-emo-lines 的 margin-bottom:12px 与按钮自身 margin-bottom:10px，CSS 零改动。
+    html += `<button class="tp-detail-toggle" data-action="toggle-tp-detail">${detailOpen ? '▾ 隐藏详情' : '▸ 展开详情'}</button>`;
 
     // 20261025p：删除「情绪因子明细 / 宽基 ETF 申赎」页签——ETF 明细改独立网页 /etf-flow.html，
     // 因子卡片内按钮直达（open-etf-page），首页卡片回归单视图，保持排版对称。

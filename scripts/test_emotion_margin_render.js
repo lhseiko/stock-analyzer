@@ -115,6 +115,9 @@ const mkEl = () => ({
   ok(/融资 \/ 融券各占本卡 50% 权重/.test(html), '卡内显示 splitNote 平分权重说明');
   ok(/tp-emo-info/.test(html), '保留 T+1 例行披露 / 口径信息条');
   ok(/因子归纳/.test(html), '[#015] 结论区渲染「因子归纳」一行');
+  const iFactorLine = html.indexOf('因子归纳');
+  const iToggleBtn = html.indexOf('tp-detail-toggle');
+  ok(iFactorLine >= 0 && iToggleBtn > iFactorLine, '[#046] 展开详情按钮位于因子归纳下方');
   // [20261116b 补] 卡片文案去歧义：权重/计入总分分开写，指数势头改「收盘」并补 MA20 与近 5/20 日涨跌
   ok(/本卡权重/.test(html) && !/净权重/.test(html), '因子卡用「本卡权重 + 计入总分」，不再出现「净权重」');
   const imF = data.factors.find(f => f.key === 'indexMomentum');

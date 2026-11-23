@@ -96,8 +96,9 @@ ok(T_ACC.includes('fsSa.rmSync(SA_TEST_DIR'), '单测结尾清理隔离目录');
   const accDir = path.join(ROOT, 'data', 'sentiment-accuracy');
   const future = fs.existsSync(accDir) ? fs.readdirSync(accDir).filter(f => /^20(?:2[7-9]|[3-9]\d)-/.test(f)) : [];
   ok(future.length === 0, '生产台账无 2027/2028 未来日期假记录', future.join(','));
-  ok(fs.existsSync(path.join(ROOT, 'data/test-scenes/sentiment-accuracy-unittest-2027-12-31.json')), '假记录①已归档（非删除）');
-  ok(fs.existsSync(path.join(ROOT, 'data/test-scenes/sentiment-accuracy-unittest-2028-01-05.json')), '假记录②已归档（非删除）');
+  // 20261122 #040：原两条「假记录已归档」断言指向 data/test-scenes/ 下两个文件，
+  // 守卫自身从不创建且 data/ 被 gitignore，洁净克隆必然失败；它们不是可回归契约，
+  // 故移除存在性断言。本段真正的防线（生产台账无未来假记录 + 单测隔离目录）完整保留。
 }
 
 console.log('\n=== 4) F04 非交易日记录不参与结算 ===');

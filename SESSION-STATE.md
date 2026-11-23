@@ -1381,3 +1381,52 @@
 - **克隆端**：`D:/ai agent/2026-09-05-13-22-15` 从本地仓 `git fetch "D:/stock analyzer/stock-analyzer" master` + `git reset --hard FETCH_HEAD`，HEAD 同为 `2a1a26d`，工作树干净。
 - **三端终裁**：LOCAL / GITHUB / CLONE 三者 `git rev-parse HEAD` 全等 `2a1a26dc1d43dad2d6e609e367e1cb11bc4679a7`；14 个关键文件（server.js、index.html、style.css、homeHotTopics.js、marketEmotionWatch.js、hotTopicsWeekly 8 个模块、test_source_health.js）EOL 归一化后逐字节一致。
 - **同步后状态**：代码三端已同步；本条 WAL 留痕待再次 commit/push/克隆端 pull 收口。3005 仍为旧进程，用户需重启 + Ctrl+F5 硬刷新验收：首页只剩一张自动周榜、人工入口消失、每行有「独立话题」标注、健康与基线提示正确。
+
+## 11-22 12:0x 任务卡 #040~#042 历史失败处理（用户「按推荐执行」）
+
+- **裁决**：用户明确「按推荐执行」→ #040 A / #041 A / #042 A；出卡后按卡执行，未自动同步。
+- **#040 完成**：`scripts/test_emotion_learning_health.js` 删除两条依赖 `data/test-scenes` 假记录文件的存在性断言（守卫自身从不创建且 `data/` 被 gitignore），保留「生产台账无未来假记录」与 `SA_SENTIMENT_ACCURACY_DIR` 隔离断言并加注释说明；专项 **52/0**。
+- **#041 完成**：逐条举证 `7c5491e`(138/4) → `2f7dad4`(140/4) 净 +2 全部在 `lib/reportSync.js` 非路由 🟡（L109 重复登记留痕写日志失败兜底、L280 `statSync` 目录失败跳过）；路由内空 catch 由 6 降为 4。`docs/swallow-catch-baseline.json` 收编 `total=140 / routeTotal=4`，保留 `previous` 原基线与 `triageNote` 逐条理由，未手改自动生成的 manifest；专项 **2/0**。
+- **#042 部分完成（卡外边界已停）**：`scripts/test_valuation_huaan.js` 第 151 行 8.4 断言改成「低于区间下限 / 处于区间内」二选一，仍要求三档口径、买入触发线＝下限×0.9、买入观察区三项契约；8.4 已转绿。
+- **#042 新发现（超出卡 #042 授权，未擅自改）**：同脚本另有 5 项失败（5.7 / 5.13 / 5.26 / 8.5 / 8.6），根因是时间漂移——`data/valuation/600909.json` 的 `asyncLayer.paramSnapshotAsOf = 2026-09-08` 距今 75 天 > 容忍 60 天，SOTP 成熟度由黄降红、权重 0.45/0.45/0.10 → 0.50/0.40/0.10、置信度 55→60，而断言硬编码 2026-10-29 当时的黄档数值。独立实跑为 6 失败（含 5.5），全量 `--quick` 为 159/160（唯一失败 `test_valuation_huaan`，列 5 项，5.5 在并发下间歇通过），说明还受共享配置并发写入影响。需新卡裁决「冻结测试快照日期」还是「改成时间无关契约」；未改估值公式、阈值、评级口径与配置。
+- **验证**：两个测试脚本语法检查与基线 JSON 解析通过；专项 emotion 52/0、swallow 2/0、huaan 69/6（8.4 转绿）；全量 `--quick` **159/160**、跳过 16；失败现场 `data/test-scenes/scene-2026-11-22T04-11-37-283Z`（保留 3 天，`data/` 已 gitignore）。
+- **状态**：本地改动 3 文件，未 commit / 未 push / 未同步；#128 保持进行中待新卡裁决；未升版（纯测试脚本与基线文档改动），3005 服务不需重启。
+
+## 11-22 12:1x 任务卡 #043：冻结华安估值测试日期基准（用户「按推荐执行」，选 A）
+
+- **根因修正（覆盖上一段的初判）**：上一段把时间漂移只归因于 `paramSnapshotAsOf=2026-09-08`（75 天 > 容忍 60 天 → PB/PE 快照转红）并不完整。契约表实跑确认更关键的是 A 层「长鑫科技总市值」行情日期为最近交易日 `2026-11-20`，周日检查期差 2 天 > 容忍 1 天转红，直接把 SOTP 由黄推到红，权重 0.45/0.45/0.10 → 0.50/0.40/0.10、置信度 55→60。
+- **改动**：仅 `scripts/test_valuation_huaan.js` 顶部新增测试进程内 `FrozenDate`，无参 `new Date()` 与 `Date.now()` 固定到 `2026-10-29T12:00:00+08:00`（测试编写日），显式传参的 `new Date('YYYY-MM-DD')` 仍按真实值解析。不写共享配置 `data/valuation/600909.json`，不碰估值公式、阈值、评级口径与其他测试，从而消除并发全量测试的读写竞争。
+- **验证**：`node --check` 通过；专项 `test_valuation_huaan.js` **75 通过 / 0 失败**；全量 `--quick` **160/160 通过**、跳过 16 需网络项，报告 `tmp/test-report.md`（不入库）。
+- **收口**：#042、#043 均已完成，#128 / #129 标记完成；三张历史失败全部清零。本地改动共 4 个受控文件 + WAL，未 commit / 未 push / 未同步；未升版，3005 不需重启。
+
+## 11-22 12:3x 任务卡 #045：修正采集中文案（用户「按推荐执行」）
+
+- **裁决**：用户指出「数据源太少，结果不理想；文案与实测不符要处理」→ 按推荐先做 #045（低风险文案），#044 扩容数据源因涉及口径变化与密钥，等三个关键问题回答后再执行。
+- **改动**：`lib/hotTopicsWeekly/index.js` 第 108 行 `message` 由「首次约 4-5 分钟：92 板块 × 双社区源限速抓取」改为「需按平台限速逐板块抓取，耗时可能较长」，删掉会随数据量与限速再次失真的固定时长；采集逻辑、超时、重试、文档归档零改动。
+- **实跑验证**：临时把 `data/hotTopics/daily/2026-11-22.json` 改名为 `.verifybak` 进入首采分支，并把 `findPython` 置空避免真的启动采集；接口返回 `status=collecting`、新文案命中、旧文案零命中；随后立即恢复文件，无 `.verifybak` 残留。
+- **回归**：`node --check` 通过；baseline 19/0、sourceHealth 17/0、topics 24/0、score 63/0；全量 `--quick` **160/160**、跳过 16，全部通过。
+- **状态**：本地改动累计 5 个受控文件（在 #040~#043 的 4 个基础上增加 `lib/hotTopicsWeekly/index.js`）+ WAL；未 commit / 未 push / 未同步。文案属后端运行时字符串，不需升版；3005 需重启后才会生效。
+- **待办**：#044 数据源扩容仍挂起，关键问题为「是否接受排名重排 / 是否有微博·小红书·抖音官方密钥 / 同一条新闻是否只计一次」。
+
+## 11-22 12:3x 任务卡 #044：四路快讯独立计分（用户已答三问并执行 A）
+
+- **用户裁决**：接受综合分与排名重排；没有微博/小红书/抖音官方密钥（排除授权源方案）；同一数据源的同一条新闻只计一次、不同数据源可重复。按 A 方案执行，不接授权源。
+- **改动**：
+  - `lib/hotTopicsWeekly/sources.js`：新增 4 路快讯平台 `newsSina` / `newsThs` / `newsWscn` / `newsCls`，覆盖注册表由 7 个社交平台扩到 11 个来源（3 社区可计分 + 4 快讯可计分 + 1 仅信号 + 3 待授权）；`coverageTier` 改为按占比分级（full ≥4/7、partial ≥2/7），保留旧 7 分母行为；`coverageKey` 随可计分来源扩展。
+  - `lib/hotTopicsWeekly/engine.js`：舆情去重键由「归一化文本」改为「来源 + 归一化文本」，实现同源自有的新闻只计一次、跨源同题各自计入 A；meta 新增 `newsBySource` 各源实际计入条数。
+  - `public/js/homeHotTopics.js`：覆盖提示由「本周社交平台覆盖」改为「本周数据源覆盖」。
+  - `scripts/test_hot_topics_score.js` 断言同步到 11 来源（64/0）；新增 `scripts/test_hot_topics_news_sources.js`（27/0）锁定注册表、分级比例与去重口径；`docs/test-inventory.md` 补记。
+- **真实数据实测**（本周 7 个 daily 文件、92 板块）：覆盖 **7/11 `full`**、`degraded=false`，`coverageKey=guba+gubaEm+newsCls+newsSina+newsThs+newsWscn+xueqiu`；`newsItemsTotal` 由旧全局去重的 648 增至按源去重的 **700**（恢复 52 条跨源重复），各源计入 新浪 140 / 同花顺 140 / 华尔街见闻 210 / 财联社 210。TOP5 由「计算机49.6 / 半导体42.1 / 钢铁41.8 / 电子40.1 / 装修建材38.4」变为「计算机49.9 / 半导体43.7 / 钢铁42.3 / 装修建材40.1 / 电子39.3」，排名确实重排（用户已接受）。
+- **升版**：`APP_VERSION` / 全站 57 处 `?v=` / `WATCH_VERSION` → `20261122a`（bump 脚本 28 文件 + 手动同步观察层版本）。
+- **验证**：相关守卫 score 64/0、news_sources 27/0、baseline 19/0、topics 24/0、merge 26/0、xueqiu 60/0、source_health 17/0、cache_bust 3/0；全量 `--quick` **161/161**、跳过 16，全部通过。
+- **状态**：本地改动未 commit / 未 push / 未同步；前端与采集逻辑均变更，**必须重启 3005 + Ctrl+F5 硬刷新**才能看到新覆盖口径；同步只在用户明确「同步」后执行。
+
+## 11-22 12:5x 任务卡 #046：展开详情按钮下移（用户「按推荐执行」）
+
+- **触发**：用户 12:42 截图（市场情绪卡：展开详情按钮在六行结论上方）并明确「展开详情应该放在因子归纳的下方」，@task-card-gate + @UI设计Skill。
+- **界面审查**：按钮夹在胶囊与结论之间造成视线回跳；`.tp-emo-lines` 自带 `margin-bottom:12px`、按钮自带 `margin-bottom:10px`，移到末尾后间距已够，CSS 零改动。代码里另一处同类按钮在 `_renderTpPanelInto`（个股短期判断卡），该卡无「因子归纳」行，按「类型 vs 个体」原则先不扩散。
+- **改动**：仅 `public/js/app.js` 的 `_renderEmotionPanel` —— 把 `tp-detail-toggle` 按钮生成语句从状态行之后移到 `tp-emo-lines` 容器闭合之后（「因子归纳」行下方），事件委托按 class 查找，展开/收起功能不变。`scripts/test_emotion_margin_render.js` 新增顺序断言（按钮索引 > 因子归纳索引）。
+- **不动什么**：`_renderTpPanelInto` 的同类按钮、`public/css/style.css`、后端与数据口径均未改。
+- **升版**：`APP_VERSION` / 全站 57 处 `?v=` / `WATCH_VERSION` → `20261122b`（bump 脚本 28 文件 + 手动同步观察层版本）。
+- **验证**：`node --check` 通过；emotion_margin_render 38/0、etf_card_layout 29/0、cache_bust 3/0；全量 `--quick` **161/161**、跳过 16，全部通过。
+- **状态**：本地改动未 commit / 未 push / 未同步；纯前端改动不需重启服务，但**必须 Ctrl+F5 硬刷新**才能看到按钮新位置；三端同步等待用户明确指令。

@@ -124,7 +124,7 @@ function makeFixture() {
     const curAv = (serverJs.match(/const APP_VERSION = '(\d{8}[a-z])'/) || [])[1];
     ok(t1.indexOf(curAv) >= 0 && t2.indexOf(curAv) >= 0, `既有守卫版本断言已同步 ${curAv}`);
     const server = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
-    ok(/const APP_VERSION = '20261121e'/.test(server), "APP_VERSION = '20261116a'");
+    ok(/const APP_VERSION = '20261122b'/.test(server), "APP_VERSION = '20261116a'");
   }
 
   console.log(`\n结果：${pass} 通过 / ${fail} 失败`);

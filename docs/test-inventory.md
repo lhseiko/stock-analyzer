@@ -109,3 +109,5 @@
 > 20261121c 补记（任务卡 #033）：新增 `test_hot_topics_score.js`，覆盖可用指标重分配（缺 B 不补 0）、A/D 与 B/E 单轨道回退、7 平台覆盖与 challenge 部分成功仍计覆盖、score/rawScore 审计分离、前端覆盖标识，54 项；纯离线 `computeWeekly`，零网络。
 >
 > 20261121d 补记（任务卡 #032）：`test_hot_topics_score.js` 扩到 63 项，新增“可计分 / 仅信号 / 待授权”三态断言：淘股吧公开首页只算 signal 不计分、微博/小红书/抖音为 needs_auth、`available` 与 `scored` 同口径、页面与脚注三态文案；仍为纯离线测试。
+>
+> 20261122a 补记（任务卡 #044）：新增 `test_hot_topics_news_sources.js` 27 项，锁定 11 来源注册表（3 社区 + 4 快讯 + 1 信号 + 3 待授权）、按占比分级（full ≥4/7、partial ≥2/7，旧 7 口径不回退）、同源同题只计一次且跨源同题可重复、`newsBySource` 计数与前端「数据源覆盖」标签；`test_hot_topics_score.js` 同步扩到 64 项，覆盖 7/11 full 与 6/11 partial 的降级标记。两者均为纯离线 `computeWeekly`，零网络。

@@ -34,13 +34,20 @@ function cfg() {
 }
 const B = 'BK0001';
 function P(id, title) { return { id, title, clicks: 0, comments: 0, pinned: 0 }; }
-function news(items) { return { status: 'ok', items: items || [] }; }
+const NEWS_SOURCES = ['新浪财经', '同花顺', '华尔街见闻', '财联社'];
+function news(items) {
+  // 不传 items 时默认四路快讯各一条（#044），显式传数组时保留调用方控制。
+  const arr = items === undefined
+    ? NEWS_SOURCES.map(source => ({ title: '甲板块迎来利好 大涨', text: '甲板块迎来利好 大涨', source }))
+    : (items || []).map(x => Object.assign({ source: '新浪财经' }, x));
+  return { status: 'ok', items: arr };
+}
 function guba(posts, count) { return { status: 'ok', boards: posts == null ? {} : { [B]: { bar_name: '甲板块', count: count == null ? 10 : count, posts } } }; }
 function gubaEm(posts) { return { status: 'ok', boards: posts == null ? {} : { [B]: { bar_name: '甲板块', count: 9, posts } } }; }
 function xq() { return { status: 'ok', rows: 1000, count: 1, boards: { [B]: { score: 90, topStock: '甲股份', topRank: 8, hits: 2, stocks: [] } } }; }
 function daily(over) {
   const data = {
-    news: news([{ title: '甲板块迎来利好 大涨', text: '甲板块迎来利好 大涨' }]),
+    news: news(),
     guba: guba([P('t1', '甲板块 看多 大涨 涨停')], 10),
     gubaEm: gubaEm([P('e1', '甲板块 看多 大涨')]),
     market: { status: 'ok', rows: [] },
@@ -105,33 +112,34 @@ console.log('\n§3 单轨道回退权重');
 }
 
 // ============ §4 覆盖注册表：可计分/仅信号/待授权三态 ============
-console.log('\n§4 7 平台覆盖注册表：缺失平台不补 0');
+console.log('\n§4 11 来源覆盖注册表：缺失来源不补 0');
 {
   const cov = coverage([daily()]);
-  eq('覆盖总数', cov.total, 7);
-  eq('可计分平台 3 个（雪球/同花顺/东财）', cov.scored, 3);
-  eq('兼容字段 available 也等于可计分 3', cov.available, 3);
+  eq('覆盖总数', cov.total, 11);
+  eq('可计分来源 7 个（3 社区 + 4 快讯）', cov.scored, 7);
+  eq('兼容字段 available 也等于可计分 7', cov.available, 7);
   eq('仅信号平台 1 个（淘股吧）', cov.signal, 1);
   eq('待授权平台 3 个（微博/小红书/抖音）', cov.auth, 3);
-  eq('覆盖分级 partial', cov.tier, 'partial');
+  eq('覆盖分级 full', cov.tier, 'full');
   eq('未计分平台清单', cov.missing, ['淘股吧', '微博', '小红书', '抖音']);
-  eq('degraded=true', cov.degraded, true);
-  eq('页首显示文案', cov.display, '可计分 3/7 · 仅信号 1 · 待授权 3');
+  eq('degraded=false', cov.degraded, false);
+  eq('页首显示文案', cov.display, '可计分 7/11 · 仅信号 1 · 待授权 3');
+  eq('coverageKey 含四路快讯', ['newsSina', 'newsThs', 'newsWscn', 'newsCls'].every(id => cov.coverageKey.includes(id)), true);
   eq('淘股吧 mode=signal 且不计分', [cov.platforms.find(p => p.id === 'taoguba').mode, cov.platforms.find(p => p.id === 'taoguba').scored], ['signal', false]);
   eq('微博状态 needs_auth', cov.platforms.find(p => p.id === 'weibo').status, 'needs_auth');
 
   const onlyThs = coverage([daily({ xueqiu: null, gubaEm: gubaEm(null) })]);
-  eq('只接同花顺 → 可计分 1/7', onlyThs.scored, 1);
-  eq('只接同花顺 → 兼容 available 1', onlyThs.available, 1);
-  eq('只接同花顺 → tier=single', onlyThs.tier, 'single');
+  eq('只接同花顺讨论 + 4 路快讯 → 可计分 5', onlyThs.scored, 5);
+  eq('只接同花顺 → 兼容 available 5', onlyThs.available, 5);
+  eq('5/11 → tier=partial', onlyThs.tier, 'partial');
   eq('只接同花顺 → 仍有 1 个仅信号源', onlyThs.signal, 1);
 
   const onlyThsChallenge = coverage([daily({
     xueqiu: null, gubaEm: gubaEm(null),
     guba: { status: 'challenge', boards: { [B]: { bar_name: '甲板块', count: 1, posts: [P('t1', '甲板块 看多')] } } },
   })]);
-  eq('同花顺 challenge 已抓到板块 → 仍算 1/7 可计分', onlyThsChallenge.scored, 1);
-  eq('同花顺 challenge → tier=single', onlyThsChallenge.tier, 'single');
+  eq('同花顺 challenge 已抓到板块 → 仍算 5 可计分', onlyThsChallenge.scored, 5);
+  eq('同花顺 challenge → tier=partial', onlyThsChallenge.tier, 'partial');
 }
 
 // ============ §5 排序与审计字段 ============
@@ -144,7 +152,7 @@ console.log('\n§5 score 用于排序，rawScore 仅审计');
   eq('combinedScore 与 score 同值', r.combinedScore, r.score);
   ok('rawScore 与 score 可不同', r.rawScore !== r.score, { score: r.score, rawScore: r.rawScore });
   eq('scoreBasisCounts 记录 partial', res.meta.scoreBasisCounts.partial, 1);
-  eq('meta.scoreDegraded 覆盖不足时为 true', res.meta.scoreDegraded, true);
+  eq('meta.scoreDegraded 6/11 覆盖降级时为 true', res.meta.scoreDegraded, true);
 }
 
 // ============ §6 下游接线 ============
@@ -157,7 +165,7 @@ console.log('\n§6 接口/前端/脚注接线');
   ok('脚注含“可计分/仅信号/待授权”三态', /可计分.*仅信号.*待授权/.test(idx));
   ok('脚注含 rawScore 审计说明', /rawScore.*审计/.test(idx));
   const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'homeHotTopics.js'), 'utf8');
-  ok('前端显示社交平台覆盖', /社交平台覆盖/.test(ui));
+  ok('前端显示数据源覆盖', /数据源覆盖/.test(ui));
   ok('前端显示未计分平台', /未计分：/.test(ui));
   ok('前端显示三态拆分', /可计分.*仅信号.*待授权/.test(ui));
   ok('前端显示 scoreBasisLabel', /scoreBasisLabel/.test(ui));
