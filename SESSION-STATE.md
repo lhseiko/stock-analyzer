@@ -1430,3 +1430,14 @@
 - **升版**：`APP_VERSION` / 全站 57 处 `?v=` / `WATCH_VERSION` → `20261122b`（bump 脚本 28 文件 + 手动同步观察层版本）。
 - **验证**：`node --check` 通过；emotion_margin_render 38/0、etf_card_layout 29/0、cache_bust 3/0；全量 `--quick` **161/161**、跳过 16，全部通过。
 - **状态**：本地改动未 commit / 未 push / 未同步；纯前端改动不需重启服务，但**必须 Ctrl+F5 硬刷新**才能看到按钮新位置；三端同步等待用户明确指令。
+
+## 11-22 同步留痕（用户明确「同步」指令）
+
+- **触发**：用户下达「同步」，执行三端同步仪式。本地此前已提交 `1fdf955`（42 文件，涵盖 #040~#046 + 数据源扩容 + 情绪卡交互 + 历史测试清零）。
+- **推送波折**：首次两次 `git push` 走 SSH 连续超时（沙箱偶发），`ls-remote` 确认远端仍在 `5496328`、推送未生效；第三次重试（沙箱提权通道）成功 `5496328..1fdf955`。
+- **远端核验**：`git ls-remote origin master` = `1fdf955fd5f706f7eb06b0bcbaed4c239b86c1a0`，与本地 HEAD 完全一致，无静默不生效。
+- **克隆端**：`git fetch "D:/stock analyzer/stock-analyzer" master` + `git reset --hard FETCH_HEAD` → `1fdf955`。
+- **三端 hash 全等**：`1fdf955fd5f706f7eb06b0bcbaed4c239b86c1a0`（本地 = GitHub = 克隆端）。
+- **内容抽查**：8 个关键文件（hotTopicsWeekly/index.js、sources.js、app.js、test_valuation_huaan.js、test_emotion_margin_render.js、swallow-catch-baseline.json、server.js、index.html）归一化 EOL 后全部一致。
+- **版本**：APP_VERSION / WATCH_VERSION / 57 处 ?v= 均为 `20261122b`。
+- **上线提醒**：#044/#045 采集逻辑 + #046 前端均变更，需重启 3005 + Ctrl+F5 硬刷新才能看到新覆盖口径与按钮位置。
