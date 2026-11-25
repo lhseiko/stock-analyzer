@@ -1526,4 +1526,10 @@
 - **指令依据**：用户 11-25 15:58 输入「同步」，按 `stock-analyzer-sync` 仪式执行；非 agent 自行动作。
 - **本批范围**：自上次同步点 `1fdf955`（11-22）后累积的本地改动，起点 HEAD `c3647a4`（WAL 补记 1fdf955）。涵盖：① #047 震荡幅度统一 ±1%（volumeEngine/capitalFlow + 下游测试）；② 11-24 两处假缺口自改进（日K末根=今日、换手率249天，volumeEngine + 守卫）；③ 复盘「放弃信号→失效判定」口径改名（stockReview/reviewService/stockReviewUI/prompts + test_stock_review）；④ 任务卡 #048 行业分析 tab 上榜染红/绿（app.js/style.css + test_industry_tab_rank + 颜色语义基线）；⑤ 任务卡 #049 ETF 趋势图纵轴自适应（etfFlowPage + test_etf_trend_autoscale）；⑥ 任务卡 #050 ETF 逐股累计表删「所属宽基」列 + min-width 下调（etfFlowPage/style.css + test_etf_cumulative_columns）；⑦ 版本戳链 20261122b→**20261125d**（APP_VERSION + 全站 ?v= + WATCH_VERSION + 各测试版本语境行）；⑧ self-improvement 复发追踪与 WAL 留痕。
 - **提交前核验**：`git status --short` 共 53 文件（50 改 + 3 新）；无 `_tmp_*`/`_probe_*`/`_test_*` scratch、无 `*.log`、无 `scripts/__pycache__`；密钥扫描 `sk-`/`api_key`/`password`/`secret` 零命中；APP_VERSION / WATCH_VERSION / 全站 57 处 ?v= 均为 `20261125d`；全量 `--quick` **164/164 全绿**（跳过 16 需网络）。
-- **后续步骤**：本地 commit → SSH push origin master → 克隆端从本地仓 fetch+reset → 三端 hash 终裁 → 关键文件 EOL 归一化抽查。状态待 push 结果回填。
+- **执行结果**：
+  - 本地 commit `858da2bc5a2826af9c69e89d3cea14e8355956d5`（53 文件，+759/-179），工作树已干净。
+  - **GitHub push 被阻断（未完成）**：`git push origin master` 报 `hostkeys_find_by_key_hostfile: ... known_hosts: Permission denied` + `Host key verification failed`；随后只读 `git ls-remote origin master` 同样被拒。根因是沙箱对 `C:\Users\16507\.ssh\`（id_ed25519 / id_ed25519.pub / known_hosts）的读取权限请求被拒，非仓库/代码问题。系统明确提示不要重试该路径，故未再尝试任何 SSH 操作。**GitHub 端仍停在上一同步点 `1fdf955`，未收到本批 commit**。
+  - 克隆端 `D:/ai agent/2026-09-05-13-22-15`：`git fetch "D:/stock analyzer/stock-analyzer" master` + `git reset --hard FETCH_HEAD` → `858da2b`，工作树干净（从本地仓 fetch，不依赖 SSH）。
+  - 本地 = 克隆端 hash 全等 `858da2bc5a2826af9c69e89d3cea14e8355956d5`；GitHub 端因权限阻断**无法核验，三端未全等**。
+  - 内容抽查：13 个关键文件（server.js / index.html / style.css / app.js / etfFlowPage.js / etf-flow.html / marketEmotionWatch.js / stockReview.js / volumeEngine.js / 3 个新增守卫 / SESSION-STATE.md）EOL 归一化后逐字节一致（本地 = 克隆端）。
+- **待办**：GitHub push 需在 SSH 密钥读取权限获批的环境（用户桌面终端 / 授权后的会话）手动执行 `git push origin master` 并核对 `git ls-remote origin master` = `858da2b`。三端同步**尚未完成**，等权限恢复后补推收口。
