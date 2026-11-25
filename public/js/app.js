@@ -15,6 +15,35 @@ function volTierCls(s) {
   return '';
 }
 
+// === INDUSTRY_TAB_RANK_BEGIN ===
+// [20261124a] 个股「行业分析」tab 上榜染色判定（纯函数，零 DOM / 零网络）。
+// 输入：个股二级行业名 + 首页两份榜单缓存；输出：'up'(红) / 'down'(绿) / ''(不上榜)。
+// 口径（用户 2026-11-24 裁决）：只算四个**单日**前五榜单——行业涨幅前5 / 行业跌幅前5 /
+//   主力净流入前5 / 主力净流出前5；7日涨跌与近5日资金等累计榜单一律不参与。
+// 取色按**榜单归属**（涨/净流入=红，跌/净流出=绿），不按该行业当日涨跌幅符号。
+// 冲突优先级：涨跌榜优先于资金流榜；同级内红优先于绿（故顺序为 涨→跌→流入→流出）。
+function _industryTabNormName(s) {
+  return String(s == null ? '' : s)
+    .replace(/[\s\u3000]+/g, '')
+    .replace(/[ⅠⅡⅢⅣⅤ]+$/g, '');
+}
+function industryTabRankClass(industryName, marketData, capitalFlowData) {
+  const target = _industryTabNormName(industryName);
+  if (!target) return '';
+  const listHas = (list) => Array.isArray(list) && list.some((x) => {
+    if (!x || typeof x !== 'object') return false;
+    return [x.name, x.rawName].some((v) => v != null && v !== '' && _industryTabNormName(v) === target);
+  });
+  const m = marketData && typeof marketData === 'object' ? marketData : {};
+  const c = capitalFlowData && typeof capitalFlowData === 'object' ? capitalFlowData : {};
+  if (listHas(m.sectorsUp)) return 'up';
+  if (listHas(m.sectorsDown)) return 'down';
+  if (listHas(c.todayInflowTop5)) return 'up';
+  if (listHas(c.todayOutflowTop5)) return 'down';
+  return '';
+}
+// === INDUSTRY_TAB_RANK_END ===
+
 // 20261101：全局后台预加载状态指示。打开个股页即并发预读所有分页（见 renderDashboard 的自动加载块），
 // 但进度条原本藏在未激活的 tab 面板里，用户看不到预读在进行，误以为"切换页面后才开始读取"。
 // 此指示器把"正在预读哪些分页"常驻显示在顶部导航，让预读过程可见。
@@ -773,6 +802,9 @@ const App = {
     document.getElementById('emptyState').classList.add('hidden');
     document.getElementById('dashboard').classList.remove('hidden');
     this.hideErrorBanner();
+    // 20261124a：换股时先清除上一只股票的行业上榜染色，待本股行业数据就绪后再刷新
+    const indTabForReset = document.querySelector('.tab[data-tab="industry"]');
+    if (indTabForReset) indTabForReset.classList.remove('tab-rank-up', 'tab-rank-down');
 
     // 个股页顶部导航显示操作按钮（首页/自选/导出/刷新/AI补全）
     const navExtra = document.getElementById('globalNavExtra');
@@ -4392,6 +4424,18 @@ const App = {
     return { conclusion, scoreRows, metricRows, plain, reasoning };
   },
 
+  // 20261124a：行业分析 tab 上榜染色——按当前个股二级行业与首页四张单日榜单缓存刷新标签颜色。
+  // 缓存缺失 / 无行业名 / 未上榜一律中性（移除两个 class），不报错、不伪造上榜。
+  refreshIndustryTabRank() {
+    const tab = document.querySelector('.tab[data-tab="industry"]');
+    if (!tab) return;
+    const industry = this.industryData && this.industryData.industry;
+    const name = industry && industry.name ? industry.name : '';
+    const tone = industryTabRankClass(name, this.lastMarketData, this.lastCapitalFlow);
+    tab.classList.remove('tab-rank-up', 'tab-rank-down');
+    if (tone) tab.classList.add(tone === 'up' ? 'tab-rank-up' : 'tab-rank-down');
+  },
+
   // ---- Tab switching ----
   switchTab(tabName) {
     document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -4435,6 +4479,8 @@ const App = {
 
     // 行业分析（按当前股票追踪）
     if (tabName === 'industry') {
+      // 20261124a：切到本 tab 即按缓存榜单刷新染红/绿标示（缓存未就绪时保持中性）
+      this.refreshIndustryTabRank();
       if (this.currentSymbol && this.industryLoadedSymbol !== this.currentSymbol) {
         this.loadIndustryAnalysis();
       } else if (this.industryData) {
@@ -4880,6 +4926,8 @@ const App = {
       this.industryData = data;
       this.industryDataLoaded = true;
       this.industryLoadedSymbol = this.currentSymbol; // 标记已为当前股票加载
+      // 20261124a：拿到该股二级行业名后刷新 tab 上榜染色（榜单缓存可能先于本请求就绪）
+      this.refreshIndustryTabRank();
 
       // 行业板块指数 AI 分析 + 历史行情（K线）并行加载
       // 20260913d：读取期间置 loading 标记 —— 避免 100ms 后的首次渲染先闪出"暂无 AI 分析"再被内容覆盖
@@ -7610,6 +7658,8 @@ const App = {
         return;
       }
       this.lastMarketData = data;
+      // 20261124a：行业涨跌幅榜缓存就绪，刷新行业分析 tab 上榜染色
+      this.refreshIndustryTabRank();
       this.renderMarketOverview(data);
       const upd = document.getElementById('marketUpdated');
       if (upd) {
@@ -7981,6 +8031,8 @@ const App = {
       if (!data) return;
       // 即使 success===false（数据源不可用）也缓存并渲染，展示友好空态而非整块空白
       this.lastCapitalFlow = data;
+      // 20261124a：主力资金榜缓存就绪，刷新行业分析 tab 上榜染色
+      this.refreshIndustryTabRank();
       this.updateCapitalFlowDom();
     } catch (e) {
       console.error('loadSectorCapitalFlow error:', e);

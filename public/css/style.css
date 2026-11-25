@@ -957,6 +957,17 @@ body {
   background: var(--accent);
 }
 
+/* 20261124a：行业分析 tab 上榜染色（红涨/绿跌，承接 .tab 现有 color 过渡，不加背景不加动效）。
+   限定 data-tab="industry"，覆盖未选中 / hover / 选中三态，选中下划线同色，避免与强调色下划线打架。 */
+.tab[data-tab="industry"].tab-rank-up,
+.tab[data-tab="industry"].tab-rank-up:hover,
+.tab[data-tab="industry"].tab-rank-up.active { color: var(--red); }
+.tab[data-tab="industry"].tab-rank-down,
+.tab[data-tab="industry"].tab-rank-down:hover,
+.tab[data-tab="industry"].tab-rank-down.active { color: var(--green); }
+.tab[data-tab="industry"].tab-rank-up.active::after { background: var(--red); }
+.tab[data-tab="industry"].tab-rank-down.active::after { background: var(--green); }
+
 /* Tab panels */
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
@@ -5250,7 +5261,8 @@ a.mo-tile-link:hover .mo-link-mark { opacity: 1; }
 
 .etf-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
 .etf-scroll-tall { max-height: 420px; overflow-y: auto; }
-.etf-table { width: 100%; border-collapse: collapse; font-size: 11.5px; min-width: 720px; }
+/* 20261125d：逐股累计表删「所属宽基」列后只留 8 列，下调最小宽度避免常见屏宽出现横向滚动 */
+.etf-table { width: 100%; border-collapse: collapse; font-size: 11.5px; min-width: 640px; }
 .etf-table th {
   text-align: left; font-weight: 600; color: var(--text-secondary);
   padding: 7px 9px; background: var(--bg-elevated, #1A212B);

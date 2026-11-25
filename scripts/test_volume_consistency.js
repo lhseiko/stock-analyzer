@@ -408,6 +408,16 @@ group('11. 当日 bar 实时行情终值对齐（20261019b，000902 实测缺陷
   ok(r3 && r3.note === 'appended', `quote 更新 → 补齐当日 bar（实际 ${r3 && r3.note}）`);
   ok(staleBars.length === 3 && staleBars[2].date === '2026-10-19', '补齐后末根 = 今日');
   ok(staleBars[2].close === 13.62 && staleBars[2].volume === 8052800, '补齐 bar 为 quote 终值');
+  ok(staleBars[2].turnover === undefined, 'quote 无 turnover → 补齐 bar 不带 turnover（不臆造）');
+
+  // 20261124 用户纠正：quote 带实时换手率时必须写入补齐 bar，否则 250 日样本恒少一根
+  const staleBars2 = [
+    { date: '2026-11-23', open: 13.8, high: 14.0, low: 13.7, close: 13.9, volume: 1900000, turnover: 0.71 },
+  ];
+  const quoteWithTurnover = { price: 13.91, open: 13.88, high: 13.95, low: 13.85, volume: 1931196, amount: 27080000, date: '2026-11-24', turnover: 0.34 };
+  VE._reconcileTodayBar(staleBars2, quoteWithTurnover, 'ths', '2026-11-24');
+  ok(staleBars2[1].turnover === 0.34, '当日补齐 bar 带上 quote 实时换手率 0.34（250 日窗口不再假缺 1 根）');
+  ok(staleBars2[0].turnover === 0.71, '历史根换手率不动');
 
   // [11.4] quote 陈旧（quote.date < 末根日期）→ 不动（不得用旧 quote 污染新 bar）
   const freshBars = [

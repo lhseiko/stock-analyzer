@@ -1311,7 +1311,7 @@ console.log('\n[19] 该放量未放量：「20 日均量 ×1.3」同屏展示均
     };
   };
   const baseCtx = { position: { label: '中位区间' }, levels: {}, sequence: {}, rules: [], platform: null, breakThrough: false, currentSideways: false };
-  // 命中：上涨确认场景（chgPct≥1.2）+ ÷20 平量（1 倍 <1.3）→ 文案展示统一口径倍数与确认级阈值计算过程
+  // 命中：上涨确认场景（chgPct≥1.0，20261123 统一口径）+ ÷20 平量（1 倍 <1.3）→ 文案展示统一口径倍数与确认级阈值计算过程
   // 20261106n：判定门统一 ÷20 三态（>1.3 即量能跟上不命中），阈值具象化基准改 20 日均量
   {
     const pc = mkPc({ chgPct: 1.5, volToday: 800, level: '平量', ratio5: 0.8 });

@@ -188,7 +188,7 @@ function installFakes() {
       callLLM: async (provider, key, model, messages) => {
         state.callLLMCount++;
         state.lastUserText = (messages && messages[1] && messages[1].content) || '';
-        return '> 评级判定：B\n> 放弃信号判定：未触发\n#### 三、明日剧本推演与验证\n测试剧本内容';
+        return '> 评级判定：B\n> 失效判定：未触发\n#### 三、明日剧本推演与验证\n测试剧本内容';
       },
       pickModelFor: () => ({ model: 'test-model' }),
     },
@@ -244,7 +244,7 @@ const HIST = [{ date: '2026-11-09', close: 9.5 }];
     {
       const D = '2026-11-09';
       fs.mkdirSync(TMP_MARKET, { recursive: true });
-      const mk6 = '**【明日核心观察池】**\n\n| 股票名称 | 代码 | 入选原因 | 评级 | 明日观察什么 | 放弃跟踪的信号 |\n|---|---|---|---|---|---|\n| 测试股 | 600001 | 测试 | A | 看承接 | 无承接即弃 |\n';
+      const mk6 = '**【明日核心观察池】**\n\n| 股票名称 | 代码 | 入选原因 | 评级 | 明日观察什么 | 失效条件 |\n|---|---|---|---|---|---|\n| 测试股 | 600001 | 测试 | A | 看承接 | 无承接即逻辑不成立 |\n';
       fs.writeFileSync(path.join(TMP_MARKET, D + '.json'), JSON.stringify({ markdown: mk6 }), 'utf8');
       const rec = {
         schemaVersion: stockReview.SCHEMA_VERSION, symbol: '600001', name: '测试股', date: D,

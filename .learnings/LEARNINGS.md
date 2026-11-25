@@ -9,6 +9,8 @@
 
 ## 待办（pending / active）
 
+- **LRN-20261124-002**（2026-11-24 · resolved）用户纠正：截图红框真正的问题是「换手率样本仅249天」恒定出现，不是我上轮修的「未包含今日数据」——诊断要先锁定用户指的具体文案，别凭第一眼的矛盾感改错对象。
+- **LRN-20261124-001**（2026-11-24 · resolved）_staleBarGapText 在「交易日 + 末根=今日」仍输出假缺口——补齐后的末根被当成缺口证据，同屏出现「日K最新一根为今日，未包含今日数据」自相矛盾。
 - **LRN-20261115-001**（2026-11-15 · pending）新增结论层披露字段前必须先做同屏去重：#007 的 confidenceNote 让「采集层警告」出现 3 次、「滞后口径」3 次——LRN-20261020-013 同类教训重犯。
 - **LRN-20261115-002**（2026-11-15 · pending）新增字段只接正常路径、漏降级/回溯分支：降级因子仍显示「数据日期 2026-11-15」，回溯补生成月报没透出标记。
 - **LRN-20261103-001**（2026-11-03 · pending）位置驱动的展示分支（横盘股无主判/无参考表）会被用户感知为"这只股票版面坏了/和其他股不一样"——第三次同类报障。
@@ -365,5 +367,71 @@ bump 只改 server.js APP_VERSION、public/*.html ?v=、以及"版本戳语境"�
 - Pattern-Key: harden.runtime_exec_verification
 - First-Seen: 2026-11-17
 - Last-Seen: 2026-11-17
+
+---
+
+## [LRN-20261124-001] correction
+
+**Logged**: 2026-11-24T11:40:00+08:00
+**Priority**: high
+**Status**: resolved
+**Area**: backend
+
+### Summary
+_staleBarGapText 在「交易日 + 末根=今日」仍输出假缺口，同屏出现自相矛盾的「日K最新一根为 2026-11-24，未包含今日数据」。
+
+### Details
+用户 2026-11-24 11:36 截图（圣湘生物 688289）「数据不足」红框显示两条互斥说明：① 日K最新一根为 2026-11-24，未包含今日数据；② 各日K通道均未提供今日数据，当日 bar 已由腾讯实时行情补齐（2026-11-24，close 13.91 / 量 1931196）。根因：_reconcileTodayBar 走 appended 分支把当日 bar push 进 bars（末根变今日），但缺口文案 _staleBarGapText(lastD, todayStr) 的交易日分支只看 isTradingDay，不校验 lastD 是否真 < todayStr，于是 lastD=今日 时照字面输出「未包含今日数据」。现役实例 /api/capital-flow/688289 实跑复现，dataGaps 同时含上述两条。守卫 test_volume_gap_label.js / test_non_trading_day_policy.js 只覆盖「末根 < 今日」，漏掉「末根=今日」。
+
+### Suggested Action
+_staleBarGapText 交易日分支增加 lastD < todayStr 前置校验：lastD >= todayStr 时返回 null（末根已到今日，无缺口）；非交易日分支同理。守卫补 lastD=today 与 lastD>today 两组断言。
+
+### Metadata
+- Source: user_feedback
+- Related Files: lib/volumeEngine.js, scripts/test_volume_gap_label.js, scripts/test_non_trading_day_policy.js
+- Tags: backend, data-freshness, false-gap, self-contradiction, guard-gap
+- Pattern-Key: harden.freshness_boundary_equality
+- First-Seen: 2026-11-24
+- Last-Seen: 2026-11-24
+
+---
+
+### Resolution
+- **Resolved**: 2026-11-24T11:50:00+08:00
+- **Notes**: _staleBarGapText 增加 lastD >= todayStr → null 前置校验；test_volume_gap_label.js 补末根=今日/末根>今日/非交易日末根=今日三组断言（41/0）；端到端 /api/capital-flow/688289 复验矛盾缺口消失，服务已重启（PID 8080，版本 20261123a）。
+
+---
+
+## [LRN-20261124-002] correction
+
+**Logged**: 2026-11-24T12:03:00+08:00
+**Priority**: high
+**Status**: resolved
+**Area**: backend
+
+### Summary
+用户纠正：截图红框里真正的问题是「换手率样本仅249天（不足250）」每天恒定出现，不是我上一轮修的「未包含今日数据」自相矛盾。
+
+### Details
+用户 11:36 发截图 + @self-improvement，未写文字。我自行判断「日K末根=今日却报未包含今日数据」是矛盾并修复（LRN-001）。12:01 用户澄清：他指的是换手率样本恒 249。教训：用户发图不写文字时，先确认他指的是哪一处，或对红框内每一条都逐一诊断，不要凭「第一眼最刺眼的矛盾」就锁定对象动手。
+根因（本条真实 bug）：_reconcileTodayBar 补齐当日 bar 时构造的 qBar 没有 turnover 字段；同花顺历史 250 根本来全部有换手率（实测 250/250），但当日实时补齐的 qBar turnover=0，被 turnoverWin.filter(t>0) 滤掉 → 恒定 249。而 quote.turnover 其实有实时值（实测 0.34，就是页面顶部显示的那个），只是没写进 qBar。
+
+### Suggested Action
+① 诊断纪律：用户截图+技能但无文字时，逐条列出可疑项并请用户确认指向，或对红框每条都诊断，禁止单点臆断。② 代码修复：_reconcileTodayBar 构造 qBar 时带上 quote.turnover（当日实时换手率），使 250 日窗口完整；守卫补断言。
+
+### Metadata
+- Source: user_feedback
+- Related Files: lib/volumeEngine.js, lib/stockData.js, scripts/test_volume_gap_label.js
+- Tags: backend, diagnosis-scope, false-gap, turnover, user-correction
+- Pattern-Key: diagnose.confirm_target_before_fixing
+- See Also: LRN-20261124-001, LRN-20261106-003（同型复发：新路径未接入既有真值源）
+- First-Seen: 2026-11-24
+- Last-Seen: 2026-11-24
+
+---
+
+### Resolution
+- **Resolved**: 2026-11-24T12:10:00+08:00
+- **Notes**: _reconcileTodayBar 补齐当日 bar 时写入 quote.turnover（实测 0.34），250 日窗口恢复完整；test_volume_consistency 补 2 组断言（231/0）；端到端 /api/capital-flow/688289 复验「换手率样本仅249天」消失。
 
 ---

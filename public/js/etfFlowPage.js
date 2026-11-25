@@ -1,6 +1,28 @@
 // etfFlowPage.js — 宽基 ETF 申赎独立页（20261025p，用户要求：删除首页页签、保留卡片按钮直达本页）
 // 内容自 app.js 的 _renderEtfFlowPane/_loadEtfFlow 整体迁移（渲染逻辑与口径一字不改），
 // 数据源 /api/etf-flow，与情绪模型 etfFlow 因子同源。
+
+// === ETF_TREND_AXIS_BEGIN ===
+// [20261125c] 趋势图纵轴自适应：按「当前图例可见线」重算范围，纯粹函数（零 DOM / 零 echarts）。
+// 输入 stock/cash 两条序列 + selected（ECharts legendselectchanged 的 selected 映射：
+//   { '持仓比例': true/false, '现金比例': true/false }；null/undefined 表示两条都可见）。
+// 输出 { min, max } 或 null（无可见数据 → 调用方保持上次范围，不报错、不伪造）。
+// 算法沿用建图时口径：可见值合并后 min=floor(最小-0.5)、max=ceil(最大+0.5)，外扩 0.5 个百分点留白。
+// 两线都可见时结果与建图时完全一致（等价 stock.concat(cash)），故默认视图零变化。
+function etfTrendAxisRange(stock, cash, selected) {
+  const visible = (name) => !selected || selected[name] !== false;
+  const finite = (arr) => Array.isArray(arr) ? arr.filter(v => typeof v === 'number' && isFinite(v)) : [];
+  const vals = [];
+  if (visible('持仓比例')) vals.push(...finite(stock));
+  if (visible('现金比例')) vals.push(...finite(cash));
+  if (!vals.length) return null;
+  return {
+    min: Math.floor(Math.min(...vals) - 0.5),
+    max: Math.ceil(Math.max(...vals) + 0.5),
+  };
+}
+// === ETF_TREND_AXIS_END ===
+
 (function () {
   'use strict';
 
@@ -209,8 +231,9 @@
 
       // 全量逐股表（独立页空间充足，默认展开）
       html += `<div class="etf-block-title">全部成分股累计（台账 ${sum.ledgerDays || 0} 个交易日）</div>`;
+      // [任务卡 #050] 删宽基分组列：宽基信息仍保留在上方家族汇总区，逐股表只留申赎数据，避免横向滚动
       html += '<div class="etf-scroll etf-scroll-tall"><table class="etf-table"><thead><tr>'
-        + `<th>代码</th><th>名称</th><th>所属宽基</th><th class="num">${esc(dataDateShort)} 买</th><th class="num">${esc(dataDateShort)} 卖</th>`
+        + `<th>代码</th><th>名称</th><th class="num">${esc(dataDateShort)} 买</th><th class="num">${esc(dataDateShort)} 卖</th>`
         + `<th class="num">累计被申购<span class="etf-sort-group">${_sortBtn('cumBuy', 1, '累计被申购 · 升序（绝对值）')}${_sortBtn('cumBuy', -1, '累计被申购 · 降序（绝对值）')}</span></th>`
         + `<th class="num">累计被赎回<span class="etf-sort-group">${_sortBtn('cumSell', 1, '累计被赎回 · 升序（绝对值）')}${_sortBtn('cumSell', -1, '累计被赎回 · 降序（绝对值）')}</span></th>`
         + `<th class="num">累计净申赎<span class="etf-sort-group">${_sortBtn('cumNet', 1, '累计净申赎 · 升序（带符号）')}${_sortBtn('cumNet', -1, '累计净申赎 · 降序（带符号）')}</span></th>`
@@ -222,7 +245,6 @@
         html += '<tr>'
           + `<td class="mono">${esc(s.code)}</td>`
           + `<td class="name"><a class="etf-stock-link" data-code="${esc(s.code)}" data-name="${esc(s.name || s.code)}" title="查看该股票当月逐日申赎明细">${esc(s.name || '—')}</a></td>`
-          + `<td class="dim">${esc(s.groupLabel || '')}</td>`
           + `<td class="num ${_netCls(s.dayBuy)}">${s.dayBuy ? '+' + _fmtQty(s.dayBuy) : '—'}</td>`
           + `<td class="num ${_netCls(s.daySell)}">${s.daySell ? _fmtNegQty(s.daySell) : '—'}</td>`
           + `<td class="num etf-pos">${s.cumBuy ? '+' + _fmtQty(s.cumBuy) : '—'}</td>`
@@ -311,9 +333,10 @@
     const cash = pts.map(p => p.cashRatioPct);
     const unsettled = new Set(trendData.unsettledDates || []);
     // y 轴贴近数据区间（两线恒和 100%，固定 0~100 会把趋势压平看不出变化）
-    const all = stock.concat(cash).filter(v => isFinite(v));
-    const lo = Math.floor(Math.min(...all) - 0.5);
-    const hi = Math.ceil(Math.max(...all) + 0.5);
+    // [20261125c] 改用纯函数算初始范围（两线可见时与旧算法等价），图例切换时按可见线重算
+    const initialRange = etfTrendAxisRange(stock, cash, null);
+    const lo = initialRange ? initialRange.min : 0;
+    const hi = initialRange ? initialRange.max : 100;
     trendChart = echarts.init(el, 'softDark');
     if (window.SA_CHART) trendChart = SA_CHART.attach(trendChart); // [20261114a] 补齐 attach：图例语义与方案 A 色板对齐
     trendChart.setOption({
@@ -348,6 +371,14 @@
         { name: '现金比例', type: 'line', data: cash, symbolSize: 7,
           lineStyle: { width: 2, color: '#F5A524' }, itemStyle: { color: '#F5A524' } },
       ],
+    });
+    // [20261125c] 图例切换只留一条线时，纵轴改为贴合该线数据范围，方便看波动趋势。
+    // setOption 只更新 yAxis.min/max，不改 series/data/图例状态；两条都隐藏时返回 null → 保持上次范围。
+    trendChart.on('legendselectchanged', (params) => {
+      if (!trendChart) return;
+      const range = etfTrendAxisRange(stock, cash, params && params.selected);
+      if (!range) return;
+      trendChart.setOption({ yAxis: { min: range.min, max: range.max } });
     });
     if (!renderTrendChart._resizeBound) {
       renderTrendChart._resizeBound = true;

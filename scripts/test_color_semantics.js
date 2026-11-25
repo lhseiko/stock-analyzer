@@ -60,8 +60,16 @@ const hash = crypto.createHash('sha256').update(rgSels.slice().sort().join('\n')
 //   .fc-score-word.bull / .fc-metric-word.bull  基本面结论评分与指标解读：红=利好/高档
 //   .fc-score-word.bear / .fc-metric-word.bear  基本面结论评分与指标解读：绿=利空/低档
 // neutral / na 两态用中性灰，不参与红绿；无按数值符号机械着色。
-const BASELINE_HASH = '33c63e2dd3df163914d57ec908249f1dc2e056e3d8d6d1e27c16bf568142fefc';
-ok(rgSels.length === 233, `使用红绿的 CSS 规则数锁定为 233（当前 ${rgSels.length}）`);
+// [任务卡 #048 人工语义复核 2026-11-24] 新增 4 条红绿规则（233→237），全部为方向语义着色：
+//   .tab[data-tab="industry"].tab-rank-up / :hover / .active（文字）
+//   .tab[data-tab="industry"].tab-rank-up.active::after（选中下划线）
+//   .tab[data-tab="industry"].tab-rank-down / :hover / .active（文字）
+//   .tab[data-tab="industry"].tab-rank-down.active::after（选中下划线）
+// 语义：个股二级行业上涨幅榜/主力净流入前5 → 红；上跌幅榜/主力净流出前5 → 绿；
+// 按榜单归属而非当日涨跌符号取色，未上榜中性；涨跌榜优先于资金流榜、同级红优先绿。
+// 集合仅多上述 4 条，无删除、无按数值符号机械着色，复核通过。
+const BASELINE_HASH = '3370b3cc9328a8fda249b56efe16cd1b8eec6b8a6d5e378580d8d4c2093f8994';
+ok(rgSels.length === 237, `使用红绿的 CSS 规则数锁定为 237（当前 ${rgSels.length}）`);
 ok(hash === BASELINE_HASH, '红绿规则集合哈希与基线一致（新增红绿用法必须走人工语义复核）',
   hash === BASELINE_HASH ? '' : '当前 ' + hash);
 ok((css.match(/\{/g) || []).length === (css.match(/\}/g) || []).length, 'CSS 大括号平衡');

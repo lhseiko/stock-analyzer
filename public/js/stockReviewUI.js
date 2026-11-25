@@ -4,7 +4,7 @@
  * 联动：
  *  - [20261113b] 观察池带入 / 代码输入已按用户指令删除；生成对象固定为当前个股
  *  - 按 Symbol 生成/查看当日复盘卡片（POST /api/stock-review/:symbol/run）
- *  - 历史追踪（GET /api/stock-review/:symbol/history）+ 连续放弃信号反查横幅；日期由日历菜单切换
+ *  - 历史追踪（GET /api/stock-review/:symbol/history）+ 连续失效反查横幅；日期由日历菜单切换
  * 渲染：本地随包 Markdown 渲染器（window.Markdown，零 CDN），复用全局 .dr-markdown 样式。
  * 严禁：本模块只做观察记录展示，不输出任何买卖建议。
  */
@@ -40,7 +40,7 @@
     const st = document.createElement('style');
     st.id = 'sr-style';
     // [20261110f B0-8] 取色纪律：一律 var() 令牌（DESIGN.md §10），不再散落裸 hex。
-    // 语义色：评级 S/A=红（正面）、B=中性灰、C=绿（负面）；放弃信号=绿（利空绿）。
+    // 语义色：评级 S/A=红（正面）、B=中性灰、C=绿（负面）；失效判定=中性灰（原判断是否被证伪的逻辑状态，不代表利好/利空方向，不染色）。
     st.textContent = [
       '.sr-wrap{max-width:980px;margin:0 auto;padding:14px 6px;}',
       '.sr-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:12px;}',
@@ -176,12 +176,11 @@
       chips.push('<span class="sr-chip">评级判定 <b class="' + cls + '">' + esc(r) + '</b></span>');
     }
     if (rec.marks && rec.marks.giveupTriggered != null) {
-      // 放弃信号=利空 → 绿；未触发=中性灰
-      chips.push('<span class="sr-chip">放弃信号 <b class="' +
-        (rec.marks.giveupTriggered ? 'sr-chip-down' : 'sr-chip-flat') + '">' + (rec.marks.giveupTriggered ? '触发' : '未触发') + '</b></span>');
+      // [20261124b] 「放弃信号」改口径为「失效判定」：触发/未触发均为中性逻辑状态，不染红绿（方向由评级与正文承载）
+      chips.push('<span class="sr-chip">失效判定 <b class="sr-chip-flat">' + (rec.marks.giveupTriggered ? '触发' : '未触发') + '</b></span>');
     }
     if (rec.giveupStreak > 0) {
-      chips.push('<span class="sr-chip">连续放弃 <b>' + esc(rec.giveupStreak) + '</b> 天</span>');
+      chips.push('<span class="sr-chip">连续失效 <b>' + esc(rec.giveupStreak) + '</b> 天</span>');
     }
     if (rec.poolEntry) {
       chips.push('<span class="sr-chip">来自大盘复盘观察池（' + esc(rec.poolDate || '') + '）</span>');
@@ -203,7 +202,7 @@
       b.style.display = 'block';
       const parts = [];
       if (giveup) {
-        parts.push('⚠️ 该股已连续 <b>' + esc(rec.giveupStreak) + '</b> 个复盘日触发放弃信号——今日卡片末尾的「连续放弃信号反查」一节已用历史记录反查 AI 漏看的数据与环境变化，请重点阅读。');
+        parts.push('⚠️ 该股已连续 <b>' + esc(rec.giveupStreak) + '</b> 个复盘日触发失效条件——今日卡片末尾的「连续失效反查」一节已用历史记录反查 AI 漏看的数据与环境变化，请重点阅读。');
       }
       // [20261113d] 历史补生成 / 数据缺口如实告知（不静默）
       if (gaps.length) {

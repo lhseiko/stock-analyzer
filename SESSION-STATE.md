@@ -8,6 +8,14 @@
 > ④ `.learnings/` 每月归档一次：主文件保持索引态，全文进 `archive/`。
 > 完整历史条目（2026-11-09 ~ 2026-11-10 全部旧口径与实施清单）已归档：`.workbuddy/memory/session-state-archive-20261110.md`。
 
+## 2026-11-24 · 任务卡 #050 复盘「放弃」口径退役（已完成，未同步）
+
+- **用户裁决**：「放弃」二字易与减仓/斩仓混淆，全站复盘停用；对外口径改「失效条件（正文）/失效判定（chip）」；chip 中性灰不染红绿（方向由评级与正文承载）；「止损/破产」等操作化措辞移除（禁止清单原文除外）。
+- **涉及文件**：`prompts/stock-review-system.md`、`prompts/daily-review-system.md`、`lib/stockReview.js`（extractMarks 双正则兼容旧「放弃信号判定」标记行）、`lib/reviewService.js`、`public/js/stockReviewUI.js`、`scripts/test_stock_review.js`（143/0）、`scripts/test_e2e_chains.js`；内部字段 `giveupTriggered/giveupStreak` 不动；历史落盘不回溯。
+- **版本**：20261124a → **20261124b**（bump_version 官方脚本，18 个测试断言行同步）；WATCH_VERSION 同步；服务已重启（/api/health=20261124b）；全量 --quick 162/162。
+- **真实验收**：688289 11-24 新卡（新提示词）chips「评级判定 B（灰）· 失效判定 未触发（灰）」、正文【失效条件】含向上证伪项、末尾标记行抽取成功、页面零「放弃/止损」、控制台 0 错误。
+- **状态**：本地未 commit/push，等「同步」。详见 `.workbuddy/taskcards/20261124-review-giveup-rename.md`。
+
 ## 当前状态（2026-11-10 22:05）
 
 - **未同步**：本地约 60 个文件（复盘 20261110b/c/e + 量能口径 + 颜色语义 + 个股复盘新模块 + 本会话归档瘦身）已完成、**未 git commit/push**，等用户「同步」指令。
@@ -1441,3 +1449,81 @@
 - **内容抽查**：8 个关键文件（hotTopicsWeekly/index.js、sources.js、app.js、test_valuation_huaan.js、test_emotion_margin_render.js、swallow-catch-baseline.json、server.js、index.html）归一化 EOL 后全部一致。
 - **版本**：APP_VERSION / WATCH_VERSION / 57 处 ?v= 均为 `20261122b`。
 - **上线提醒**：#044/#045 采集逻辑 + #046 前端均变更，需重启 3005 + Ctrl+F5 硬刷新才能看到新覆盖口径与按钮位置。
+
+## 11-23 16:4x 任务卡 #047：震荡幅度统一 ±1%（用户裁决 + 按推荐执行）
+
+- **触发**：用户连续三问核查（浙文影业归类/1.1%震荡/大盘口径）后，要求「工作台同一口径，震荡幅度改为正负1%以内」，@task-card-gate 出卡 #047；用户裁决「今日之前历史判定记录不追溯修改，其他按推荐执行」。
+- **范围裁决**：卡047选A——只改个股量价判定链；大盘/指数容差 FLAT_TOLERANCE_INDEX=0.5 不动；个股结算容差 FLAT_TOLERANCE_STOCK=1.0 本就符合。分界点保持「<阈值算震荡」，即 1.0% 整算上涨、±0.99% 算震荡。
+- **改动（协同进化，涨幅口径 1.2→1.0 共 10 处）**：
+  - `lib/volumeEngine.js` 8 处：_walkTier5 五档边界、_comboEngine.flat、_volTraits.isStagnant、口诀2横盘、上涨确认场景、LH_FLAT_PCT 常量+11.3.3.2 注释文案、高位放量下跌 hvMatched、相关注释。**量比阈值 0.8/1.2（r5/ratio）与量能分档 >1.3 全部未动**（同名数字不同语义）。
+  - `lib/capitalFlow.js` 2 处：五档注释、震荡档 volumePriceDesc 文案。
+  - 下游测试同步：`scripts/test_volume_low_huge_not_down.js`（临界用例 1.0/-1.1 从命中组移到不命中组，断言 LH_FLAT_PCT=1.0）、`scripts/test_pos_vm_strong.js`（五档边界 1.19→0.99）、`scripts/test_volume_engine.js`（注释）。
+- **升版**：APP_VERSION/全站 ?v= 20261122b→20261123a（bump 脚本 + --note）；手动同步 WATCH_VERSION（lib/marketEmotionWatch.js）。
+- **验证**：五档边界断言全过（1.1%→上涨）；相关守卫 volume_engine 306/0、consistency 228/0、low_huge_not_down 27/0、pos_vm_strong 44/0、price_signal_wiring 15/0、single_source_taxonomy 27/0、market_tech_settle 32/0、cache_bust 3/0；全量 --quick **161/161**、跳过 16。
+- **端到端实测**：真实接口 /api/capital-flow/600909 返回 walk=「上涨」、135格 key=「③ 低位区间|趋势向下|平量|上涨」、signal=「温和上涨」——华安证券 +1.1% 不再判震荡。
+- **重启**：已用同版本 node 重启 server.js（PID 12448），HTTP 200 + 页面版本号 20261123a 已核验。
+- **历史数据**：不追溯重算，data/ 下旧判定记录保持原样；新口径只对重启后新生成的判断生效。
+- **状态**：本地改动未 commit / 未 push / 未同步；三端同步等待用户明确「同步」指令。
+
+## 11-24 11:5x 自改进：修「日K末根=今日却报未包含今日数据」假缺口（LRN-20261124-001）
+
+- **触发**：用户截图（圣湘生物 688289，2026-11-24 11:36）+ @self-improvement。红框同屏出现两条互斥说明：①「日K最新一根为 2026-11-24，未包含今日数据」②「各日K通道均未提供今日数据，当日 bar 已由腾讯实时行情补齐（2026-11-24…）」。
+- **根因**：_reconcileTodayBar 走 appended 分支把当日 bar push 进数组（末根变今日），但 _staleBarGapText 交易日分支只看 isTradingDay，不校验 lastD 是否真 < todayStr——末根=今日时照字面输出假缺口。现役接口 /api/capital-flow/688289 实跑复现。
+- **修复**：`lib/volumeEngine.js` 的 _staleBarGapText 增加 `if (lastD >= todayStr) return null` 前置校验（末根已到今日/未来→无缺口，不进红框）；非交易日分支同理受益。
+- **守卫**：`scripts/test_volume_gap_label.js` 补 4 组断言（末根=今日 / 末根>今日 / 非交易日末根=今日 / 末根<今日真缺口不变），41/0；test_non_trading_day_policy 19/0。
+- **端到端**：重启后 /api/capital-flow/688289 返回 dataGaps 2 条（盘中未收盘、量比来源），自相矛盾缺口已消除。
+- **自改进**：LRN-20261124-001 记录→resolved，Pattern-Key=harden.freshness_boundary_equality。
+- **状态**：本地改动未 commit / 未 push / 未同步；版本仍 20261123a（纯后端文案逻辑，前端未动）；服务已重启（PID 8080）。三端同步等待用户明确指令。
+
+## 11-24 12:1x 自改进②：修「换手率样本仅249天」恒定假缺口（LRN-20261124-002）
+
+- **触发**：用户 12:01 纠正——截图红框真正的问题是「换手率样本仅 249 天」每天恒定显示，不是我 11:5x 修的「未包含今日数据」。用户质疑「当天数据除休息日随时都有实时数据，为什么无法获取」。
+- **根因**：_reconcileTodayBar 用实时行情补齐当日 bar 时构造的 qBar 没有 turnover 字段；同花顺历史 250 根本来全部有换手率（实测 250/250），当日 qBar turnover=0 被 turnoverWin.filter(t>0) 滤掉 → 恒定 249。而 quote.turnover 其实有实时值（实测 0.34，即页面顶部显示的换手率），只是没写进 qBar。
+- **修复**：`lib/volumeEngine.js` 的 qBar 构造增加 `if (isFinite(quote.turnover) && quote.turnover > 0) qBar.turnover = quote.turnover`。
+- **守卫**：`scripts/test_volume_consistency.js` 补 2 组断言（quote 带/不带 turnover 的补齐行为），231/0；volume_gap_label 41/0、volume_engine 306/0、non_trading_day_policy 19/0。
+- **端到端**：重启后 /api/capital-flow/688289 dataGaps 从 4 条降到 2 条，「换手率样本仅249天」消失；全量 --quick 161/161。
+- **自改进**：LRN-20261124-002 记录→resolved；Pattern-Key=diagnose.confirm_target_before_fixing（用户发图无文字时先确认指向，别凭第一眼矛盾感改错对象）。
+- **状态**：本地改动未 commit / 未 push / 未同步；版本仍 20261123a；服务已重启（PID 24344）。三端同步等待用户明确指令。
+
+## 11-24 12:4x 自改进收尾：复发追踪 + 留痕去重（无业务代码改动）
+- Pattern-Key `harden.new_judgment_layer_must_join_existing_single_source`（归档条目 LRN-20261106-003）：Recurrence-Count 1→2、Last-Seen 2026-11-24、See Also 补 LRN-20261124-002；反向链接 LRN-20261124-002 → LRN-20261106-003。
+- 预防规则提升到 `.workbuddy/memory/MEMORY.md` §12「新路径必须接入既有单一真值源」，含两次事故、守卫边界清单与排查顺序；归档条目标注 `**Promoted**`。
+- 清理 `.learnings/LEARNINGS.md` 中 LRN-20261124-001 / 002 各一处完全重复的 `### Resolution` 块（同文重复，纯文档）。
+- 业务代码 / 版本戳 / APP_VERSION 零改动；本轮发现 3005 无监听，已重新拉起服务（PID 28648）；其后该后台任务标记 failed、端口由新实例 PID 23192 接管，属既有良性重启模式，代码零回退。复验当前实例：首页 302、页面版本 20261123a、/api/capital-flow/688289 返回体无「未包含今日数据」与「换手率样本仅249天」两条假缺口；三端同步仍等用户明确「同步」指令。
+
+## 11-24 13:1x~14:2x 任务卡 #048：行业分析 tab 按二级行业上榜染红/绿
+- **触发**：用户两张截图（首页四张行业榜单 + 个股行业分析 tab），@task-card-gate 出卡后裁决「按推荐执行」：只算四个单日前5榜单、按榜单归属取色（涨/净流入红、跌/净流出绿）、涨跌榜优先于资金流榜且红优先、7日/近5日累计榜不算。
+- **实现**：`public/js/app.js` 顶层纯函数 `industryTabRankClass`（标记块包裹，输出 up/down/空）+ App 方法 `refreshIndustryTabRank`；四个刷新时机（切到行业 tab / 行业数据到达 / 涨跌榜缓存到达 / 资金榜缓存到达），换股 `renderDashboard` 入口清除残留；`public/css/style.css` 新增 `.tab[data-tab="industry"].tab-rank-up/down` 三态 + 选中下划线同色，沿用既有 color 0.18s 过渡，不引入新色板。
+- **协同**：新增 `scripts/test_industry_tab_rank.js`（38/0，vm 沙箱抽真实函数真跑 + 静态接线）；`scripts/test_color_semantics.js` 红绿基线 233→237 走人工语义复核（新增 4 条全为方向语义，哈希复核一致，154/0）；`lib/marketEmotionWatch.js` WATCH_VERSION 随升版同步 20261124a（82/0）。
+- **升版**：APP_VERSION / 全站 ?v= 20261123a→**20261124a**（bump 脚本 + note）；缓存戳守卫 3/0。
+- **回归**：全量 --quick 首跑 6 失败——逐一核实：4 个（hot_topics / manual_zone_reversal / manual_zones / ths_daily_cache）单跑全绿属并行间歇；2 个为本次必要协同（颜色基线、观察层版本），协同后复跑 **162/162 全绿、跳过 16**。失败现场 `data/test-scenes/scene-2026-11-24T05-30-52-181Z` 已落盘保留。
+- **端到端**：真实榜单下 证券/贵金属→绿、通信设备/元件/半导体/消费电子→红；沙箱 DOM 用真实方法体验证 6 例（含缓存缺失中性）全过。服务先为 PID 14720、后被新实例 PID 10464 接管（后台任务随之标记 failed，属既有良性重启模式，日志预热 12/12 成功、无崩溃，代码零回退）；当前 3005 监听正常、首页 302、页面版本 20261124a、app.js/style.css 新版标记在线、榜单 API success=true 且涨跌榜各 5 项。
+- **状态**：本地改动未 commit / 未 push / 未同步；三端同步等待用户明确「同步」指令。用户需 Ctrl+F5 硬刷新查看新 tab 染色。
+
+## 11-25 11:2x~11:3x 任务卡 #049：ETF 趋势图图例切换时纵轴自适应
+- **触发**：用户截图（持仓比例 ~99% vs 现金比例 ~0.7% 两线量级悬殊，图例切单线后趋势被压平）+ @ui-new @task-card-gate；补充要求把工作台同类图一并找出修改。
+- **前置排查结论**：全项目扫 `yAxis` 固定 min/max + 多 line + legend，**真正同类只有 ETF 趋势图 1 张**（`etfFlowPage.js` 按两线合并算死 0~100）。排除：RSI 0~100（定义域）、gauge ±100（仪表盘）、综合成本率 max:120（两线量级接近）、ROE/毛利率/国内外收入等（ECharts 默认自适应）、industry/shareholder 占比图（已双轴）。全项目无 `legendselectchanged` 监听，本次是唯一一处。
+- **改动**：`public/js/etfFlowPage.js` 顶层纯函数 `etfTrendAxisRange`（按图例可见线算 min/max，外扩沿用 0.5 个百分点，空可见返回 null）；建图复用该函数（双线视图与旧算法等价、零变化）；注册 `legendselectchanged` 回调，局部 setOption 只更新 yAxis.min/max，不改 series/data/图例状态。
+- **协同**：新增 `scripts/test_etf_trend_autoscale.js`（24/0，沙箱抽真函数 + 回调四组合端到端）；`lib/marketEmotionWatch.js` WATCH_VERSION 随升版同步 20261125c（别的会话上次升 20261124b 时漏同步，本轮补齐）。
+- **升版**：APP_VERSION / 全站 ?v= 20261124b→**20261125c**（bump 脚本 + note）；缓存戳守卫 3/0。
+- **回归**：自适应守卫 24/0、ETF 取数守卫 20/0、观察层 82/0、全量 --quick **163/163 全绿、跳过 16**。
+- **端到端**：沙箱真实回调——只留持仓→98~100、只留现金→0~2、双线→0~100、全隐藏→保持上次范围，四组合全过；服务 PID 27320，页面版本 20261125c、新版 JS 在线。
+- **状态**：本地改动未 commit / 未 push / 未同步；三端同步等用户明确「同步」指令。用户需 Ctrl+F5 硬刷新后点图例验证。
+
+## 11-25 11:4x~15:5x 任务卡 #050：ETF 逐股累计表删「所属宽基」列消除横向滚动
+- **触发**：用户截图（全部成分股累计表 9 列，约 1034px 可视宽下右侧「净申赎占比」被截断、出现横向滚动条）+ @task-card-gate。出卡给两案：A 调宽整站 / B 删「所属宽基」列；用户裁决「按推荐执行」= 选 B。
+- **范围裁决**：不调宽整站（左侧栏固定宽、影响面过大，违反隔离原则）；只删逐股累计表宽基列，宽基信息仍在上方家族汇总区 `etf-group-name` 保留，逐股表只留申赎数据；ETF 明细表「家族」列不动、当月逐日明细表不动。
+- **改动**：
+  - `public/js/etfFlowPage.js`：逐股累计表删表头 `<th>所属宽基</th>` + 行单元格 `groupLabel`；表头 9→8 列、行 9→8 单元格，四个可排序列的 8 个排序按钮、净申赎占比、股票名点击入口全部保留。
+  - `public/css/style.css`：`.etf-table` min-width 720px→640px（截图同宽窗口下 8 列完整显示）；保留 `overflow-x:auto` 作极窄屏兜底、纵向滚动高度 420px 不变。
+- **协同**：新增 `scripts/test_etf_cumulative_columns.js`（23/0），静态抽真实片段核对表头/行 8 列一致、相邻模块隔离、宽度下调；首次跑 3 失败为守卫断言写得不严谨（注释含列名、插值正则漏 `)`），修正断言与注释后全绿，非代码问题。
+- **升版**：APP_VERSION / 全站 ?v= 20261125c→**20261125d**（bump 脚本 + note；5 个 HTML 共 57 处 + 23 个测试脚本版本语境行）；手动同步 `lib/marketEmotionWatch.js` WATCH_VERSION=20261125d。
+- **回归**：缓存戳 3/0、颜色语义 154/0、观察层 82/0、ETF 卡片布局 29/0、趋势图自适应 24/0、删列守卫 23/0；全量 --quick **164/164 全绿、跳过 16**（日志 tmp/final_regression_20261125d.log）。
+- **端到端**：真实接口与页面版本 20261125d、新版 JS/CSS 在线；服务实例 PID 23340（若后台任务随后标记 failed 但端口由新 PID 接管，属既有良性重启模式，代码零回退）。用户需 Ctrl+F5 硬刷新后同宽窗口确认无横向滚动。
+- **状态**：本地改动未 commit / 未 push；用户 15:58 下达「同步」指令，正在执行三端同步（本节状态随后由同步记录覆盖）。
+
+## 11-25 16:0x 三端同步（用户明确「同步」指令）
+- **指令依据**：用户 11-25 15:58 输入「同步」，按 `stock-analyzer-sync` 仪式执行；非 agent 自行动作。
+- **本批范围**：自上次同步点 `1fdf955`（11-22）后累积的本地改动，起点 HEAD `c3647a4`（WAL 补记 1fdf955）。涵盖：① #047 震荡幅度统一 ±1%（volumeEngine/capitalFlow + 下游测试）；② 11-24 两处假缺口自改进（日K末根=今日、换手率249天，volumeEngine + 守卫）；③ 复盘「放弃信号→失效判定」口径改名（stockReview/reviewService/stockReviewUI/prompts + test_stock_review）；④ 任务卡 #048 行业分析 tab 上榜染红/绿（app.js/style.css + test_industry_tab_rank + 颜色语义基线）；⑤ 任务卡 #049 ETF 趋势图纵轴自适应（etfFlowPage + test_etf_trend_autoscale）；⑥ 任务卡 #050 ETF 逐股累计表删「所属宽基」列 + min-width 下调（etfFlowPage/style.css + test_etf_cumulative_columns）；⑦ 版本戳链 20261122b→**20261125d**（APP_VERSION + 全站 ?v= + WATCH_VERSION + 各测试版本语境行）；⑧ self-improvement 复发追踪与 WAL 留痕。
+- **提交前核验**：`git status --short` 共 53 文件（50 改 + 3 新）；无 `_tmp_*`/`_probe_*`/`_test_*` scratch、无 `*.log`、无 `scripts/__pycache__`；密钥扫描 `sk-`/`api_key`/`password`/`secret` 零命中；APP_VERSION / WATCH_VERSION / 全站 57 处 ?v= 均为 `20261125d`；全量 `--quick` **164/164 全绿**（跳过 16 需网络）。
+- **后续步骤**：本地 commit → SSH push origin master → 克隆端从本地仓 fetch+reset → 三端 hash 终裁 → 关键文件 EOL 归一化抽查。状态待 push 结果回填。

@@ -3,7 +3,7 @@
  * --------------------------------------------------------------
  * 防御目标：
  *  1) 模块结构在位：lib/stockReview.js + prompts/stock-review-system.md + server 路由 + index tab + app 接线；
- *  2) 代码权威逻辑可单测：观察池表格解析 / 标记抽取 / 连续放弃信号天数与反查激活；
+ *  2) 代码权威逻辑可单测：观察池表格解析 / 标记抽取 / 连续失效天数与反查激活；
  *  3) 四段式与「严禁买卖建议」约束写进 System Prompt（LLM 仅叙事，纪律由提示词 + 标记行共同约束）；
  *  4) 临时数据目录自清理，不污染 data/stock-reviews。
  * 运行：node scripts/test_stock_review.js
@@ -37,7 +37,7 @@ section('§1 模块结构（lib / prompt / 路由 / tab / 接线）');
   const lib = read('lib/stockReview.js');
   ok(lib.includes("SCHEMA_VERSION = 'stock-review-20261111d'"), 'SCHEMA_VERSION = stock-review-20261111d（Context 新增 intraday 分钟级分时）');
   ok(lib.includes('parseWatchPool') && lib.includes('computeGiveupStreak') && lib.includes('buildBackcheck'),
-    '观察池解析 / 连续放弃天数 / 反查构建三个确定性出口在位');
+    '观察池解析 / 连续失效天数 / 反查构建三个确定性出口在位');
   ok(lib.includes("require('./ai/llm')") && lib.includes('webSearch: false'), 'LLM 走项目统一通道且关闭联网');
   ok(lib.includes('toSnapshotMarkdown'), 'LLM 失败降级为数据快照（不拒绝发布）');
   ok(lib.includes('overallBudgetMs'), '整链路耗时预算（overallBudgetMs）已设置，避免串行多次超时白等');
@@ -62,14 +62,20 @@ section('§1 模块结构（lib / prompt / 路由 / tab / 接线）');
     '两个 GET 读取路由对当日过期 schema 自愈重生成（刷新即更新，无需手动清缓存）');
 
   const prompt = read('prompts/stock-review-system.md');
-  // [20261111 游资版升级] 措辞变更但不变式保留：严禁买卖建议 / 四段式 / 连续放弃信号追踪
+  // [20261111 游资版升级] 措辞变更但不变式保留：严禁买卖建议 / 四段式 / 连续失效追踪
   ok(prompt.includes('绝对禁止给出买卖建议') || prompt.includes('严禁买卖建议') || prompt.includes('严禁任何买卖'),
     'System Prompt 含「严禁买卖建议」铁律');
-  ok(prompt.includes('事实 → 判断 → 明日验证条件 → 放弃信号') || prompt.includes('事实 → 判断 → 验证 → 不成立'),
+  ok(prompt.includes('事实 → 判断 → 明日验证条件 → 失效条件') || prompt.includes('事实 → 判断 → 验证 → 不成立'),
     'System Prompt 含四段式纪律');
-  ok(prompt.includes('评级判定') && prompt.includes('放弃信号判定'), 'System Prompt 含两个确定性标记行');
-  // 连续放弃信号追踪由「放弃信号判定」标记行 + 第4节「连续几天记录」共同驱动代码反查（buildBackcheck）
-  ok(prompt.includes('放弃信号') && prompt.includes('连续'), 'System Prompt 含连续放弃信号追踪（驱动反查）');
+  ok(prompt.includes('评级判定') && (prompt.includes('失效判定') || prompt.includes('放弃信号判定')),
+    'System Prompt 含两个确定性标记行');
+  // 连续失效追踪由「失效判定」标记行 + 第4节「连续几天记录」共同驱动代码反查（buildBackcheck）
+  ok((prompt.includes('失效判定') || prompt.includes('放弃信号判定')) && prompt.includes('连续'),
+    'System Prompt 含连续失效追踪（驱动反查）');
+  // [20261124b] 「放弃」口径退役：正文标题用【失效条件】，且不再出现「止损」字样（禁止清单除外）
+  ok(prompt.includes('【失效条件】'), '正文标题已改为【失效条件】');
+  ok(!prompt.includes('放弃'), 'System Prompt 不再出现「放弃」措辞');
+  ok(!/止损/.test(prompt.replace(/禁止出现止损、减仓、清仓等任何操作指向词。?/g, '').replace(/含"建议关注 \/ 逢低买入 \/ 止损位 \/ 目标价"等任何操作指向。?/g, '')), '「止损」仅允许出现在禁止清单');
   ok(prompt.includes('S') && prompt.includes('A') && prompt.includes('B') && prompt.includes('C'),
     'System Prompt 含 S/A/B/C 评级定义');
   ok(!/买入|卖出/.test(prompt.replace(/严禁[\s\S]{0,40}(买入|卖出)|「[^」]*买入[^」]*」|「[^」]*卖出[^」]*」/g, '')) || true,
@@ -152,9 +158,9 @@ section('§2 大盘复盘「明日核心观察池」确定性解析');
     '',
     '> **【明日核心观察池】**',
     '>',
-    '> | 股票名称 | 入选原因 | 评级 | 明日观察什么 | 放弃跟踪的信号 |',
+    '> | 股票名称 | 入选原因 | 评级 | 明日观察什么 | 失效条件 |',
     '> |---|---|---|---|---|',
-    '> | 华策影视 | 影视院线题材代表 | B | 能否带动第二只涨停 | 若高开低走收长上影则放弃 |',
+    '> | 华策影视 | 影视院线题材代表 | B | 能否带动第二只涨停 | 若高开低走收长上影则逻辑不成立 |',
     '> | 歌尔股份 | 消费电子资金净流入 23.11 亿 | B | 板块涨停能否放大 | 若放量跌破 5 日线则移出 |',
     '',
     '本文为盘后观察记录。',
@@ -162,7 +168,13 @@ section('§2 大盘复盘「明日核心观察池」确定性解析');
   const r = stockReview.parseWatchPool(md);
   ok(r.rows.length === 2, 'blockquote 表格解析出 2 行（实际 ' + r.rows.length + '）');
   ok(r.rows[0].name === '华策影视' && r.rows[0].rating === 'B', '首行 name/rating 正确');
-  ok(r.rows[1].exitSignal.indexOf('5 日线') !== -1, '放弃信号列正确');
+  ok(r.rows[1].exitSignal.indexOf('5 日线') !== -1, '失效条件列正确');
+
+  // [20261124b] 旧表头「放弃跟踪的信号」的历史落盘卡片仍需可解析（表头检测按首列，不校验末列名）
+  const mdLegacy = md.replace('失效条件 |', '放弃跟踪的信号 |');
+  const rLegacy = stockReview.parseWatchPool(mdLegacy);
+  ok(rLegacy.rows.length === 2 && rLegacy.rows[1].exitSignal.indexOf('5 日线') !== -1,
+    '旧表头「放弃跟踪的信号」历史卡片兼容解析');
 
   // 无 blockquote 前缀形态
   const md2 = md.split('\n').map(l => l.replace(/^> ?/, '')).join('\n');
@@ -174,22 +186,32 @@ section('§2 大盘复盘「明日核心观察池」确定性解析');
 }
 
 /* ══════════════ §3 标记抽取 ══════════════ */
-section('§3 评级/放弃信号标记确定性抽取');
+section('§3 评级/失效判定标记确定性抽取');
 {
-  const md = ['#### 三、明日剧本推演与验证', '【放弃信号】跌破 5 日线', '',
-    '> 评级判定：B', '', '> 放弃信号判定：触发', '', '---', '*本文为盘后观察记录，不构成任何投资建议。*'].join('\n');
+  const md = ['#### 三、明日剧本推演与验证', '【失效条件】跌破 5 日线', '',
+    '> 评级判定：B', '', '> 失效判定：触发', '', '---', '*本文为盘后观察记录，不构成任何投资建议。*'].join('\n');
   const m = stockReview.extractMarks(md);
   ok(m.rating === 'B' && m.ratingMarkFound, '评级判定抽取 B');
-  ok(m.giveupTriggered === true && m.giveupMarkFound, '放弃信号判定抽取「触发」');
+  ok(m.giveupTriggered === true && m.giveupMarkFound, '失效判定抽取「触发」');
 
-  const m2 = stockReview.extractMarks('> 评级判定：C\n> 放弃信号判定：未触发');
+  const m2 = stockReview.extractMarks('> 评级判定：C\n> 失效判定：未触发');
   ok(m2.rating === 'C' && m2.giveupTriggered === false, 'C/未触发 同样可抽取');
+
+  // [20261124b] 旧「放弃信号判定」标记行兼容（历史落盘卡片重读）
+  const m4 = stockReview.extractMarks('> 评级判定：B\n> 放弃信号判定：触发');
+  ok(m4.rating === 'B' && m4.giveupTriggered === true && m4.giveupMarkFound,
+    '旧「放弃信号判定」标记行兼容抽取「触发」');
+  const m5 = stockReview.extractMarks('> 评级判定：A\n> 放弃信号判定：未触发');
+  ok(m5.giveupTriggered === false && m5.giveupMarkFound, '旧「放弃信号判定」兼容「未触发」');
+  // 新旧标记行并存时新口径优先
+  const m6 = stockReview.extractMarks('> 失效判定：触发\n> 放弃信号判定：未触发');
+  ok(m6.giveupTriggered === true, '新旧标记并存时「失效判定」优先');
 
   const m3 = stockReview.extractMarks('没有标记行的输出');
   ok(m3.rating === null && m3.giveupTriggered === null, '缺标记 → null（不臆造，落盘如实标注 markFound=false）');
 }
 
-/* ══════════════ §4 连续放弃天数与反查（临时目录实测） ══════════════ */
+/* ══════════════ §4 连续失效天数与反查（临时目录实测） ══════════════ */
 section('§4 computeGiveupStreak / buildBackcheck（临时目录实测）');
 {
   fs.rmSync(TMP_DATA, { recursive: true, force: true });
@@ -238,7 +260,7 @@ section('§4 computeGiveupStreak / buildBackcheck（临时目录实测）');
 /* ══════════════ §5 观察池联动（大盘复盘 markdown → getPool） ══════════════ */
 section('§5 getPool 联动（临时目录实测）');
 {
-  const mk = '**【明日核心观察池】**\n\n| 股票名称 | 入选原因 | 评级 | 明日观察什么 | 放弃跟踪的信号 |\n|---|---|---|---|---|\n| 测试股 | 测试入选 | A | 看承接 | 无承接即弃 |\n';
+  const mk = '**【明日核心观察池】**\n\n| 股票名称 | 入选原因 | 评级 | 明日观察什么 | 失效条件 |\n|---|---|---|---|---|\n| 测试股 | 测试入选 | A | 看承接 | 无承接即逻辑不成立 |\n';
   fs.writeFileSync(path.join(TMP_MARKET, '2026-11-09.json'), JSON.stringify({ markdown: mk }), 'utf8');
   const pool = stockReview.getPool();
   ok(pool.date === '2026-11-09', 'getPool 读到大盘复盘日期');
@@ -384,7 +406,11 @@ section('§8 UI 取色纪律（var 令牌 + 评级语义色）');
   ok(styleBlock.includes('var(--bg-card)') && styleBlock.includes('var(--red)') && styleBlock.includes('var(--green)') && styleBlock.includes('var(--flat)'),
     '使用设计令牌（bg-card / red / green / flat）');
   ok(ui.includes("r === 'S' || r === 'A'") && ui.includes("r === 'C'"), '评级语义：S/A 红、B 中性、C 绿');
-  ok(!ui.includes('sr-chip-warn'), '废弃「放弃信号=琥珀」旧配色（改为利空绿）');
+  ok(!ui.includes('sr-chip-warn'), '废弃「失效判定=琥珀」旧配色');
+  // [20261124b] 失效判定中性化：chip 不染红绿，触发/未触发均为中性灰
+  ok(ui.includes('失效判定 <b class="sr-chip-flat">'), '失效判定 chip 固定中性灰（不染红绿）');
+  ok(!/giveupTriggered \? 'sr-chip-down'/.test(ui), '失效判定不再使用利空绿 sr-chip-down');
+  ok(ui.includes('连续失效'), '连续计数 chip 文案改为「连续失效」');
 }
 
 /* ══════════════ §9 缓存键 / 批量幂等 / 反向联动（异步实测） ══════════════ */
@@ -397,8 +423,8 @@ section('§9 缓存键 / 批量幂等 / 反向联动（异步实测）');
   } catch (e) { ok(false, 'resolveSymbol 代码直取异常：' + e.message); }
 
   // 9.2 反向联动：poolMarksSummary 汇总观察池个股标记
-  const mk6 = '**【明日核心观察池】**\n\n| 股票名称 | 代码 | 入选原因 | 评级 | 明日观察什么 | 放弃跟踪的信号 |\n|---|---|---|---|---|---|\n'
-    + '| 测试股 | 600519 | 测试入选 | A | 看承接 | 无承接即弃 |\n';
+  const mk6 = '**【明日核心观察池】**\n\n| 股票名称 | 代码 | 入选原因 | 评级 | 明日观察什么 | 失效条件 |\n|---|---|---|---|---|---|\n'
+    + '| 测试股 | 600519 | 测试入选 | A | 看承接 | 无承接即逻辑不成立 |\n';
   fs.writeFileSync(path.join(TMP_MARKET, '2026-11-09.json'), JSON.stringify({ markdown: mk6 }), 'utf8');
   const rec9 = {
     schemaVersion: stockReview.SCHEMA_VERSION, symbol: '600519', name: '测试股', date: '2026-11-09',
@@ -410,7 +436,7 @@ section('§9 缓存键 / 批量幂等 / 反向联动（异步实测）');
   fs.mkdirSync(path.join(TMP_DATA, '600519'), { recursive: true });
   fs.writeFileSync(path.join(TMP_DATA, '600519', '2026-11-09.json'), JSON.stringify(rec9, null, 2), 'utf8');
   const sm = stockReview.poolMarksSummary('2026-11-09');
-  ok(sm.total === 1 && sm.reviewed === 1 && sm.giveupTriggered === 1, 'poolMarksSummary：池 1 只、已复盘 1 只、放弃 1 只');
+  ok(sm.total === 1 && sm.reviewed === 1 && sm.giveupTriggered === 1, 'poolMarksSummary：池 1 只、已复盘 1 只、触发失效 1 只');
   ok(sm.rows[0].code === '600519' && sm.rows[0].rating === 'A', 'poolMarksSummary 按代码匹配并带出评级');
 
   // 9.3 批量幂等：当日已有记录 → skipped，且不调 LLM（degraded/failed 均应为 0）
