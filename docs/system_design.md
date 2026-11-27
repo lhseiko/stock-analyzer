@@ -285,7 +285,7 @@ module.exports = { ..., runtime, setSearchMode, setSearchCreds, ... };
 | `VALUATION_VER` | 2274 | 随 readValuationCache 迁入 |
 | `readCache(symbol, suffix)` | 422–430 | **deepAnalysis pipeline 直接 require 本模块（不再经过 aiAugment）** |
 | `readEarningsCache(symbol)` | 434–439 | 下游 sameDayJudgment 经门面使用 |
-| `readValuationCache(symbol)` | 445–458 | 下游 aiRoutes L167 经门面使用 |
+| `readValuationCache(symbol, opts?)` | lib/ai/cache.js | 下游 aiRoutes GET 经门面使用；`opts.anchor`＝当前财报报告期，不一致判失效（20261127a）；frozen 结论不受 TTL 约束 |
 
 依赖：fs/path、`./config`（CACHE_DIR, SEMI_STATIC_TTL_MS）。导出：全部 5 个成员。earnings.js / valuation.js **从本模块反向引入**两个版本常量（依赖方向：earnings→cache、valuation→cache，均单向无环）。
 

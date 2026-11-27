@@ -49,7 +49,8 @@ eq('原型 label「🌋 火山方舟 Ark API Key」恰好 1 处', count(HTML, '�
 // ── 2. id 唯一性：防重复 id 破坏 getElementById ────────────────────────
 eq('id="aiApiKey" 全页恰好 1 处', count(HTML, 'id="aiApiKey"'), 1);
 eq('id="aiVolcApiKey" 全页恰好 1 处（退回折叠区但未复制）', count(HTML, 'id="aiVolcApiKey"'), 1);
-eq('id="aiVolcModel" 全页恰好 1 处', count(HTML, 'id="aiVolcModel"'), 1);
+eq('id="aiVolcModel" 独立输入框已移除（0 处）', count(HTML, 'id="aiVolcModel"'), 0);
+eq('id="aiModelBackup" 备用模型框恰好 1 处（20261127f）', count(HTML, 'id="aiModelBackup"'), 1);
 eq('id="aiBaiduApiKey" 仍恰好 1 处（百度框未被动）', count(HTML, 'id="aiBaiduApiKey"'), 1);
 
 // ── 3. 位置：火山 Key 在 #aiVolcFields 之内、随下拉按需展开 ────────────
@@ -68,12 +69,13 @@ const volcBoxBody = boxStart > -1 && boxEnd > boxStart ? HTML.slice(boxStart, bo
 ok(boxStart > -1 && boxEnd > boxStart, '#aiVolcFields 容器仍存在且可解析', '');
 ok(volcBoxBody.includes('class="hidden"'), '#aiVolcFields 仍带 hidden 类（按需展开）', '');
 ok(volcBoxBody.includes('aiVolcApiKey'), '#aiVolcFields 内含火山 Key（已退回折叠区）', '');
-ok(volcBoxBody.includes('aiVolcModel'), '#aiVolcFields 内仍保留火山豆包模型输入框', '');
-ok(volcBoxBody.includes('🌋 火山豆包模型（可留空）'), '#aiVolcFields 内模型 label 未变', '');
+ok(!volcBoxBody.includes('aiVolcModel'), '#aiVolcFields 不再含独立火山模型输入框（已合并到 #aiModelWeb）', '');
+ok(HTML.includes('🌐 联网模型（modelWeb｜火山联网搜索共用）'), '单框 label 已注明与火山联网搜索共用', '');
+ok(HTML.includes('火山联网搜索也使用此模型'), '单框 placeholder 说明搜索共用', '');
 
-// ── 4. placeholder：还原为 13cb2cb 原型文案 ──────────────────────────
-ok(/id="aiApiKey"[^>]*placeholder="[^"]*粘贴你的 API Key/.test(HTML), 'API Key placeholder 还原为原型文案', '');
-ok(/id="aiVolcApiKey"[^>]*placeholder="[^"]*火山方舟通用 API Key/.test(HTML), '火山 Key placeholder 还原为原型文案', '');
+// ── 4. placeholder：当前文案口径（20261127e，单框合并）─────────────────
+ok(/id="aiApiKey"[^>]*placeholder="[^"]*粘贴你的 API Key/.test(HTML), 'API Key placeholder 保留原型文案', '');
+ok(/id="aiVolcApiKey"[^>]*placeholder="[^"]*火山方舟 Ark API Key/.test(HTML), '火山 Key placeholder 为 Ark Key 口径', '');
 const volcInputTag = (HTML.match(/<input[^>]*id="aiVolcApiKey"[^>]*>/) || [''])[0];
 ok(!volcInputTag.includes('粘贴火山方舟 Ark API Key'), '19:2x 新增的 placeholder 措辞已移除', '');
 ok(volcInputTag.includes('type="password"'), '火山 Key 仍是密码输入框（不明文回显）', '');
@@ -81,7 +83,9 @@ ok(volcInputTag.includes('autocomplete="off"'), '火山 Key 仍关闭自动填�
 
 // ── 5. 保存 / 回填链路零改动（app.js 与后端均未被破坏）─────────────────
 eq('app.js 中 getElementById(aiVolcApiKey) 仍为 2 处（回填 + 保存）', count(APP, "getElementById('aiVolcApiKey')"), 2);
-eq('app.js 中 getElementById(aiVolcModel) 仍为 2 处', count(APP, "getElementById('aiVolcModel')"), 2);
+eq('app.js 中 getElementById(aiVolcModel) 已移除（0 处）', count(APP, "getElementById('aiVolcModel')"), 0);
+eq('app.js 中 getElementById(aiModelBackup) 恰好 2 处（回填 + 保存）', count(APP, "getElementById('aiModelBackup')"), 2);
+ok(APP.includes('const volcModel = modelWeb;'), '保存时 volcModel 与 modelWeb 同源（单框统一）', '');
 eq('app.js 中 getElementById(aiVolcFields) 仍为 1 处', count(APP, "getElementById('aiVolcFields')"), 1);
 ok(APP.includes("volcBox.classList.toggle('hidden', mode !== 'volc')"), 'syncSearchModeFields 仍按 volc 模式控制模型容器', '');
 ok(/body: JSON.stringify\(\{[\s\S]{0,220}volcApiKey/.test(APP), 'POST body 仍携带 volcApiKey 字段', '');

@@ -167,11 +167,11 @@ _总计 140 处空 catch；其中路由处理内 🔴 4 处（最高优先级）
 - L452  🟡 其他
 
 ### lib\reviewService.js（空 catch 5 处）
-- L383  🟡 其他
-- L397  🟡 其他
-- L819  🟡 其他
-- L839  🟡 其他
-- L841  🟡 其他
+- L428  🟡 其他
+- L442  🟡 其他
+- L867  🟡 其他
+- L887  🟡 其他
+- L889  🟡 其他
 
 ### lib\sameDayJudgment.js（空 catch 8 处）
 - L700  🟡 其他
@@ -219,7 +219,7 @@ _总计 140 处空 catch；其中路由处理内 🔴 4 处（最高优先级）
 - L269  🟡 其他
 - L632  🟡 其他
 - L704  🟡 其他
-- L868  🟡 其他
+- L1084  🟡 其他
 
 ### lib\techFaceJudgment.js（空 catch 3 处）
 - L59  🟡 其他
@@ -243,8 +243,8 @@ _总计 140 处空 catch；其中路由处理内 🔴 4 处（最高优先级）
 - L372  🟡 其他
 
 ### routes\aiRoutes.js（空 catch 2 处）
-- L185  🟡 其他
-- L225  🟡 其他
+- L194  🟡 其他
+- L234  🟡 其他
 
 ### routes\docsRoutes.js（空 catch 3 处）
 - L106  🟡 其他

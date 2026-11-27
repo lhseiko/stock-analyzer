@@ -368,6 +368,9 @@ const App = {
     // 20260903n：切换联网搜索方式时，按需显示对应厂商的 Key 输入框
     const aiSearchModeSel = document.getElementById('aiSearchMode');
     if (aiSearchModeSel) aiSearchModeSel.addEventListener('change', () => this.syncSearchModeFields());
+    // 20261126b：切换服务商时，按分桶带出该家模型名与 Key 状态
+    const aiProviderSel = document.getElementById('aiProvider');
+    if (aiProviderSel) aiProviderSel.addEventListener('change', () => this.syncProviderFields());
     document.getElementById('aiSettingsModal').addEventListener('click', (e) => {
       if (e.target === document.getElementById('aiSettingsModal')) this.closeAISettings();
     });
@@ -5448,7 +5451,7 @@ const App = {
       this.aiConfig = await r.json();
     } catch {
       this.aiConfig = {
-        provider: 'qwen', hasKey: false, modelWeb: '', modelLocal: '',
+        provider: 'volc', hasKey: false, modelWeb: '', modelLocal: '', modelBackup: '',
         searchMode: 'builtin', hasVolcKey: false, volcModel: '', hasBaiduKey: false,
         mcpQuota: null,
         useCustomProtocol: true,
@@ -5467,23 +5470,47 @@ const App = {
     if (baiduBox) baiduBox.classList.toggle('hidden', mode !== 'baidu');
   },
 
+  // 20261126b：切换服务商时，自动带出该家已存的模型名与 Key 状态。
+  // 后端配置按 profiles[provider] 分桶，切回阿里（qwen）只需把下拉拨回去，Key/模型自动回来。
+  syncProviderFields() {
+    const provEl = document.getElementById('aiProvider');
+    const provider = provEl ? provEl.value : 'volc';
+    const cfg = this.aiConfig || {};
+    const p = (cfg.profiles && cfg.profiles[provider]) || null;
+    const webEl = document.getElementById('aiModelWeb');
+    const backupEl = document.getElementById('aiModelBackup');
+    const localEl = document.getElementById('aiModelLocal');
+    const keyEl = document.getElementById('aiApiKey');
+    if (webEl) {
+      webEl.value = p ? (p.modelWeb || '') : '';
+      webEl.placeholder = (p && p.defModel) ? `留空使用默认（${p.defModel}）` : '留空使用默认';
+    }
+    // 20261127f：备用模型随服务商分桶切换，与另两个模型一起回填
+    if (backupEl) backupEl.value = p ? (p.modelBackup || '') : '';
+    if (localEl) localEl.value = p ? (p.modelLocal || '') : '';
+    if (keyEl) {
+      keyEl.value = '';
+      // 火山：对话与搜索共用一把 Ark Key，桶里没有但 volcApiKey 已存，也算「已配置」
+      const hasKey = (p && p.hasKey) || (provider === 'volc' && !!cfg.hasVolcKey);
+      keyEl.placeholder = hasKey ? '该服务商已存 Key，留空保持不变' : '粘贴该服务商的 API Key';
+    }
+  },
+
   // 20260902d：双模型设置 —— 联网模型（modelWeb）/ 本地模型（modelLocal）/ useCustomProtocol
   // 20260903n：新增联网搜索方式回填（此前未回填，重开弹窗会被重置为 builtin）+ 火山/百度 Key 字段
   async openAISettings() {
     // 20260917：打开前强制重新拉取服务端最新配置，避免 init 时 loadAIConfig() 未 await 完成
     // 导致 this.aiConfig 为 undefined/旧值，从而误显示「尚未配置 API Key」「内置联网搜索」。
     try { await this.loadAIConfig(); } catch {}
-    const cfg = this.aiConfig || { provider: 'qwen', modelWeb: '', modelLocal: '', hasKey: false, useCustomProtocol: true };
-    document.getElementById('aiProvider').value = cfg.provider || 'qwen';
-    document.getElementById('aiModelWeb').value = cfg.modelWeb || '';
-    document.getElementById('aiModelLocal').value = cfg.modelLocal || '';
-    document.getElementById('aiApiKey').value = '';
+    const cfg = this.aiConfig || { provider: 'volc', modelWeb: '', modelLocal: '', hasKey: false, useCustomProtocol: true };
+    document.getElementById('aiProvider').value = cfg.provider || 'volc';
+    // 20261126b：按当前服务商带出该家已存的模型名与 Key 状态（分桶后切家即可回填）
+    this.syncProviderFields();
     const modeEl = document.getElementById('aiSearchMode');
     if (modeEl) modeEl.value = cfg.searchMode || 'builtin';
     const volcKeyEl = document.getElementById('aiVolcApiKey');
     if (volcKeyEl) volcKeyEl.value = '';
-    const volcModelEl = document.getElementById('aiVolcModel');
-    if (volcModelEl) volcModelEl.value = cfg.volcModel || '';
+    // 20261127e：火山联网搜索模型已与联网模型共用同一个输入框（#aiModelWeb），不再单独回填。
     const baiduKeyEl = document.getElementById('aiBaiduApiKey');
     if (baiduKeyEl) baiduKeyEl.value = '';
     this.syncSearchModeFields();
@@ -5492,20 +5519,25 @@ const App = {
     const protoNote = cfg.useCustomProtocol !== false ? '｜useCustomProtocol 已开启' : '｜useCustomProtocol 已关闭';
     const modeLabels = { builtin: '内置搜索', mcp: '阿里百炼 MCP', volc: '火山豆包', baidu: '百度千帆' };
     let searchNote = '｜搜索方式：' + (modeLabels[cfg.searchMode] || '内置搜索');
-    if (cfg.searchMode === 'volc' && !cfg.hasVolcKey) searchNote += '（⚠️ 未配置火山 Key，将回退内置搜索）';
-    if (cfg.searchMode === 'baidu' && !cfg.hasBaiduKey) searchNote += '（⚠️ 未配置百度 Key，将回退内置搜索）';
-    // 20260904c：阿里 MCP 免费额度本地计数展示（用尽自动回退内置搜索）
+    if (cfg.searchMode === 'volc' && !cfg.hasVolcKey) searchNote += '（⚠️ 未配置火山 Key，联网类任务将只做纯推理）';
+    if (cfg.searchMode === 'baidu' && !cfg.hasBaiduKey) searchNote += '（⚠️ 未配置百度 Key，联网类任务将只做纯推理）';
+    // 阿里 MCP 免费额度本地计数展示：用尽后只做纯推理，不自动改走内置搜索
     const mq = cfg.mcpQuota;
     if (cfg.searchMode === 'mcp' && mq && typeof mq.count === 'number') {
       if (mq.count >= mq.limit) {
-        searchNote += `（⚠️ 免费额度已用尽：本地成功调用 ${mq.count}/${mq.limit}，已自动回退内置搜索）`;
+        searchNote += `（⚠️ 免费额度已用尽：本地成功调用 ${mq.count}/${mq.limit}，联网类任务将只做纯推理）`;
       } else if (mq.count >= (mq.warnAt || 1800)) {
-        searchNote += `（⚠️ 免费额度即将用尽：已成功调用 ${mq.count}/${mq.limit}，用尽自动回退内置）`;
+        searchNote += `（⚠️ 免费额度即将用尽：已成功调用 ${mq.count}/${mq.limit}，用尽后只做纯推理）`;
       } else {
-        searchNote += `（免费额度已用 ${mq.count}/${mq.limit}，用尽自动回退内置）`;
+        searchNote += `（免费额度已用 ${mq.count}/${mq.limit}，用尽后只做纯推理）`;
       }
     }
-    statusEl.textContent = (cfg.hasKey ? '✅ 已配置 API Key（如无需更改请留空）' : '⚠️ 尚未配置 API Key') + localNote + protoNote + searchNote;
+    const provLabel = (cfg.profiles && cfg.profiles[cfg.provider] && cfg.profiles[cfg.provider].label) || cfg.provider;
+    // 20261127f：展示最近一次备用兜底及失败分类，让用户知道模型为何被换掉
+    let backupNote = '';
+    const bf = cfg.lastBackupFallback;
+    if (bf && bf.from && bf.to) backupNote = `｜🛟 最近兜底：${bf.from} → ${bf.to}（${bf.label || bf.kind}）`;
+    statusEl.textContent = `服务商：${provLabel}｜` + (cfg.hasKey ? '✅ 已配置 API Key（如无需更改请留空）' : '⚠️ 尚未配置 API Key') + localNote + protoNote + searchNote + backupNote;
     statusEl.className = 'ai-settings-status ' + (cfg.hasKey ? 'ok' : 'warn');
     document.getElementById('aiSettingsModal').classList.remove('hidden');
   },
@@ -5518,13 +5550,15 @@ const App = {
     const provider = document.getElementById('aiProvider').value;
     const apiKey = document.getElementById('aiApiKey').value;
     const modelWeb = document.getElementById('aiModelWeb').value;
+    const modelBackupEl = document.getElementById('aiModelBackup');
+    const modelBackup = modelBackupEl ? modelBackupEl.value : '';
     const modelLocal = document.getElementById('aiModelLocal').value;
     const searchMode = document.getElementById('aiSearchMode').value;
     const volcEl = document.getElementById('aiVolcApiKey');
-    const volcModelEl = document.getElementById('aiVolcModel');
     const baiduEl = document.getElementById('aiBaiduApiKey');
     const volcApiKey = volcEl ? volcEl.value : '';
-    const volcModel = volcModelEl ? volcModelEl.value : '';
+    // 20261127e：单输入框同源——火山联网搜索模型与联网模型强制一致，避免两处取值冲突。
+    const volcModel = modelWeb;
     const baiduApiKey = baiduEl ? baiduEl.value : '';
     const statusEl = document.getElementById('aiSettingsStatus');
     statusEl.textContent = '保存中…';
@@ -5534,7 +5568,7 @@ const App = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          provider, apiKey, modelWeb, modelLocal, useCustomProtocol: true,
+          provider, apiKey, modelWeb, modelBackup, modelLocal, useCustomProtocol: true,
           searchMode, volcApiKey, volcModel, baiduApiKey,
         }),
       });
@@ -5551,6 +5585,12 @@ const App = {
         }
         statusEl.textContent = `✅ 已保存（搜索方式：${modeLabels[j.config.searchMode] || '内置搜索'}${warn}）`;
         statusEl.className = 'ai-settings-status ok';
+        // 20261126b：不兼容组合（如火山模型 + 阿里 MCP）→ 保持弹窗展示警告，不自动关闭
+        if (Array.isArray(j.warnings) && j.warnings.length) {
+          statusEl.textContent = '⚠️ 已保存，但该组合不会生效：' + j.warnings.join('；');
+          statusEl.className = 'ai-settings-status warn';
+          return;
+        }
         setTimeout(() => this.closeAISettings(), 1200);
       } else {
         statusEl.textContent = '❌ 保存失败：' + (j.error || '未知错误');
@@ -5573,7 +5613,7 @@ const App = {
       this.aiConfig = await this.loadAIConfig();
     }
     if (!this.aiConfig || !this.aiConfig.hasKey) {
-      body.innerHTML = '<div class="ai-empty">⚠️ 尚未配置 API Key。请点击左侧栏「⚙️ AI 联网设置」填入通义千问等带联网搜索的 Key。</div>';
+      body.innerHTML = '<div class="ai-empty">⚠️ 尚未配置 API Key。请点击左侧栏「⚙️ AI 联网设置」填入当前服务商的 API Key。</div>';
       return;
     }
     btn.disabled = true;
@@ -5642,6 +5682,9 @@ const App = {
           this._brokerSymbols.add(symbol);
         }
         this.renderValuationAI(data);
+      } else if (data.expiredByAnchor && body) {
+        // 20261127a：财报期已更新（新一期财报入库）→ 上一期 AI 结论作废，提示用户按新财报重新生成（不消耗额度）
+        body.innerHTML = '<div style="color:#888;font-size:13px;padding:8px 0">财报期已更新，上一期 AI 估值结论已失效。点击「✨ AI 估值」可按新财报重新生成。</div>';
       }
     } catch {}
   },
@@ -5669,7 +5712,7 @@ const App = {
         this.aiConfig = await this.loadAIConfig();
       }
       if (!this.aiConfig || !this.aiConfig.hasKey) {
-        body.innerHTML = '<div class="ai-empty">⚠️ 尚未配置 API Key。请点击左侧栏「⚙️ AI 联网设置」填入通义千问等带联网搜索的 Key。</div>';
+        body.innerHTML = '<div class="ai-empty">⚠️ 尚未配置 API Key。请点击左侧栏「⚙️ AI 联网设置」填入当前服务商的 API Key。</div>';
         return;
       }
     }

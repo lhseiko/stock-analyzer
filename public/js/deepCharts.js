@@ -1520,7 +1520,7 @@ const DeepCharts = {
   },
 
   _aiNoKeyPlaceholder() {
-    return `<div class="data-empty">尚未配置 AI API Key，无法联网。请先在「⚙️ AI 设置」中配置（通义千问 / 智谱 GLM / OpenAI 均可，需支持联网搜索），再点击「🔄 重新联网总结」。</div>`;
+    return `<div class="data-empty">尚未配置 AI API Key，无法生成新内容。请先在「⚙️ AI 设置」中配置当前服务商的 Key，再点击「🔄 重新联网总结」；旧历史内容保持原样。</div>`;
   },
 
   _aiErrorPlaceholder(type, symbol, stockName, msg) {

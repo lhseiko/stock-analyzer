@@ -72,7 +72,7 @@ router.post('/api/ai/config', (req, res) => {
     // 20260902d：双模型配置。旧前端只传 model，视为「联网模型」以保持兼容。
     // 20260903n：新增 volc/baidu 搜索通道凭据（searchMode = builtin|mcp|volc|baidu）。
     const {
-      provider, apiKey, model, modelWeb, modelLocal, useCustomProtocol, searchMode,
+      provider, apiKey, model, modelWeb, modelLocal, modelBackup, useCustomProtocol, searchMode,
       volcApiKey, volcModel, baiduApiKey,
     } = req.body || {};
     const cfg = saveConfig({
@@ -81,13 +81,22 @@ router.post('/api/ai/config', (req, res) => {
       model,
       modelWeb: modelWeb || model,
       modelLocal,
+      modelBackup,
       useCustomProtocol,
       searchMode,
       volcApiKey,
       volcModel,
       baiduApiKey,
     });
-    res.json({ success: true, config: cfg });
+    // 20261126b：不兼容组合提示（只提示、不改行为）。
+    // 阿里 MCP 复用主 Key，而主 Key 随服务商变化：非 qwen 服务商拿不到百炼 Key，
+    // 该通道会因缺 Key 降级为纯推理（不会真去 401 打阿里）。
+    const warnings = [];
+    if (cfg.searchMode === 'mcp' && cfg.provider !== 'qwen') {
+      const label = (cfg.profiles && cfg.profiles[cfg.provider] && cfg.profiles[cfg.provider].label) || cfg.provider;
+      warnings.push(`搜索方式「阿里百炼 MCP」只认百炼 Key，当前服务商是「${label}」，该通道会降级为纯推理；要用阿里搜索请把服务商切回通义千问，或把搜索方式改成火山/百度`);
+    }
+    res.json({ success: true, config: cfg, warnings });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -225,11 +234,27 @@ router.get('/api/ai/valuation/:symbol', async (req, res) => {
       } catch (e) { /* 失败 → 下方 cached:false，绝不回落旧 AI 文本缓存 */ }
       return res.json({ success: false, cached: false, dedicated: true });
     }
-    // 20260906：非专属股 GET 纯只读——仅返回有效缓存（v4 版本+TTL 匹配），绝不自动联网重算。
-    // 打开个股不消耗额度；无有效缓存时前端保持规则版结论，用户点「✨ AI 估值」（force=true）才重算。
+    // 20260906：非专属股 GET 纯只读——仅返回有效缓存，绝不自动联网重算。
+    // 20261127a（用户裁决）：补 factAnchor 门控——新财报入库后旧 AI 结论必须失效。
+    // 为不拖慢打开速度：只有「缓存已超过 ANCHOR_PROBE_MS（30 天）」时才探测一次当前财报期
+    // （探测结果按 symbol 缓存 6 小时，见 lib/ai/valuationAnchor.js）；其余情况零额外开销。
     const { readValuationCache } = require('../lib/aiAugment');
+    const { ANCHOR_PROBE_MS } = require('../lib/ai/cache');
     const cached = readValuationCache(symbol);
-    if (cached) return res.json({ success: true, ...cached, cached: true });
+    if (cached) {
+      const age = Date.now() - new Date(cached.date).getTime();
+      if (age >= ANCHOR_PROBE_MS) {
+        let anchor = null;
+        try { anchor = await require('../lib/ai/valuationAnchor').getFactAnchor(bare); } catch (e) { anchor = null; }
+        const rechecked = readValuationCache(symbol, { anchor });
+        if (!rechecked) {
+          console.log(`[AI 估值] ${symbol} 缓存因财报期变化失效，前端回落到规则版`);
+          return res.json({ success: false, cached: false, expiredByAnchor: true });
+        }
+        return res.json({ success: true, ...rechecked, cached: true });
+      }
+      return res.json({ success: true, ...cached, cached: true });
+    }
     res.json({ success: false, cached: false });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });

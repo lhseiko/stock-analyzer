@@ -143,8 +143,8 @@ RotateServerLog
 WshShell.Environment("PROCESS")("PORT") = "3005"
 WshShell.Environment("PROCESS")("SA_NO_AUTO_OPEN") = "1"
 ' SA_NO_BG_AI=1 disables the two background LLM scheduled tasks (event scan + dedicated-factor
-' monthly trigger) so the Qwen LLM endpoint is only hit on explicit user action - this stops
-' silent Aliyun billing while the app runs unattended. Delete the line below to re-enable.
+' monthly trigger) so the active LLM endpoint (currently Volcengine Ark) is only hit on explicit
+' user action - this stops silent API billing while the app runs unattended. Delete the line below to re-enable.
 WshShell.Environment("PROCESS")("SA_NO_BG_AI") = "1"
 cmd = "cmd /c " & q & q & nodeExe & q & " " & q & target & q & " >> " & q & baseDir & "\logs\server.log" & q & " 2>&1" & q
 WshShell.Run cmd, 0, False

@@ -32,6 +32,33 @@ const TIMEOUT_MS = 120000;
 const QUICK = process.argv.includes('--quick') || process.env.SA_TEST_SCOPE === 'quick';
 const DRYRUN = process.argv.includes('--dry-run');
 
+// [20261126b] 环境加固：确保 git 在 PATH 中。
+// 部分测试（如 test_market_volume_root_migration）需要 git 命令；从桌面图标/IDE 启动的
+// shell 可能没把 Git 的 cmd 目录放进 PATH，会让子进程报 `'git' is not recognized`，
+// 产生与代码无关的假红。这里只做补齐，不改变任何测试判定逻辑。
+function ensureGitOnPath() {
+  const { execSync } = require('child_process');
+  const hasGit = () => {
+    try { execSync('git --version', { stdio: 'ignore', timeout: 8000 }); return true; } catch (_) { return false; }
+  };
+  if (hasGit()) return;
+  const candidates = [
+    'C:\\Program Files\\Git\\cmd',
+    'D:\\Program Files\\Git\\cmd',
+    'C:\\Program Files (x86)\\Git\\cmd',
+    path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Git', 'cmd'),
+  ].filter(dir => {
+    try { return !!dir && fs.existsSync(path.join(dir, 'git.exe')); } catch (_) { return false; }
+  });
+  if (!candidates.length) {
+    console.warn('[env] PATH 中无 git，也未在常见目录找到 Git（依赖 git 的测试可能失败）');
+    return;
+  }
+  process.env.PATH = candidates[0] + path.delimiter + (process.env.PATH || '');
+  console.log(`[env] git 不在 PATH，已补充：${candidates[0]}`);
+}
+ensureGitOnPath();
+
 function listTests() {
   return fs.readdirSync(SCRIPTS).filter(f => /^test_.*\.js$/.test(f)).sort();
 }

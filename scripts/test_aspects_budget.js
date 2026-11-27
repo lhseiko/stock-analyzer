@@ -68,9 +68,12 @@ function read(p) { return fs.readFileSync(path.join(__dirname, '..', p), 'utf8')
   // webSearch:false 会跳过「妙想/外部搜索通道」两条支路，直达最终 postLLM；
   // 此时预算已耗尽（1ms < 5000ms 下限）→ 应在 callBudgeted 内立刻抛错，绝不触碰网络。
   const t0 = Date.now();
+  // 20261127b：模型/服务商切换锁定后，callLLM 会校验「当前服务商 + 当前模型」，
+  // 故测试不能硬编码 qwen（配置已切火山）——改为取当前生效配置，仍然不会发网络请求。
+  const cfg0 = require('../lib/ai/config').loadConfig();
   let err = null;
   try {
-    await callLLM('qwen', 'fake-key-for-test', 'qwen-turbo',
+    await callLLM(cfg0.provider, 'fake-key-for-test', cfg0.modelWeb || '',
       [{ role: 'user', content: 'hi' }],
       { webSearch: false, overallBudgetMs: 1, timeoutMs: 240000 });
   } catch (e) { err = e; }
