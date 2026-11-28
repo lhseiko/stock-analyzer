@@ -31,7 +31,7 @@ console.log('\n[1] 生成成功后写入大盘记录（新建）');
   const notes = readNotes();
   ok(notes.length === 1, '大盘记录新增 1 条');
   ok(notes[0].scope === 'market', 'scope=market');
-  ok(notes[0].title === 'AI 大盘复盘 · 2026-10-23', '标题为交易日标记');
+  ok(notes[0].title === '大盘记录 · 2026-10-23', '标题为交易日标记');
   ok(/【大盘】/.test(notes[0].content) && /【指数收盘】上证指数 \+0\.89%/.test(notes[0].content), '正文含大盘与指数收盘');
   ok(notes[0].ai === true && notes[0].type === 'ai', 'ai/type 标记正确');
 }

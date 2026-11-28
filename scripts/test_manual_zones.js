@@ -164,7 +164,11 @@ try {
   }
   console.log('\n[9] 手动区间同样接受两条有效性检验（20261021e）');
   {
-    cleanup();   // 前面几节留下了测试条目，这里从空文件开始，断言才唯一
+    // [20261127] 根治间歇失败：原 cleanup() 用 unlinkSync，删除失败被 catch 静默吞掉时，
+    // §6 遗留的 support(low=1,high=2) 会残留，导致本节「1 条支撑」变 2 条、meta.total 4。
+    // 改为强制覆写确定的空结构，不依赖删除是否成功——无论前面留下什么，本节都从空开始。
+    fs.mkdirSync(m.DIR, { recursive: true });
+    fs.writeFileSync(TMP_FILE, JSON.stringify({ symbol: TMP_SYM, zones: [], updatedAt: null }), 'utf8');
     const hub = require('../lib/priceActionHub');
     // 合成 80 根日K：默认 7.00 平量；第 79 根收 8.70 但量比仅 1.0（无放量突破）
     const N = 80;

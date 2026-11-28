@@ -185,6 +185,17 @@
     if (rec.poolEntry) {
       chips.push('<span class="sr-chip">来自大盘复盘观察池（' + esc(rec.poolDate || '') + '）</span>');
     }
+    // [任务卡 #059] 盘面归因 chip：归因是逻辑状态、非涨跌方向，一律中性灰不染红绿。
+    // 历史记录无 marketLinkage 字段 → 不渲染；note 作为 title 悬停提示，说明属于哪一种归因。
+    if (rec.marketLinkage && rec.marketLinkage.type) {
+      const LINKAGE_LABEL = {
+        systemicAligned: '随大盘同步', counterTrend: '逆势表现', systemicContext: '大盘环境说明',
+        divergent: '个股自身差异', sectorDriven: '板块因素驱动', weak: '弱化大盘因素', insufficient: '数据不足',
+      };
+      const mlLabel = LINKAGE_LABEL[rec.marketLinkage.type] || rec.marketLinkage.type;
+      const mlTip = rec.marketLinkage.note ? (' title="' + esc(rec.marketLinkage.note) + '"') : '';
+      chips.push('<span class="sr-chip sr-chip-flat"' + mlTip + '>盘面归因 <b>' + esc(mlLabel) + '</b></span>');
+    }
     if (rec.llm && rec.llm.degraded) {
       chips.push('<span class="sr-chip sr-chip-flat">AI 暂不可用，已发布数据快照</span>');
     } else if (rec.llm && rec.llm.model) {

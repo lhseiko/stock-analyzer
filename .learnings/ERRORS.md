@@ -537,3 +537,110 @@ ReferenceError: vp is not defined
 - **Notes**: 守卫 test_volume_20day_avg_ratio.js 新增第 7 节：从 app.js 提取 renderVolumeEngine 方法体、以真实 payload 沙箱实跑，断言不抛错且输出含新卡/真实值/配对面板。静态断言永远抓不到运行时 ReferenceError——渲染函数改动必须实跑验证。
 
 ---
+
+## [ERR-20261127-001] sector_limit_stats_akshare_module_missing
+
+**Logged**: 2026-11-27T15:56:00+08:00
+**Priority**: high
+**Status**: wont_fix
+**Area**: backend
+
+### Summary
+个股复盘「板块涨停/跌停/成分股家数统计暂不可用」——根因是板块统计脚本运行环境缺 `akshare` 模块，涨跌停池五天全部获取失败。
+
+### Error
+```
+[sector_limit] 涨跌停池获取失败 20261127: No module named 'akshare'
+... (20261126~20261123 同样失败)
+{"source":"东方财富涨跌停池 + 同花顺行业板块","date":"2026-11-27","ok":false,
+ "industryName":"证券","limitUp":null,"limitDown":null,"total":null,
+ "note":"涨跌停池数据不可用，板块涨跌停占比按中性处理"}
+```
+
+### Context
+- `lib/sectorLimitStats.js` 用 `findPythonForScript()` 找到 `C:/Users/16507/.workbuddy/binaries/python/envs/default/Scripts/python.exe`；
+- 直接执行 `python scripts/sector_limit_stats.py --symbol 600909 --name 华安证券 --industry 证券` 复现，脚本依赖 `akshare`；
+- 该环境无 `akshare`，脚本按设计降级返回 `ok:false` + 全 null；
+- 上层 `lib/stockReview.js:330` 捕获后转 `sector.missing=true`，提示词 `stock-review-system.md:40` 要求此时写中文行业 +「统计暂不可用」，即截图中的表现。
+
+### Suggested Fix
+1. 给该 Python 环境安装 akshare（注意 ERR-20261109-001：Bash 沙箱内 pandas DLL 被拦，但服务进程用另一环境可正常工作——需确认服务实际用的解释器与 `findPythonForScript()` 是否同一个）；
+2. 或给 `sector_limit_stats.py` 增加无 akshare 时的 HTTP 直连降级（复用项目内已有的东财涨跌停池抓取路径），避免完全依赖 Python 包；
+3. 短期：在个股复盘卡片明确标注「板块统计缺 akshare 环境」而非笼统「暂不可用」，便于定位。
+
+### Metadata
+- Reproducible: yes
+- Related Files: lib/sectorLimitStats.js, scripts/sector_limit_stats.py, lib/stockReview.js:330, prompts/stock-review-system.md:40
+- See Also: ERR-20261109-001
+
+### Resolution
+- **Resolved**: 2026-11-27T21:40:00+08:00
+- **Notes**: 误判——沙箱拦截造成假象；无沙箱实测数据链路完整(ok=true)，非真实缺陷。见 ERR-20261127-003。（akshare/pandas 环境问题）, ERR-20261110-003（板块 ok:false 降级处理）
+
+---
+
+## [ERR-20261127-002] market_linkage_computed_but_never_persisted
+
+**Logged**: 2026-11-27T16:08:00+08:00
+**Priority**: critical
+**Status**: pending
+**Area**: backend
+
+### Summary
+用户反映「这两天建立的大盘↔个股涨跌归因联动机制完全消失」。实查：判定逻辑完整、测试全绿、提示词已接线、大盘快照已落盘，但 **生成的个股复盘记录从不保存 marketLinkage 字段**——机制算了却没落盘，等于对外不可见。
+
+### Error
+```
+data/stock-reviews/600909/2026-11-27.json 字段：
+schemaVersion,symbol,name,date,createdAt,poolEntry,poolDate,resolve,
+giveupStreak,historical,dataGaps,marks,llm,markdown
+→ 无 marketLinkage
+11-26 起 20 份新复盘，带 marketLinkage 的 0 份
+```
+
+### Context
+- `buildContext()` 在 stockReview.js:975-985 正确计算 `marketLinkage`，放入返回 Context 传给 `llmGenerate(context)`；
+- `prompts/stock-review-system.md:25-28` 已要求模型按 introduce/type 写归因（引入/弱化/同步优先归因环境/逆势说明）；
+- 大盘复盘 `data/reviews/2026-11-27.json` 的 `snapshot.marketSnapshot` 存在（indexChangePct=3.73、upRatio=0.965、regime=bigUp），读得到；
+- **漏网点**：`lib/stockReview.js:1306-1325` 的落盘 `rec` 对象没有把 `context.marketLinkage` 写进去（旁边 poolEntry/poolDate 都写了）。结果：LLM 当次可能按提示词写了归因正文，但记录里没有判定明细，前端 stockReviewUI.js 也无展示位。
+- 测试 test_market_linkage.js 47/0、test_market_snapshot.js 27/0 只验纯函数/快照读取/字段存在，**没有任何一条断言「落盘记录含 marketLinkage」**，所以绿灯掩盖了断裂。
+
+### Suggested Fix
+1. `rec` 对象增加 `marketLinkage: context.marketLinkage || null`；
+2. 因给每条记录新增字段，按用户项目铁律同步升 `SCHEMA_VERSION`（stock-review-20261111d → 新版本），但注意历史复盘不回填；
+3. 补一条测试：新建复盘记录必须含 marketLinkage 且 introduce/type 与快照一致；
+4. 前端 stockReviewUI.js 可选加归因展示 chip（需用户裁决是否要）。
+
+### Metadata
+- Reproducible: yes
+- Related Files: lib/stockReview.js:975-985,1306-1325, prompts/stock-review-system.md:25-28, scripts/test_market_linkage.js, data/stock-reviews/600909/2026-11-27.json
+- See Also: ERR-20261127-001
+
+---
+
+## [ERR-20261127-003] sector_limit_false_alarm_sandbox_intercept
+
+**Logged**: 2026-11-27T21:40:00+08:00
+**Priority**: medium
+**Status**: resolved
+**Area**: infra
+
+### Summary
+ERR-20261127-001「板块涨跌停统计暂不可用」是误判——根因不是缺 akshare，也不是接口故障，是**我诊断时用的工具沙箱拦截了 q.10jqka.com.cn**，把沙箱假象当成了真实服务的网络环境。
+
+### Error
+沙箱内实测：`No module named 'akshare'`（用错 python）+ `q.10jqka.com.cn:80 被拦截`；据此判定数据源不可用。
+无沙箱复测：`stock_board_industry_summary_ths()` 正常返回 HTTP 200 / 63KB；脚本 `ok=true`，半导体涨停 64 / 跌停 0 / 总数 190 / signal=1.0；Node 侧真实调用链也 `ok=true`。
+
+### Context
+- 工具沙箱对 q.10jqka.com.cn 有拦截规则；实际服务进程无沙箱，不受影响。
+- akshare 1.18.94 已装在 WorkBuddy 默认 Python 环境，`findPythonForScript` 候选第一项即命中。
+- 三级证据：域名连通性 → 脚本直跑 → Node 调用链，全部通过。
+
+### Suggested Fix
+诊断"数据源不可用"时必须区分「工具沙箱环境」与「真实服务进程环境」：先用无沙箱模式复测，再下结论。不要基于沙箱失败判定线上数据源故障。ERR-20261127-001 标记 wont_fix（非真实缺陷）。
+
+### Metadata
+- Reproducible: no（仅沙箱内复现）
+- Related Files: scripts/sector_limit_stats.py, lib/stockLimitStats.js, lib/stockData.js
+- See Also: ERR-20261127-001

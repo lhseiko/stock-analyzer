@@ -106,9 +106,12 @@ let snapLive = 0;
 for (const f of postLaunch) if (readMarketSnapshot(f.replace('.json', ''))) snapLive++;
 ok(postLaunch.length === 0 || snapLive > 0, `上线后 ${postLaunch.length} 份中 ${snapLive} 份可读到快照（读取链路生效）`);
 
-section('§9 不替换原因子 / 历史零回填 / 不升 SCHEMA（静态断言）');
+section('§9 不替换原因子 / 历史零回填 / #059 落盘 + 升 SCHEMA（静态断言）');
 const src = read('lib/stockReview.js');
-ok(/const SCHEMA_VERSION = 'stock-review-20261111d'/.test(src), 'SCHEMA_VERSION 未升（用户要求不改历史复盘记录）');
+ok(/const SCHEMA_VERSION = 'stock-review-20261127h'/.test(src), 'SCHEMA_VERSION 升至 stock-review-20261127h（#059 归因落盘，结构变更）');
+// [任务卡 #059] 落盘守卫：rec 必须写入 marketLinkage，否则前端 GET 读不到、全站归因失效。
+ok(/marketLinkage: context\.marketLinkage \|\| null/.test(src), 'rec 落盘含 marketLinkage 字段（#059 根因修复）');
+ok(!/marketLinkage: context\.marketLinkage \|\| null[\s\S]{0,80}backfill/.test(src), '落盘字段不参与历史回填');
 ok(/\/\/ \[任务卡 #053\] 附加联动判定[\s\S]{0,120}marketLinkage,[\s\S]{0,160}quote: \{ raw/.test(src), 'Context 只新增 marketLinkage 字段（紧邻原 quote 字段）');
 ok(/isHistorical\s*\?\s*buildMarketLinkage\(\{ date, market: null[\s\S]{0,120}resolveMarketLinkage/.test(src), '历史日期强制 insufficient，不拿最新数据冒充');
 // 原有因子字段仍在（逐一核对，防误删）
@@ -118,21 +121,26 @@ for (const f of ['capital,', 'sector,', 'news,', 'volume:', 'lhb,', 'intraday,',
 ok(/MARKET_LINKAGE_BEGIN/.test(src) && /MARKET_LINKAGE_END/.test(src), '纯函数标记块在位');
 ok(/LINKAGE_RULES, sectorSignalOf, readMarketSnapshot, buildMarketLinkage/.test(src), '纯函数导出供单测');
 ok(!/marketLinkage[\s\S]{0,60}backfill/.test(src), '联动判定不参与历史回填');
-// 历史个股复盘文件无 marketLinkage 落盘字段（Context 只送 LLM，不进 rec）
+// [任务卡 #059] 历史复盘不回填 marketLinkage；当日新生成的复盘带字段是预期行为。
+// 按「复盘日期」判定而非 schema：历史日期(<今天)必须零回填；当日(>=今天)带字段不算违规。
 const sd = path.join(ROOT, 'data', 'stock-reviews');
 let symbolDirs = [];
 try { symbolDirs = fs.readdirSync(sd).filter(n => /^\d{6}$/.test(n)); } catch (_) {}
-let recs = 0, recsWithLinkage = 0;
+const todayISO = sr.todayStr();
+let histRecs = 0, histWithLinkage = 0, todayRecs = 0, todayWithLinkage = 0;
 for (const d of symbolDirs) {
   for (const f of fs.readdirSync(path.join(sd, d)).filter(n => /^\d{4}-\d{2}-\d{2}\.json$/.test(n))) {
     try {
+      const dateStr = f.replace('.json', '');
       const j = JSON.parse(fs.readFileSync(path.join(sd, d, f), 'utf8'));
-      recs++;
-      if (Object.prototype.hasOwnProperty.call(j, 'marketLinkage')) recsWithLinkage++;
+      const has = Object.prototype.hasOwnProperty.call(j, 'marketLinkage');
+      if (dateStr < todayISO) { histRecs++; if (has) histWithLinkage++; }
+      else { todayRecs++; if (has) todayWithLinkage++; }
     } catch (_) {}
   }
 }
-ok(recsWithLinkage === 0, `历史 ${recs} 份个股复盘零回填 marketLinkage 字段`);
+ok(histWithLinkage === 0, `历史 ${histRecs} 份个股复盘零回填 marketLinkage 字段`);
+ok(todayRecs === 0 || todayWithLinkage > 0, `当日 ${todayRecs} 份中 ${todayWithLinkage} 份带 marketLinkage（#059 新生成预期）`);
 
 console.log(`\n============================================================\n结果：${pass} 通过 / ${fail} 失败\n============================================================`);
 process.exit(fail ? 1 : 0);

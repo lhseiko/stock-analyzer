@@ -36,7 +36,7 @@ const AI_NOTE_1 = {
   id: 'ai-market-20261103-test1',
   date: '2026-11-03T08:30:00.000Z',
   scope: 'market', aspect: null, stockCode: '', stockName: '',
-  title: 'AI 大盘复盘 · 2026-11-03',
+  title: '大盘记录 · 2026-11-03',
   content: '【大盘】A股今日探底回升强势反攻，沪指涨0.89%逼近3700点，创业板指狂飙4.16%，两市成交放量。\n【领涨板块】电机涨5.18%居首，软件开发、自动化设备涨近5%，资金涌入具身智能主线。\n【领跌板块】地面兵装、银行双双跌0.54%垫底，玻璃玻纤受下游需求偏弱拖累。\n【指数收盘】上证指数 0.89%，深证成指 1.20%，创业板指 4.16%\n（AI 自动复盘 · 数据源：东方财富行业板块/腾讯行情 · 模型：test）',
   tags: ['AI复盘', '大盘'], type: 'ai', ai: true,
   verification: { status: 'pending', result: null, probability: null, lastChecked: null, details: null },
@@ -45,7 +45,7 @@ const AI_NOTE_2 = {
   id: 'ai-market-20261030-test2',
   date: '2026-10-30T08:30:00.000Z',
   scope: 'market', aspect: null, stockCode: '', stockName: '',
-  title: 'AI 大盘复盘 · 2026-10-30',
+  title: '大盘记录 · 2026-10-30',
   content: '【大盘】A股震荡整理，沪指跌0.42%失守3600点，防御风格占优。\n【领涨板块】银行涨0.31%护盘，保险涨近0.5%。\n【领跌板块】软件开发跌2.10%领跌，电机跌超1.5%。\n【指数收盘】上证指数 -0.42%，创业板指 -1.05%\n（AI 自动复盘 · 模型：test）',
   tags: ['AI复盘', '大盘'], type: 'ai', ai: true,
   verification: { status: 'pending', result: null, probability: null, lastChecked: null, details: null },
@@ -159,17 +159,17 @@ async function main() {
     {
       const server = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
       ok(server.includes("require('./lib/marketLogDb')") && server.includes("app.get('/api/market-log'"), 'server.js：marketLogDb 接线 + /api/market-log 路由');
-      ok(/const APP_VERSION = '20261127f'/.test(server), "APP_VERSION = '20261116a'");
+      ok(/const APP_VERSION = '20261127h'/.test(server), "APP_VERSION = '20261116a'");
       const notesJs = fs.readFileSync(path.join(ROOT, 'public/js/notes.js'), 'utf8');
       ok(notesJs.includes('renderMarketDbPanel') && notesJs.includes('runMarketSearch') && notesJs.includes('mldbSearch'), 'notes.js：检索面板/检索执行函数齐备');
       ok(notesJs.includes("data-page-scope") && /renderMarketDbPanel\(\);\n/.test(notesJs), 'notes.js：面板按 market scope 注入（投资心得页零变化）');
       const css = fs.readFileSync(path.join(ROOT, 'public/css/style.css'), 'utf8');
       ok(css.includes('.mldb-panel') && css.includes('.mldb-dir.up') && css.includes('.mldb-dir.down'), 'style.css：检索面板与方向徽标样式齐备');
       const notesHtml = fs.readFileSync(path.join(ROOT, 'public/notes.html'), 'utf8');
-      ok(notesHtml.includes('js/notes.js?v=20261127f') && notesHtml.includes('css/style.css?v=20261127f'), 'notes.html：notes.js/style.css 版本戳已对齐');
+      ok(notesHtml.includes('js/notes.js?v=20261127h') && notesHtml.includes('css/style.css?v=20261127h'), 'notes.html：notes.js/style.css 版本戳已对齐');
       const idx = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
       const acc = fs.readFileSync(path.join(ROOT, 'public/accuracy.html'), 'utf8');
-      ok(idx.includes('?v=20261127f') && acc.includes('?v=20261127f'), 'index/accuracy 页面版本戳已对齐 20261116a');
+      ok(idx.includes('?v=20261127h') && acc.includes('?v=20261127h'), 'index/accuracy 页面版本戳已对齐 20261116a');
       const lib = fs.readFileSync(path.join(ROOT, 'lib/marketLogDb.js'), 'utf8');
       ok(lib.includes("require('node:sqlite')") && lib.includes('ensureSynced'), 'marketLogDb.js：node:sqlite + mtime 自动重建');
     }

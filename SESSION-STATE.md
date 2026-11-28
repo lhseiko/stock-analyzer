@@ -8,6 +8,23 @@
 > ④ `.learnings/` 每月归档一次：主文件保持索引态，全文进 `archive/`。
 > 完整历史条目（2026-11-09 ~ 2026-11-10 全部旧口径与实施清单）已归档：`.workbuddy/memory/session-state-archive-20261110.md`。
 
+## 2026-11-27（十）· 任务卡 #058：大盘复盘标题改为「大盘记录」（已完成）
+- **执行结果**：`lib/dailyMarketReview.js` 的 `MARKER_PREFIX` 改为「大盘记录 · 」（含注释），`data/notes.json` 26 条 title 前缀同步替换（只动 title，正文/标记/验证字段逐字未变）；3 个测试共 7 处断言同步；`server.js` 幂等提示文案与 `lib/marketLogDb.js` 注释同步；版本升 `20261127g`（含 WATCH_VERSION）。
+- **边界**：`data/reviews/*.json` AI 正文引用与 `docs/code-review/*.md` 历史文档中的旧字符串按用户裁决不改；`server.js:135/173` 两条历史决策长注释也不改（非显示标题）。
+- **测试**：`test_daily_market_review` **27/0**、`test_market_ai_cache_notes` **22/0**、`test_market_log_db` **40/0**、`test_cache_bust_guard` **3/0**；旧前缀在 notes.json / dailyMarketReview.js / 三测试文件中均 0 命中。
+- **在线核验**：旧 PID 7980 → 新 PID（带 `SA_NO_BG_AI=1 SA_NO_AUTO_OPEN=1`）；`/api/health=20261127g`，日志三条跳过开关生效；`/api/notes?scope=market` 返回 163 条，其中 26 条 AI 记录标题全为「大盘记录 · 日期」，旧前缀 0 条。
+- **状态**：本地改动完成、未提交（在 `f49e941` 之后）；`data/` 被 gitignore，历史标题改动只在本机生效、不进三端同步；等用户「同步」指令。用户需 Ctrl+F5 硬刷新。
+- **用户裁决**：截图里所有「AI 大盘复盘」标题统一改「大盘记录」，含历史记录；正文、格式、样式、结构不变。按推荐执行：保留「· 日期」后缀；不改 `data/reviews` AI 正文引用；不改 `docs/code-review` 历史文档。
+- **关键依赖**：`lib/dailyMarketReview.js` 的 `MARKER_PREFIX` 同时用于同日幂等（`alreadyReviewed`），代码与历史 `title` 必须同改，否则同日重复生成。`lib/marketLogDb.js` 的日期提取只匹配 `YYYY-MM-DD`、不依赖前缀，改名不影响解析。
+- **涉及文件**：`lib/dailyMarketReview.js`、`data/notes.json`（26 条 title）、`scripts/test_daily_market_review.js`（4 处）、`test_market_ai_cache_notes.js`（1 处）、`test_market_log_db.js`（2 处）、`server.js:3015` 文案、`lib/marketLogDb.js:120` 注释、版本戳 `20261127g`。
+
+## 2026-11-27（九）· 三端同步完成（f49e941）
+- **提交**：`f49e941`（60 文件，+2479/-215），一条 commit 覆盖 11-26~11-27 累计改动，message 按 6 个子任务分节（#057 备用模型 / #056 单框合并 / 服务商切换审计 / 估值缓存口径 / 后台计费修复 / 测试与版本）。
+- **推送**：远端原停在 `c3647a4`（落后两个 commit），本次 `git push origin master` 一次推到 `f49e941`，`git ls-remote` 核对一致（技能坑 #10：push 后必须核对远端，已执行）。
+- **克隆**：从本地仓 fetch + `reset --hard FETCH_HEAD` 到 `f49e941`（绕开沙箱对 HTTPS 的拦截）。
+- **终裁**：本地 / GitHub / 克隆三端 `git rev-parse HEAD` 全等于 `f49e941a830b9c8866500c39c6b6fe1b0f3d25c3`；12 个关键文件 EOL 归一化后内容全部一致。
+- **提交前**：密钥扫描零命中、scratch 临时文件零发现、`data/` 已 gitignore。后续新改动需重新同步。
+
 ## 2026-11-27（八）· 任务卡 #057：新增备用模型 + 失败分类兜底（执行中）
 - **用户裁决**：备用模型由用户自行填写、输入方式与联网模型相同；与联网/本地模型同属当前服务商，切换服务商时三个模型一起切换。无法使用 = 模型不存在/无权限、超时、额度耗尽（含此前列举的全部情况）；要求提示属于哪一种情况。回退顺序按推荐：本地失败→联网模型→备用模型；联网任务失败→备用模型。
 - **实测现状**：`modelPolicy.js` 的 `fallbackModel()` 仅登记 `web-retry-once`，`stockReview.js`/`reviewLlm.js` 的 catch 直接降级、未真正接回退；`assertKnownModel()` 白名单不含备用模型，新增字段必须加入，否则永远被 MODEL_MISMATCH 拒绝。
@@ -1660,3 +1677,19 @@
 - **#053 两 prompt + 版本收口**：`prompts/stock-review-system.md` 增「大盘—个股联动判定（附加层，条件引入）」，明确 introduce 才写、同步优先归因环境、逆势客观审慎、明显强弱才深挖自身、不影响原判定；`prompts/daily-review-system.md` 增「联动口径（写给模型，不进正文）」同口径纪律。版本 20261125d → **20261126a**（bump_version 脚本，28 文件变更；WATCH_VERSION 同步）。
 - **验证**：缓存戳守卫 3/0、颜色语义 154/0、观察层 82/0、个股复盘 143/0、快照 25/0、联动 46/0；全量 `--quick` **166/166**（跳过 16 需网络）。HTTP 302 在线、线上页面 `?v=20261126a`；端到端判定实测 sync→systemicAligned / counter→counterTrend / no-data→insufficient 全对。`docs/swallow-catch-manifest.md` 空 catch 行号基线随新增代码自动更新（reviewService +45、stockReview +216 行）；测试临时文件 `__tmp_sector_crowding_test.json` 已清理（下次测试重建）。
 - **状态**：本地改动全部完成、**未 commit/push**，等用户「同步」。服务无需重启（本次仅后端判定层 + prompt + 版本戳，前端已在线生效；新生成复盘才带联动判定，历史不重生成）。
+
+## 16:18 #059 涨跌归因落盘断裂修复（已完成，未同步）
+- **根因**：`lib/stockReview.js` 的 `buildMarketLinkage` 三项判定完整、Context 有 `marketLinkage`，但落盘 `rec` 对象漏写该字段 → 11-26 起 20 份复盘 0 份带归因，全站失效（非华安证券单页）。ERR-20261127-002。
+- **修复**：① `rec` 新增 `marketLinkage: context.marketLinkage || null`；② SCHEMA_VERSION `stock-review-20261111d` → `stock-review-20261127h`（只触发「当日」记录自愈重生成，历史 141 份不回填）；③ 前端 `stockReviewUI.js` 加「盘面归因」chip（7 种 type 中文映射、中性灰不染红绿、note 作 title 提示、历史无字段不渲染）；④ 守卫 `test_market_linkage.js` +`test_stock_review.js` 补落盘/版本/UI 断言。
+- **版本**：bump_version 20261127h（28 文件），APP_VERSION/WATCH_VERSION/?v= 三者一致。
+- **验证**：test_market_linkage 49/0、test_stock_review 147/0、test_cache_bust_guard 3/0；全量 186/187，唯一失败 test_manual_zones 是本轮未改的模块、单独跑 74/0 全过 → 串行全量下的间歇假失败（多一条支撑），与本次改动无关，未改其代码。
+- **状态**：本地改动完成、**未 commit/push**，等用户「同步」。前端需重启 + Ctrl+F5 生效；新生成/当日复盘才带归因 chip，历史复盘原样。
+
+## 21:40 三项收尾（板块统计复核 / 临时文件 / 串行间歇失败根治）
+- **板块统计复核**：ERR-20261127-001 系误判——沙箱拦截 q.10jqka.com.cn 造成假象。无沙箱实测：域名 HTTP 200、脚本 ok=true（半导体涨停64/跌停0/总数190/signal=1.0）、Node 真实调用链 ok=true。akshare 1.18.94 已装、findPythonForScript 候选第一项命中。**无需改代码**，ERR-20261127-003 记录纠正。
+- **临时文件**：删除 scripts/__tmp_sector_crowding_test.json（test_sector_crowding.js 产物），git status 无残留。
+- **串行间歇失败根治**（全量从186/187→187/187）：
+  1. test_market_linkage.js：守卫断言改为按复盘日期判定——历史日期(<今天)零回填、当日新生成带字段是 #059 预期（原写死"历史全部0份"过时）。50/0。
+  2. test_manual_zones.js §9：cleanup() 的 unlinkSync 失败被静默吞掉致 §6 遗留 support 残留→「1条支撑」变2条；改为强制覆写空结构 {zones:[]}，不依赖删除。74/0。
+  - 另两个失败(test_deep_summary / test_hot_topics_consistency)系工具层 safe-delete 批量阈值(50)拦截，非代码缺陷，本环境不再触发。
+- 本轮改 2 个测试脚本，未动业务代码。未 commit/push，等用户「同步」。

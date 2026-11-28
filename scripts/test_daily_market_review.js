@@ -10,7 +10,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log('  ✓', msg); } else {
 
 console.log('\n[1] marketReviewMarker 标题含日期');
 {
-  ok(dr.marketReviewMarker('2026-10-24') === 'AI 大盘复盘 · 2026-10-24', '标题 = AI 大盘复盘 · 2026-10-24');
+  ok(dr.marketReviewMarker('2026-10-24') === '大盘记录 · 2026-10-24', '标题 = 大盘记录 · 2026-10-24');
 }
 
 console.log('\n[2] buildMarketReviewNote 组装 scope=market 笔记');
@@ -19,7 +19,7 @@ console.log('\n[2] buildMarketReviewNote 组装 scope=market 笔记');
   const ai = { cn: '两市放量上行，情绪回暖。', gainers: '电机领涨。', losers: '银行走弱。', model: 'glm-5.3' };
   const n = dr.buildMarketReviewNote('2026-10-24', data, ai);
   ok(n && n.scope === 'market', 'scope=market');
-  ok(n && typeof n.title === 'string' && n.title.includes('AI 大盘复盘 · 2026-10-24'), 'title 含日期标记');
+  ok(n && typeof n.title === 'string' && n.title.includes('大盘记录 · 2026-10-24'), 'title 含日期标记');
   ok(n && n.ai === true && n.type === 'ai', 'ai=true / type=ai');
   ok(n && Array.isArray(n.tags) && n.tags.includes('AI复盘') && n.tags.includes('大盘'), 'tags 含 AI复盘/大盘');
   ok(n && /【大盘】/.test(n.content) && /【领涨板块】/.test(n.content) && /【领跌板块】/.test(n.content), '正文含三段（大盘/领涨/领跌）');
@@ -45,13 +45,13 @@ console.log('\n[3] 空内容/缺数据边界');
 
 console.log('\n[4] alreadyReviewed 同日幂等');
 {
-  const notes = [{ scope: 'market', title: 'AI 大盘复盘 · 2026-10-24' }, { scope: 'global', title: 'x' }];
+  const notes = [{ scope: 'market', title: '大盘记录 · 2026-10-24' }, { scope: 'global', title: 'x' }];
   ok(dr.alreadyReviewed(notes, '2026-10-24') === true, '已有当日复盘 → true（跳过）');
   ok(dr.alreadyReviewed(notes, '2026-10-25') === false, '不同日 → false');
   ok(dr.alreadyReviewed([], '2026-10-24') === false, '空数组 → false');
   ok(dr.alreadyReviewed(null, '2026-10-24') === false, 'null → false（不崩）');
   ok(dr.alreadyReviewed([{ scope: 'market', title: 123 }], '2026-10-24') === false, 'title 非字符串 → 安全跳过');
-  ok(dr.alreadyReviewed([{ scope: 'market', title: 'AI 大盘复盘 · 2026-10-24 补记' }], '2026-10-24') === true, '标题含日期子串也算已存在');
+  ok(dr.alreadyReviewed([{ scope: 'market', title: '大盘记录 · 2026-10-24 补记' }], '2026-10-24') === true, '标题含日期子串也算已存在');
 }
 
 console.log('\n[5] 源码守卫：server.js 已接入定时任务');

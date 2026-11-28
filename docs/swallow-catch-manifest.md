@@ -45,7 +45,7 @@ _总计 140 处空 catch；其中路由处理内 🔴 4 处（最高优先级）
 - L280  🟡 其他
 
 ### lib\dailyMarketReview.js（空 catch 1 处）
-- L84  🟡 其他
+- L87  🟡 其他
 
 ### lib\etfFlow.js（空 catch 1 处）
 - L866  🟡 其他
@@ -219,7 +219,7 @@ _总计 140 处空 catch；其中路由处理内 🔴 4 处（最高优先级）
 - L269  🟡 其他
 - L632  🟡 其他
 - L704  🟡 其他
-- L1084  🟡 其他
+- L1086  🟡 其他
 
 ### lib\techFaceJudgment.js（空 catch 3 处）
 - L59  🟡 其他

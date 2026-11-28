@@ -35,7 +35,7 @@ function section(t) { console.log('\n== ' + t + ' =='); }
 section('§1 模块结构（lib / prompt / 路由 / tab / 接线）');
 {
   const lib = read('lib/stockReview.js');
-  ok(lib.includes("SCHEMA_VERSION = 'stock-review-20261111d'"), 'SCHEMA_VERSION = stock-review-20261111d（Context 新增 intraday 分钟级分时）');
+  ok(lib.includes("SCHEMA_VERSION = 'stock-review-20261127h'"), 'SCHEMA_VERSION = stock-review-20261127h（#059 涨跌归因 marketLinkage 落盘）');
   ok(lib.includes('parseWatchPool') && lib.includes('computeGiveupStreak') && lib.includes('buildBackcheck'),
     '观察池解析 / 连续失效天数 / 反查构建三个确定性出口在位');
   ok(lib.includes("require('./ai/llm')") && lib.includes('webSearch: false'), 'LLM 走项目统一通道且关闭联网');
@@ -411,6 +411,11 @@ section('§8 UI 取色纪律（var 令牌 + 评级语义色）');
   ok(ui.includes('失效判定 <b class="sr-chip-flat">'), '失效判定 chip 固定中性灰（不染红绿）');
   ok(!/giveupTriggered \? 'sr-chip-down'/.test(ui), '失效判定不再使用利空绿 sr-chip-down');
   ok(ui.includes('连续失效'), '连续计数 chip 文案改为「连续失效」');
+  // [任务卡 #059] 盘面归因 chip：中性灰、有 marketLinkage 才渲染、note 作 title 提示
+  ok(ui.includes('if (rec.marketLinkage && rec.marketLinkage.type)'), '归因 chip 仅在 marketLinkage 存在时渲染（历史记录不显示）');
+  ok(ui.includes('盘面归因 <b>') && ui.includes('sr-chip sr-chip-flat'), '归因 chip 固定中性灰（逻辑状态，不染红绿）');
+  ok(['systemicAligned', 'counterTrend', 'systemicContext', 'divergent', 'sectorDriven', 'weak', 'insufficient'].every(t => ui.includes(t + ':')), '7 种归因 type 文案映射齐全');
+  ok(ui.includes('rec.marketLinkage.note'), '归因 note 作为 title 悬停提示（说明属于哪一种情况）');
 }
 
 /* ══════════════ §9 缓存键 / 批量幂等 / 反向联动（异步实测） ══════════════ */

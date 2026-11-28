@@ -435,3 +435,83 @@ _staleBarGapText 交易日分支增加 lastD < todayStr 前置校验：lastD >= 
 - **Notes**: _reconcileTodayBar 补齐当日 bar 时写入 quote.turnover（实测 0.34），250 日窗口恢复完整；test_volume_consistency 补 2 组断言（231/0）；端到端 /api/capital-flow/688289 复验「换手率样本仅249天」消失。
 
 ---
+
+## [LRN-20261127-001] correction
+
+**Logged**: 2026-11-27T15:55:00+08:00
+**Priority**: high
+**Status**: pending
+**Area**: backend
+
+### Summary
+「大盘复盘 ↔ 个股复盘联动完全没生效」是误判：联动本身正常，600909 华安证券本就不在观察池里，因此没有「来自大盘复盘观察池」chip 是正确的。
+
+### Details
+用户看华安证券（600909）2026-11-27 复盘卡片，发现没有「来自大盘复盘观察池」标记，判定联动机制失效。实测：
+- `sr.getPool()` 正常返回 `{date:'2026-11-27', rows:3, layout:'code6'}`，解析出旋极信息/全筑股份/证通电子；
+- 2026-11-24~27 四份 `data/reviews/*.json` 的 markdown 都含【明日核心观察池】且各解析出 3~5 只；
+- 四天池子里**都不含 600909**；
+- 600909 复盘记录 `poolDate:'2026-11-26'`、`poolEntry:null`，前端 `stockReviewUI.js:185` 只在 `rec.poolEntry` 为真时才显示该 chip → 不显示是正确行为。
+
+### Suggested Action
+1. 向用户解释联动正常、600909 不在池，chip 不显示符合预期；
+2. 单独核查 `poolDate` 写入逻辑：为何非池内个股会带 poolDate（但 poolEntry=null）；
+3. 若要「所有个股复盘都带大盘联动标记」，需先改大盘观察池口径（让池子包含更多标的），属产品范围变更，需用户裁决。
+
+### Metadata
+- Source: user_feedback
+- Related Files: lib/stockReview.js (getPool/parseWatchPool/poolMarksSummary), public/js/stockReviewUI.js:185, data/reviews/*.json, data/stock-reviews/600909/2026-11-27.json
+- Tags: linkage, watch-pool, misdiagnosis, 600909
+
+---
+
+## [LRN-20261127-002] correction
+
+**Logged**: 2026-11-27T16:00:00+08:00
+**Priority**: high
+**Status**: pending
+**Area**: backend
+
+### Summary
+用户指出前一轮对「联动没生效」的检查方向完全错了：应查**首页每日复盘（大盘级独立页面）↔ 个股页每日复盘 tab** 的双向联动，而不是去查 data/notes.json 里的精简笔记标题或 data/reviews 观察池是否含某只股。
+
+### Details
+用户诉求是解释机制是什么功能，不是判断某只股在不在池子里。正确的机制链路：
+- 正向：大盘复盘正文【明日核心观察池】表格原有「个股复盘 →」直达按钮（带 ?symbol=#stockreview 自动切 tab），2026-11-13 用户指令已删除（dailyReview.js:306-309 已停用 decorateWatchPool），正向入口当前是断的。
+- 反向：写新一份大盘复盘时 reviewService.js:603-604 调 poolMarksSummary(prevDate)，汇总上一份观察池个股的个股复盘评级/失效判定，注入 history.stockMarks，由 prompt 第 21 行让大模型在「昨日判断对照」用一句话写出落地情况——这条链路仍生效。
+- 个股落盘 stockReview.js:969 用 poolEntry 判定是否池内股，前端 stockReviewUI.js:185 据此显示「来自大盘复盘观察池」chip。
+
+### Suggested Action
+向用户用非技术语言解释：机制=大盘选观察股→追踪这些股的个股复盘结果→写回下一份大盘复盘做对照；并说明正向按钮已被其本人要求删除、华安证券从未进过观察池两点事实。
+
+### Metadata
+- Source: user_feedback
+- Related Files: public/js/dailyReview.js:306-309, lib/reviewService.js:603-604, prompts/daily-review-system.md:21, lib/stockReview.js:969, public/js/stockReviewUI.js:185
+- Tags: linkage, misdirection, correction, daily-review
+
+---
+
+## [LRN-20261127-003] correction
+
+**Logged**: 2026-11-27T17:12:00+08:00
+**Priority**: medium
+**Status**: pending
+**Area**: frontend
+
+### Summary
+#059 已把 marketLinkage 落盘 + 前端加了「盘面归因」chip，用户截图仍反馈「看不到和大盘的联动机制反馈的复盘分析」——诊断要先分清「机制是否已工作」和「用户能否看见」两件事，别急着再改代码。
+
+### Details
+实测四层全通：①在线服务 20261127h；②600460 11-27 复盘记录 schema=20261127h 且带 marketLinkage={type:divergent,introduce:true,available:true,note:'个股明显强于大盘…'}；③API GET 返回该字段；④在线 JS 含 7 处 marketLinkage / 2 处「盘面归因」chip。正文已写「市场层面今日普涨（大盘涨3.73%、上涨5025对下跌181家），个股明显强于大盘，属于环境与板块双重驱动」。
+用户截图显示的是复盘正文卡片（markdown）本身，没有 chip 条；chip 在正文上方 srMeta 容器，截图顶部被行情条占据，可能未截到 / 需 Ctrl+F5 硬刷新。真正要确认的是：用户期待的是「正文里有显式的联动归因段落」还是「顶部有归因 chip」，两者不同。
+
+### Suggested Action
+先向用户用直白话说明机制其实已生效（正文里那段大盘对照就是归因结果），并给出两个选项：A 保持 chip 在顶部（需硬刷新验证）；B 在复盘正文里增加一段固定「盘面归因」小节，让归因在正文可见。等用户裁决再动代码，不擅自改。
+
+### Metadata
+- Source: user_feedback
+- Related Files: lib/stockReview.js, public/js/stockReviewUI.js, prompts/stock-review-system.md
+- Tags: linkage, visibility, correction, stock-review
+- See Also: ERR-20261127-002, LRN-20261127-002
+
+---
