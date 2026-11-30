@@ -515,3 +515,185 @@ _staleBarGapText 交易日分支增加 lastD < todayStr 前置校验：lastD >= 
 - See Also: ERR-20261127-002, LRN-20261127-002
 
 ---
+
+## [LRN-20261129-004] knowledge_gap
+
+**Logged**: 2026-11-29T15:20:00+08:00
+**Priority**: medium
+**Status**: resolved（2026-11-29 15:3x 用户纠正后重写；旧结论「免费源无 PEG」作废）
+**Area**: backend
+
+### Summary
+查「免费源是否提供 PEG」不能只按接口名/函数名做 `peg` 关键词搜索：AKShare `stock_value_em(symbol)` 的返回列直接含 `PEG值` 和同行 `PE(TTM)`，此前「免费源普遍不提供 PEG」的结论是漏查，不是事实。
+
+### Details
+- 初查只搜含 `peg` 的 akshare 接口名 → 空列表，据此误判；用户给出路径一后实测 `stock_value_em('600460')` 返回 2160 行 / 13 列，列含 `PEG值`、`PE(TTM)`、`数据日期`。
+- 最新一日样本：`date=2026-11-27`、`PEG值=1.060398`、`PE(TTM)=63.596958`；工作台截图里的 PE `10.11` 是腾讯口径，与东财估值口径不是同一个数。
+- 已按方案 A 接入：`scripts/stock_value_em.py` 取东财 PEG → `lib/stockData.js` 60s 缓存并注入 fundamentals → `lib/analysis.js` 透出口径 → 前端 PEG 行取值或 `--`。
+
+### Suggested Action
+数据源可得性核查必须做「接口名 + 返回列 + 真实样本值」三层探针，不能停在函数名关键词搜索；找到字段后还要核对同表口径字段（日期/PE），再决定展示方式。
+
+### Metadata
+- Source: user_feedback
+- Related Files: scripts/stock_value_em.py, lib/stockData.js, lib/analysis.js, public/js/app.js
+- Tags: peg, data-source, runtime-probe, knowledge-gap
+- See Also: LRN-20261129-005, LRN-20261110-001
+
+---
+
+## [LRN-20261129-005] correction
+
+**Logged**: 2026-11-29T15:37:55+08:00
+**Priority**: high
+**Status**: resolved
+**Area**: frontend | backend
+
+### Summary
+用户纠正：PEG 与 PE 是两个不同概念，不能因为同一行出现 `PE(TTM)` 就把 PEG 当 PE 展示；`stock_value_em` 取数失败必须回退显示 `--`，不得用腾讯 PE 或财报增长率自行推算。
+
+### Details
+- 前端 PEG 行只使用 `m.peg`（东财估值口径）；`m.pegPeTtm` 和 `m.pegDate` 只写进悬停说明，并显式标注「此 PE 与本卡腾讯 PE 口径不同，仅用于说明 PEG 出处，勿并列比较」。
+- `m.peg <= 0` 或脚本失败 → `fetchPeg()` 返回 `null` → 前端显示 `--`，提示「数据源暂未提供有效值……本工具不做估算」。没有用 PEG=PE 兜底，也没有用本地公式补算。
+- 守卫 `scripts/test_peg_data.js` 26 项覆盖：脚本契约、注入、失败降级、透出落盘、前端 PEG/PE 口径隔离。
+
+### Suggested Action
+凡新增与既有指标同名缩写/相近口径的字段（PEG/PE、TTM/报告期、量比两个公式），先写「标签 × 公式 × 数据源」三要素对照，再决定是并列展示还是仅放悬停说明；失败态必须显式标注，不能静默借用近似字段。
+
+### Metadata
+- Source: user_feedback
+- Related Files: public/js/app.js, lib/stockData.js, lib/analysis.js, scripts/test_peg_data.js
+- Tags: peg, caliber-isolation, correction, no-estimation
+- See Also: LRN-20261129-004, LRN-20261106-002
+
+---
+
+## [LRN-20261129-006] best_practice
+
+**Logged**: 2026-11-29T15:42:00+08:00
+**Priority**: medium
+**Status**: resolved
+**Area**: tests
+
+### Summary
+「新字段不得回填历史」类守卫的时间切分点必须用**功能上线日常量**，不能用运行当天；否则上线当天正常产出的记录隔几天就会被误判成历史回填。
+
+### Details
+- `test_market_linkage.js` 原用 `todayISO = sr.todayStr()` 切分，11-27 #059 上线当天生成的 13 份带 `marketLinkage` 记录，到 11-29 全被划进「历史」→ 全量 187/188。
+- 落盘探针先于改守卫执行：带字段 13 份全为 11-27，上线前 133 份零字段，证明业务数据正确。
+- 修复为 `LINKAGE_LAUNCH_DATE = '2026-11-27'`：上线前零字段、上线后带字段为预期，复跑 50/0。
+
+### Suggested Action
+凡写「历史不回填」守卫，先确定并写死上线日期常量，断言文案同时写出该常量；不要用 `today` / `now` 做跨天不稳定的时间切分。
+
+### Metadata
+- Source: error
+- Related Files: scripts/test_market_linkage.js
+- Tags: test-isolation, time-cutoff, no-backfill, regression-guard
+- See Also: ERR-20261129-003, LRN-20261110-001
+
+---
+
+## [LRN-20261129-007] best_practice
+
+**Logged**: 2026-11-29T15:52:00+08:00
+**Priority**: high
+**Status**: resolved
+**Area**: backend | tests
+
+### Summary
+新增输出字段时必须在「正常生产路径」验证，不能只改兜底分支就认为接线完成；静态守卫也要断言主路径，否则全绿但线上缺字段。
+
+### Details
+- #061 初版把 PEG 口径字段写进 `legacyFundamentalAnalysis()`，但线上 `fundamentalAnalysis()` 正常委托 `computeFundamentalScore()`，导致 `/api/analysis/600460` 的 `fundamental.metrics` 只有 `peg`，缺 `pegDate/pegSource/pegPeTtm`。
+- 纯静态守卫扫描 `lib/analysis.js` 命中 legacy 文本就 27/0 通过，无法发现主路径漏接；是「测试通过 ≠ 线上生效」的实例。
+- 修复放在两路径共同出口 `fundamentalAnalysis()`，统一补口径字段 + `persistPeg()`；守卫新增「新引擎正常路径同样透出」断言；在线 API 复跑三字段齐全。
+
+### Suggested Action
+①动手前先画清调用链（正常路径 / 兜底路径 / 共同出口）；②字段写入共同出口，避免只改 fallback；③守卫至少一条主路径断言；④改完必须打一次真实接口看字段，不只看源码断言。
+
+### Metadata
+- Source: error
+- Related Files: lib/analysis.js, scripts/test_peg_data.js
+- Tags: wiring, main-path-vs-fallback, online-probe, guard-blindspot
+- See Also: ERR-20261129-004, LRN-20261110-001
+
+---
+
+## [LRN-20261129-008] correction
+
+**Logged**: 2026-11-29T15:55:00+08:00
+**Priority**: medium
+**Status**: resolved
+**Area**: docs
+
+### Summary
+汇报在线核验结果时必须把股票代码/名称紧贴数值写明；用户拿另一只股票的截图对照时会把不同标的的样本值误认为同一只股票的数据错误。
+
+### Details
+- 上条汇报写「`/api/analysis/600460` 返回 `pegPeTtm=63.597`」，但正文没有突出这是士兰微样本；用户截图是中国平安 `601318`，看到 PE(TTM)=10.11，质疑取数错误。
+- 复核：`601318` 脚本输出 `peg=1.6298 / pegPeTtm=10.1058 / date=2026-11-27`，在线 API 同值，四舍五入即截图 10.11；`600460` 才是 63.597。代码与数据均正确，错在汇报样本标注不够醒目。
+- 用户以截图指认时，默认他对照的是截图中的同一标的，不能期望他从 URL 里的数字代码自行映射标的。
+
+### Suggested Action
+凡列多个标的的实测数值，一律写成「股票代码（名称）：字段=值」的整行格式；只举一个样本时也要在句首写明标的，禁止把裸数值放进总结段。
+
+### Metadata
+- Source: user_feedback（2026-11-29 15:37 截图）
+- Related Files: SESSION-STATE.md, scripts/stock_value_em.py
+- Tags: reporting, sample-attribution, screenshot-diagnosis
+- See Also: LRN-20261129-005
+
+---
+
+## [LRN-20261129-009] correction
+
+**Logged**: 2026-11-29T16:12:22+08:00
+**Priority**: high
+**Status**: resolved
+**Area**: backend | data
+
+### Summary
+财务历史落库必须按「财报是否直接披露 + 免费平台是否保存历史」裁剪白名单；不能把全部关键财务指标都做本地快照，否则把权威财报时序复制成第二数据源，反制造一致性风险。
+
+### Details
+- 用户裁决 #062：只持久化 PE(TTM)、PEG、滚动归母净利润(TTM) 这类财报不披露、免费平台不保历史的累计/滚动值；PB/PS/ROE/毛利率/负债率等财报可回溯指标仍走原权威源。
+- 白名单收敛为 3 项，写入 `series` 表（`as_of/source/fetched_at` + `extra.status`），不新增 schema；同月同日 ready 幂等跳过。
+- 同比/环比读月末快照；历史不足时返回「已有 N 期、需 M 期」，而不是旧文案「无同比口径」或估算值。
+
+### Suggested Action
+设计本地持久化前先做「三问」：财报是否披露？平台是否保历史？当前缺口是否因此产生？三问都指向本地缺口才入库；其余指标保持单一权威源，避免数据分叉。
+
+### Metadata
+- Source: user_feedback
+- Related Files: lib/financeHistory.js, lib/metricAnalysis.js, server.js
+- Tags: data-scope, whitelist, single-source, no-backfill
+- See Also: LRN-20261110-001, LRN-20261129-005
+
+---
+
+## [LRN-20261129-010] best_practice
+
+**Logged**: 2026-11-29T16:16:00+08:00
+**Priority**: medium
+**Status**: resolved
+**Area**: tests | backend
+
+### Summary
+空 catch 守卫失败时，正确动作是补齐错误处理并把错误变成可追踪状态；抬高基线、只删新文件、或用注释伪装非空 catch 都是规避，不是修复。
+
+### Details
+- #062 新增代码中的 catch 即便写了 `return null` 也应留下 `lastError` 这类可查状态，否则排障时仍不知失败原因。
+- 扫描器位置变化会让原先被跳过的旧空 catch 暴露；这次 `rotateLogIfLarge` 4 处旧空 catch 一并补 `console.error`，总数回落到基线 140。
+- 从基线 140 到 144 的差额不是「新模块 4 个 bug」，但要如实修到 ≤ 基线，不改基线文件。
+
+### Suggested Action
+新增任何 catch：① 要么处理并向上返回明确状态；② 要么写日志/状态变量；③ 禁止 `{ /* ignore */ }`；④ 守卫失败先定位行号再改，不碰基线。
+
+### Metadata
+- Source: error
+- Related Files: scripts/test_swallow_catch_guard.js, lib/financeHistory.js, server.js
+- Tags: empty-catch, guard-baseline, error-visibility
+- See Also: ERR-20261129-005
+
+---

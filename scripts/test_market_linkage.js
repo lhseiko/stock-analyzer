@@ -121,26 +121,27 @@ for (const f of ['capital,', 'sector,', 'news,', 'volume:', 'lhb,', 'intraday,',
 ok(/MARKET_LINKAGE_BEGIN/.test(src) && /MARKET_LINKAGE_END/.test(src), '纯函数标记块在位');
 ok(/LINKAGE_RULES, sectorSignalOf, readMarketSnapshot, buildMarketLinkage/.test(src), '纯函数导出供单测');
 ok(!/marketLinkage[\s\S]{0,60}backfill/.test(src), '联动判定不参与历史回填');
-// [任务卡 #059] 历史复盘不回填 marketLinkage；当日新生成的复盘带字段是预期行为。
-// 按「复盘日期」判定而非 schema：历史日期(<今天)必须零回填；当日(>=今天)带字段不算违规。
+// [任务卡 #059] 历史复盘不回填 marketLinkage；上线后新生成的复盘带字段是预期行为。
+// 按「#059 上线日」切分而不是「今天」：上线日之后生成的复盘即使现在是历史日期也不算回填。
+// 实测落盘：13 份带 marketLinkage 全为 2026-11-27（#059 上线日），上线前 133 份零字段。
+const LINKAGE_LAUNCH_DATE = '2026-11-27';
 const sd = path.join(ROOT, 'data', 'stock-reviews');
 let symbolDirs = [];
 try { symbolDirs = fs.readdirSync(sd).filter(n => /^\d{6}$/.test(n)); } catch (_) {}
-const todayISO = sr.todayStr();
-let histRecs = 0, histWithLinkage = 0, todayRecs = 0, todayWithLinkage = 0;
+let preRecs = 0, preWithLinkage = 0, postRecs = 0, postWithLinkage = 0;
 for (const d of symbolDirs) {
   for (const f of fs.readdirSync(path.join(sd, d)).filter(n => /^\d{4}-\d{2}-\d{2}\.json$/.test(n))) {
     try {
       const dateStr = f.replace('.json', '');
       const j = JSON.parse(fs.readFileSync(path.join(sd, d, f), 'utf8'));
       const has = Object.prototype.hasOwnProperty.call(j, 'marketLinkage');
-      if (dateStr < todayISO) { histRecs++; if (has) histWithLinkage++; }
-      else { todayRecs++; if (has) todayWithLinkage++; }
+      if (dateStr < LINKAGE_LAUNCH_DATE) { preRecs++; if (has) preWithLinkage++; }
+      else { postRecs++; if (has) postWithLinkage++; }
     } catch (_) {}
   }
 }
-ok(histWithLinkage === 0, `历史 ${histRecs} 份个股复盘零回填 marketLinkage 字段`);
-ok(todayRecs === 0 || todayWithLinkage > 0, `当日 ${todayRecs} 份中 ${todayWithLinkage} 份带 marketLinkage（#059 新生成预期）`);
+ok(preWithLinkage === 0, `上线前（<${LINKAGE_LAUNCH_DATE}）${preRecs} 份个股复盘零回填 marketLinkage 字段`);
+ok(postRecs === 0 || postWithLinkage > 0, `上线后 ${postRecs} 份中 ${postWithLinkage} 份带 marketLinkage（#059 新生成预期）`);
 
 console.log(`\n============================================================\n结果：${pass} 通过 / ${fail} 失败\n============================================================`);
 process.exit(fail ? 1 : 0);

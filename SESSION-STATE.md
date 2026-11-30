@@ -8,6 +8,55 @@
 > ④ `.learnings/` 每月归档一次：主文件保持索引态，全文进 `archive/`。
 > 完整历史条目（2026-11-09 ~ 2026-11-10 全部旧口径与实施清单）已归档：`.workbuddy/memory/session-state-archive-20261110.md`。
 
+## 2026-11-29 · 任务卡 #064 补充：免费源代理扣分项（已完成，未同步）
+- **用户口径**：免费源拿不到净债务/EBITDA、利息保障时，可用替代代理**仅作扣分项、不改硬否决**：① CAPEX 绝对值连续 2–3 年大幅萎缩；② 有息负债率 =（短期借款+长期借款+应付债券）÷ 总资产；③ 货币资金 ÷ 短期债务。
+- **探针**：`zcfzbAjaxNew` 的 `SHORT_LOAN` / `LONG_LOAN` / `BOND_PAYABLE` / `NONCURRENT_LIAB_1YEAR` / `MONETARYFUNDS` / `TOTAL_ASSETS` 均实测有值（海天/士兰/华安三样本）。资产负债表科目「无该项」返回 null，语义为 0；整表未取到时 `balanceSheet=null`，下游据此区分，不混同。
+- **实现**：`lib/stockData.js` 的 `balanceSheet` 增 `longLoan / bondPayable / currentLiab1Year`；`lib/valueTrap.js` 新增三条扣分项——`CAPEX_SHRINK`（连续 2 年同比<0 **且** 累计萎缩≥30%，即最新/最早 ≤70%）、`INTEREST_BEARING_DEBT_HIGH`（>40%）、`CASH_TO_SHORT_DEBT_LOW`（<0.5，短期债务=短借+一年内到期；无短债视为不适用）。
+- **行业豁免**：金融企业不适用有息负债率、现金覆盖率、CAPEX 萎缩（券商资本开支仅为 IT/场地投入，实测长江证券 1.575 亿 vs 总资产 2168 亿，同比 -36% 累计 -38% 但无经营含义，属误伤）；公用事业沿既有豁免。
+- **真实扫描（8 只自选股）**：4 `NOT_APPLICABLE` / 3 `TRUE_UNDERVALUATION` / 1 `TRAP_SUSPECT`，与加判据前完全一致，零误报；圣湘生物仍由「股利支付率>70% + 单季毛利率连续 3 季下滑」触发。在线证据实测：688289 有息负债率 14.69%、现金/短债 17.29、CAPEX 累计 66.2% 但最近一年同比 +7.6% → 不扣；000902 三者 8.98% / 1.22 / 56.7%（最新同比 +41.8%）→ 不扣。
+- **验证**：`test_value_trap` 83/0（新增 9 条判据断言，含「连续下滑但累计仅 -17% 不扣」「无短债不适用」「金融豁免」）；`cache_bust` 3/0；全量 `--quick` **174/174**。版本 `20261129e` → `20261129f`（bump 28 处 + `WATCH_VERSION` + `VALUE_TRAP_VERSION`）；重启后 `/api/health=20261129f`，27 处 `?v=` 与前端新版在线。
+- **状态**：本地完成、**未 commit / push / 三端同步**，等待「同步」指令；需 Ctrl+F5 硬刷新。
+
+## 2026-11-29 · 任务卡 #064 修复：标签个股「大量数据缺失」根因（已完成，未同步）
+- **用户质疑**：「激活标签的个股，为什么又这么多数据缺失」。实测一只 `TRAP_SUSPECT` 带 15 项 unavailable，其中只有 1 项（净现比窗口）真正影响判定，其余是取数被截断 + 我把自己未接入的判据与定性项一并塞进提示。
+- **三个根因**：① `xjllbAjaxNew` 单请求上限 5 行（实测 9 日期→5 行），「近 4 期 + 近 5 年报」合并请求把年报挤到只剩 2 期 → 净现比被迫降级；② `ZYZBAjaxNew?type=0` 只回近 9 期（仅 2 个年报），`type=1` 才有 9 个年报；③ 缺失项未分级，利息保障/净债务/ROCE/质押/减持、以及「结构性衰退/技术替代」定性项全部混入用户提示。
+- **修复**：现金流拆两次请求（各 ≤5 期）→ 4 个年报；新增 `zyzbAnnual`（type=1）单独存 9 个年报，只供净现比配对、不改 `zyzbHistory` 覆盖期（隔离）；补资产负债表（应收/存货/短借/货币资金/在建工程/固定资产 + 同比），新增应收存货占比、负债率+短借vs现金、在建工程占比、CAPEX 连续萎缩 4 条判据；利息保障有值即判 <1.5 硬否决；`unavailable` 分 `blocking/uncovered/industry_na`，定性项改 `not_judged`；`data_gap_warnings` 只列 blocking，uncovered 合并一句「不影响本次标签判定」；金融/公用事业按行业不适用处理，不误扣分。
+- **效果（真实样本）**：600909 / 000783 / 000902 由 `TRAP_SUSPECT` 回落 `TRUE_UNDERVALUATION`（净现比 0.99 / 3.22 / 1.30 达标，此前是被降级误伤）；688289 保留 `TRAP_SUSPECT`，由 2 条真实扣分（股利支付率>70%、单季毛利率连续 3 季下滑）触发。unavailable 由 13–15 项降至 5–6 项，**影响判定的 0 项**。
+- **验证**：`test_value_trap` 扩到 74/0；`cache_bust` 3/0、颜色语义 154/0、横幅 35/0；全量 `--quick` **174/174**。版本 `20261129d` → `20261129e`（bump 28 处 + `WATCH_VERSION`）；重启后 `/api/health=20261129e`（PID 20924），27 处 `?v=` 与 app.js/style.css 新版在线。
+- **状态**：本地完成、**未 commit / push / 三端同步**，等待「同步」指令；需 Ctrl+F5 硬刷新。
+
+## 2026-11-29 · 任务卡 #064：横幅「低估值陷阱」标签接入（已完成，未同步）
+- **用户指令**：17:32 口径定稿后明确「可以，开始执行吧」；按任务卡 `.workbuddy/taskcards/20261129-064-value-trap-label.md` 逐条实现，讨论阶段零抢跑。
+- **探针先于编码**：估值历史 pageSize 500→1250，实测返回 1250 交易日（近 5.1 年，2021-09-29~2026-11-27）；现金流同请求取近 4 期 + 近 5 年报，实测 5 期；`CONSTRUCT_LONG_ASSET` 与同比可得，**固定资产折旧缺失、在建工程不在现金流表** → 三项相关指标一律 `unavailable`，零估算零 LLM。年报仅 2 期（2025/2024）→ 净现比按裁决降级为 2 条扣分。
+- **涉及文件**：新增 `lib/valueTrap.js`（纯函数双门禁 + 四态状态机 + 硬否决/扣分/降级/unavailable/evidence）、`scripts/test_value_trap.js`；改 `lib/stockData.js`（1250 估值历史 + 多年现金流序列 + `cashFromSales` + CAPEX/同比透出）、`server.js`（`/api/analysis/:symbol` 缓存前注入 `valueTrap`，异常降级不吞错）、`public/js/app.js`（`valueTrapLabelSpec` 纯函数 + `renderValueTrapLabel`，只 toggle `.active`，不动评分/权重/因子/判断）、`public/css/style.css`（`TRAP_HIGH` 红实心 / `TRAP_SUSPECT` 橙空心，均带 ⚠ 文字 + ℹ 图标）、`scripts/test_stock_banner_status_slot.js`（零引用断言放宽为白名单，35/0）、`scripts/test_color_semantics.js`（人工语义复核基线 237→238 + 新哈希，154/0）；版本 `20261129c` → `20261129d`（bump 28 处 + `WATCH_VERSION` 手动同步）。
+- **UI 取舍**：标签保持单行、不撑高按钮（#063 几何约束优先）；`data_gap_warnings` 完整进悬停 title 并以 ℹ 图标提示，不改横幅高度。
+- **测试**：新守卫 51/0、横幅守卫 35/0、cache_bust 3/0、颜色语义 154/0；首轮全量 173/174，唯一失败为颜色语义基线（本次必要协同），复核后 **174/174 全绿**（跳过 17 需网络）。
+- **在线核验**：重启后 `/api/health=20261129d`（PID 21296）；`/api/analysis/601318` 返回 `valueTrap`（NOT_APPLICABLE、证据 4 条、窗口 5.1 年 1250 交易日）；页面/JS/CSS 新版戳与 `renderValueTrapLabel`/`value-trap-high` 均在线。8 只自选股扫描：4 只 NOT_APPLICABLE、4 只 TRAP_SUSPECT，全部由净现比窗口降级触发（用户裁决 4 的预期过渡行为），无硬否决误判。
+- **状态**：本地改动完成、**未 commit / push / 三端同步**，等待用户「同步」指令。用户需重启 + Ctrl+F5 硬刷新。
+
+## 2026-11-29 · 任务卡 #064：低估值陷阱标签判定口径确认（口径已落盘，未执行代码）
+- **裁决**：①低估值=三维度至少2类且纵向/横向至少1类；②纵向分位优先5年、失败降级实际窗口并标注「窗口受限，参考性下降」（覆盖此前「直接取近两年」）；③`TRAP_SUSPECT` 显示同一标签、扣分项≥2，UI 高风险红色实心/疑似橙色空心且必须带文字图标（项目红涨绿跌）；④净现比坚持3–5年合计为硬否决，多期聚合未就绪时降级为按2条计的扣分项并写 `data_gap_warnings`；⑤半导体/芯片/集成电路纳入周期股关键词；⑥周期股豁免通用2/3组合、独立走 PB<1.2 且 ROE_TTM<5% 门禁；⑦数据缺失警告仅在低估值通过时显示；⑧CAPEX/折旧摊销/在建工程占比必须先探针，取不到进 `unavailable`，禁止估算或 LLM 兜底。
+- **状态机**：低估值 False→`NOT_APPLICABLE`；True→硬否决≥1 `TRAP_HIGH` / 扣分≥2 `TRAP_SUSPECT` / 否则 `TRUE_UNDERVALUATION`；仅 HIGH 与 SUSPECT 激活标签。
+- **落盘**：完整规则与执行范围写入 `.workbuddy/taskcards/20261129-064-value-trap-label.md`；本轮只写文档，未改任何业务代码、未升版、未跑测试，等待用户执行指令。
+
+## 2026-11-29 · 任务卡 #063：个股横幅「已激活状态」标签占位区（已完成，未同步）
+- **用户裁决**：容器放在「回到顶部」按钮左侧、不必强制同一行；暂定预留 `.active` 类由后续任务切换；非空态尺寸=高度对齐按钮 + 宽度自适应设上限；其余按推荐执行。
+- **涉及文件**：改 `public/index.html`（`.stock-actions` 内按钮前插入单行空容器 `#stockStatusTags`，内部零文本）、`public/css/style.css`（默认 `display:none` 零视觉；`.active` 用 `align-self:stretch` 随按钮实际高度、`max-width:320px`、`flex-wrap:wrap`、`gap:6px`）、`lib/marketEmotionWatch.js`（WATCH_VERSION 手动同步）；新增 `scripts/test_stock_banner_status_slot.js`（27 断言）；版本 `20261129b` → `20261129c`（bump 脚本 28 处 + WATCH_VERSION）。
+- **边界**：本轮无激活判断、无标签类型、无文案；`public/js` 全目录零引用；`.stock-actions` 与 `.back-top-btn` 原规则逐字未改，父布局零变化。全项目仅 `index.html` 一处共享横幅模板，改一次覆盖所有个股。
+- **测试**：新守卫 27/0、`test_cache_bust_guard` 3/0、`test_emotion_watch` 82/0、全量 `--quick` **173/173**（跳过 17 需网络）。
+- **在线核验**：重启后 `/api/health=20261129c`；线上 `index.html` 容器位于按钮前、27 处 `?v=20261129c`。
+- **状态**：本地改动完成、**未 commit / push / 三端同步**，等待用户「同步」指令。用户需 Ctrl+F5 硬刷新。
+
+## 2026-11-29 · 任务卡 #061：A 股 PEG 接入东财估值口径（已完成，未同步）
+- **用户裁决**：PEG 与 PE 是不同概念；按方案 A 用 AKShare `stock_value_em` 直接取 `PEG值`；取数失败回退 `--`，不得用 PE 或本地公式推算；东财 PE(TTM) 与取数日只放悬停说明，不与本卡腾讯 PE 并列；其余按推荐执行。
+- **涉及文件**：新增 `scripts/stock_value_em.py`、`scripts/test_peg_data.js`；改 `lib/stockData.js`（`fetchPeg()` + 60s 缓存 + fundamentals 注入）、`lib/analysis.js`（共同出口 `fundamentalAnalysis()` 透出 `pegSource/pegPeTtm/pegDate` + `persistPeg()`）、`public/js/app.js`（PEG 行只取 `m.peg`，失败 `--`）；修正 `scripts/test_market_linkage.js`（上线日切分）；版本 `20261127h` → `20261129a`（28 处 bump + `WATCH_VERSION`）。
+- **关键修正**：初版口径字段只写进 legacy 兜底路径，线上正常走 `computeFundamentalScore()` 拿不到 → 在线探针实测发现后，改在两路径共同出口 `fundamentalAnalysis()` 统一透出，守卫补「新引擎正常路径同样透出」断言。`peg`/`pe` 数值口径未改。
+- **测试**：`test_cache_bust_guard` 3/0、`test_peg_data` 27/0、`test_market_linkage` 50/0（切分点由「今天」改为 #059 上线日 `2026-11-27`，避免上线当日记录隔天被误判回填）、全量 `188/188`。
+- **在线核验**：旧 PID 10296 → 17472 → 当前 15116，`/api/health=20261129a`、`llm.total=0`；启动日志三条 `SA_NO_BG_AI=1` 跳过提示生效；`/index.html?v=20261129a` 新戳 27 处、旧戳 0；`/api/analysis/600460` 返回 `peg=1.0604 / pegDate=2026-11-27 / pegSource=东方财富估值(stock_value_em) / pegPeTtm=63.597`（PE 仍为本卡腾讯口径，未混同）。
+- **记录**：`LRN-20261129-004` 旧结论「免费源无 PEG」作废并重写；新增 `LRN-20261129-005`（PEG≠PE / 失败 `--`）、`LRN-20261129-006`（上线日切分）、`LRN-20261129-007`（主路径与兜底路径覆盖）、`ERR-20261129-002/003/004` 均 resolved。
+- **状态**：本地改动完成、**未 commit / push / 三端同步**，等待用户「同步」指令。用户需 Ctrl+F5 硬刷新浏览器。
+- **样本标注澄清（15:5x 用户截图）**：上条汇报里的 `pegPeTtm=63.597` 是士兰微 `600460` 的样本，不是中国平安 `601318`；用户截图为 `601318`，脚本与在线 API 实测 `peg=1.6298`、`pegPeTtm=10.1058`（≈截图 10.11）、`pegDate=2026-11-27`，完全一致。属汇报样本标注错误，代码无需改。
+
 ## 2026-11-27（十）· 任务卡 #058：大盘复盘标题改为「大盘记录」（已完成）
 - **执行结果**：`lib/dailyMarketReview.js` 的 `MARKER_PREFIX` 改为「大盘记录 · 」（含注释），`data/notes.json` 26 条 title 前缀同步替换（只动 title，正文/标记/验证字段逐字未变）；3 个测试共 7 处断言同步；`server.js` 幂等提示文案与 `lib/marketLogDb.js` 注释同步；版本升 `20261127g`（含 WATCH_VERSION）。
 - **边界**：`data/reviews/*.json` AI 正文引用与 `docs/code-review/*.md` 历史文档中的旧字符串按用户裁决不改；`server.js:135/173` 两条历史决策长注释也不改（非显示标题）。
@@ -1693,3 +1742,19 @@
   2. test_manual_zones.js §9：cleanup() 的 unlinkSync 失败被静默吞掉致 §6 遗留 support 残留→「1条支撑」变2条；改为强制覆写空结构 {zones:[]}，不依赖删除。74/0。
   - 另两个失败(test_deep_summary / test_hot_topics_consistency)系工具层 safe-delete 批量阈值(50)拦截，非代码缺陷，本环境不再触发。
 - 本轮改 2 个测试脚本，未动业务代码。未 commit/push，等用户「同步」。
+
+## 11-28 10:57 三端同步完成
+- commit d24fb06（42 文件：#058 大盘记录改名 + #059 归因落盘 + 版本 20261127h + 测试修复 + 学习记录）。
+- push SSH 成功，远端核对一次通过（无静默失败）；克隆端走「从本地仓 fetch + reset --hard」。
+- 三端 hash 全等：d24fb0642d5314aeed72d41cacf9ff56e86c8dab；7 文件 EOL 归一化内容抽查全部一致。
+- 密钥扫描零命中；scratch 无残留；全量 187/187。
+- 本条 WAL + 工作日志在提交后落盘，按惯例留待下次同步。
+
+## 2026-11-29 · 任务卡 #062：月末财务历史采集与同比/环比历史化（已完成，未同步）
+- **用户裁决**：采集范围仅自选股（`data/watchlist.json`）；「每月最后一天」=本月最后交易日；只持久化财报不披露、免费平台不保存历史的累计/滚动快照——PE(TTM) / PEG / 滚动归母净利润(TTM)，PB/PS/ROE/毛利率等财报可回溯指标仍走原权威源；历史不足时明确跳过并返回缺失状态，不估算。
+- **涉及文件**：新增 `lib/financeHistory.js`（白名单 3 项、月末判定、`series.extra` 状态、同比/环比纯函数）、`scripts/test_finance_history.js`（33 断言）；改 `lib/metricAnalysis.js`（PE/PEG 五维改读月末快照）、`server.js`（手动采集 / 状态 API + 收盘后月末调度）；版本 `20261129a` → `20261129b`（含 `WATCH_VERSION` 与全站 `?v=`）。
+- **数据契约**：复用 `series` 表，不新增 schema；每条含 `as_of`（真实交易日）/ `source` / `fetched_at` / `extra.status（ready|missing|failed）+month+collectedAt`；同月同日 ready 幂等跳过；盘中禁止留档。
+- **测试**：`test_finance_history` 33/0、`test_cache_bust_guard` 3/0、`test_metric_analysis_vote` 47/0；全量 `--quick` **172/172**（跳过 17 需网络）。
+- **在线核验**：服务重启后 `/api/health=20261129b`、`llm.total=0`；`/api/finance-history/status?symbol=601318` 三项返回空数组（尚无月末快照）；`POST /api/finance-history/collect`（2026-11-29 非交易日）正确返回 `ok=false / reason=not_trading_day`；`/api/analysis/601318` PE=10.11、PEG=1.63，同比标「历史不足（已有 0 期月末快照，需 13 期，暂不计算同比）」、环比「需 2 期」，主值口径未变；页面 27 处 `?v=20261129b`。
+- **记录**：`LRN-20261129-009`（白名单裁剪三问原则）、`LRN-20261129-010`（空 catch 修复纪律）、`ERR-20261129-005` resolved。
+- **状态**：本地改动完成、**未 commit / push / 三端同步**，等待用户「同步」指令。用户需 Ctrl+F5 硬刷新加载 `20261129b`。

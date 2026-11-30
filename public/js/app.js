@@ -44,6 +44,49 @@ function industryTabRankClass(industryName, marketData, capitalFlowData) {
 }
 // === INDUSTRY_TAB_RANK_END ===
 
+// === VALUE_TRAP_LABEL_BEGIN ===
+// [任务卡 #064] 低估值陷阱标签渲染契约（纯函数，零 DOM / 零网络，供守卫沙箱真跑）。
+// 只在 lowValuation=true 且 status 为 TRAP_HIGH / TRAP_SUSPECT 时激活；其它三态一律空态。
+// 两态同时带 ⚠ 文字与图标，不依赖红/橙颜色单一区分（项目红涨绿跌语义）。
+function valueTrapLabelSpec(vt) {
+  const empty = { active: false, cls: '', text: '', title: '' };
+  if (!vt || vt.lowValuation !== true || (vt.status !== 'TRAP_HIGH' && vt.status !== 'TRAP_SUSPECT')) return empty;
+  const high = vt.status === 'TRAP_HIGH';
+  const gaps = Array.isArray(vt.data_gap_warnings) ? vt.data_gap_warnings : [];
+  const lines = [];
+  if (vt.decision) lines.push('判定：' + vt.decision);
+  if (vt.windowNote) lines.push('窗口：' + vt.windowNote);
+  const vetoes = (vt.hardVetoes || []).map(x => x.label).filter(Boolean);
+  if (vetoes.length) lines.push('硬否决：' + vetoes.join('；'));
+  const deds = (vt.deductions || []).map(x => x.label + (x.weight > 1 ? `（按 ${x.weight} 条计）` : '')).filter(Boolean);
+  if (deds.length) lines.push('扣分项：' + deds.join('；'));
+  if (gaps.length) lines.push(gaps.join(' '));
+  const reversals = (vt.reversalNotes || []).filter(Boolean);
+  if (reversals.length) lines.push('反转信号：' + reversals.join('；'));
+  const text = high ? '⚠ 低估值陷阱·高风险' : '⚠ 低估值陷阱·疑似，待人工排雷';
+  return {
+    active: true,
+    cls: high ? 'value-trap-high' : 'value-trap-suspect',
+    text: text + (gaps.length ? ' ℹ' : ''),
+    title: lines.join('\n').slice(0, 1200)
+  };
+}
+// === VALUE_TRAP_LABEL_END ===
+
+// === PEG_FRESH_BEGIN ===
+// [任务卡 #061/#064] PEG 取数时效判定（纯函数，零 DOM / 零网络）：超过 400 天的口径不作当前估值信号。
+// 背景：圣湘生物 688289 的东财 PEG 取数日实测停在 2020-12-31（距今 2160 天），仍被当成当前 PEG 展示并使用。
+// 常量与 lib/valueTrap.js 的 PEG_MAX_AGE_DAYS 必须同值，守卫 test_peg_data.js 双向校验。
+const PEG_MAX_AGE_DAYS = 400;
+function pegFresh(dateStr, nowMs) {
+  if (!dateStr) return false;
+  const t = Date.parse(String(dateStr).slice(0, 10) + 'T00:00:00Z');
+  if (!Number.isFinite(t)) return false;
+  const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+  return (now - t) / 86400000 <= PEG_MAX_AGE_DAYS;
+}
+// === PEG_FRESH_END ===
+
 // 20261101：全局后台预加载状态指示。打开个股页即并发预读所有分页（见 renderDashboard 的自动加载块），
 // 但进度条原本藏在未激活的 tab 面板里，用户看不到预读在进行，误以为"切换页面后才开始读取"。
 // 此指示器把"正在预读哪些分页"常驻显示在顶部导航，让预读过程可见。
@@ -2507,6 +2550,32 @@ const App = {
         }
       }
     }
+
+    // [任务卡 #064] 横幅状态标签：只切换 .active 并写入一个标签，不动评分/信号/权重/交易判断。
+    // 换股时 data.valueTrap 变化会重建标签；未命中则清空并移除 .active，横幅回到 #063 空态。
+    this.renderValueTrapLabel(data.valueTrap);
+  },
+
+  renderValueTrapLabel(vt) {
+    const el = document.getElementById('stockStatusTags');
+    if (!el) return;
+    const spec = valueTrapLabelSpec(vt);
+    if (!spec.active) {
+      el.classList.remove('active');
+      el.textContent = '';
+      el.removeAttribute('title');
+      return;
+    }
+    el.classList.add('active');
+    // 标签本体承载两态样式；gap 提示以 ℹ 图标 + tooltip 呈现，不额外撑高横幅。
+    el.innerHTML = '';
+    const tag = document.createElement('span');
+    tag.className = 'value-trap-tag ' + spec.cls;
+    tag.textContent = spec.text;
+    tag.title = spec.title;
+    tag.setAttribute('role', 'status');
+    el.appendChild(tag);
+    el.removeAttribute('title');
   },
 
   marketLabel(market) {
@@ -4022,13 +4091,23 @@ const App = {
       : '--';
     const gwPrior = (gwOk && gwData.priorRatio != null) ? '去年同期 ' + Number(gwData.priorRatio).toFixed(2) + '%' : null;
     const gwPeriod = (gwOk && gwData.date) ? ('财报 ' + gwData.date) : '';
+    // PEG 有效 = 有值且取数日在 400 天内；过期口径（如圣湘生物停在 2020-12-31）不当作当前信号
+    const pegOk = m.peg > 0 && pegFresh(m.pegDate);
     const rows = [
       // ★ 20260923l：估值三项由 `m.pe?.toFixed(2)` 改为「真值判定」——与右卡「指标分析」统一 0/-- 口径
       //   （0 的 PE/PB/PS 不是可信数值，属兜底哨兵 → 显示 `--` 而非 `0.00`）。
       ['市盈率(PE·TTM)', m.pe ? m.pe.toFixed(2) : '--', `PE(TTM) · 总市值 ÷ 近12个月归母净利（滚动12个月，随行情每日更新，不绑定财报期） · 来源：${qf.peSource || '行情数据'}`, { indKey: 'pe', pctKey: 'pe' }, valPeriod],
       ['市净率(PB)', m.pb ? m.pb.toFixed(2) : '--', `PB · 股价 ${priceDate} ÷ 每股净资产${finLabel ? '(财报 ' + finLabel + ')' : ''} · 来源：${qf.pbSource || '行情数据'}`, { indKey: 'pb', pctKey: 'pb' }, valPeriod],
       [(qf.psSource && String(qf.psSource).indexOf('PS_TTM') >= 0) ? '市销率(PS·TTM)' : '市销率(PS)', m.ps ? m.ps.toFixed(2) : '--', (qf.psSource && String(qf.psSource).indexOf('PS_TTM') >= 0) ? `PS(TTM) · 总市值 ÷ 近12个月营收（滚动12个月，随行情更新） · 来源：${qf.psSource || '东方财富估值(PS_TTM)'}` : `PS · 总市值 ÷ 最新一期营收（财报 ${finLabel}，单期口径非TTM） · 来源：${qf.psSource || '本地计算'}`, { indKey: null, pctKey: 'ps' }, (qf.psSource && String(qf.psSource).indexOf('PS_TTM') >= 0) ? valPeriod : stmtPeriod],
-      ['PEG', m.peg > 0 ? m.peg.toFixed(2) : '--', 'PEG · 当前行情数据源未提供该字段（PE(TTM)÷盈利增速），本工具不做估算，避免展示无依据数值', { indKey: null, pctKey: null }, '--'],
+      // [任务卡 #061/#064] PEG 取东财估值口径(m.peg)；PE(TTM)口径仅放悬停说明，不与本卡腾讯 PE 并列。
+      // 取数失败 m.peg<=0，或取数日超过 400 天（过期口径）→ 一律 '--' 并说明原因，不把旧值当当前信号。
+      ['PEG', pegOk ? m.peg.toFixed(2) : '--',
+        pegOk
+          ? `PEG = PE(TTM) ÷ 盈利增长率 · 东财估值口径（取数日 ${m.pegDate || '—'}）${m.pegPeTtm > 0 ? `，该口径 PE(TTM)=${m.pegPeTtm.toFixed(2)}` : ''} · 来源：${m.pegSource || '东方财富估值'}（此 PE 与本卡腾讯 PE 口径不同，仅用于说明 PEG 出处，勿并列比较）`
+          : (m.peg > 0
+            ? `PEG · 东财取数日停在 ${m.pegDate}，距今已超过 400 天，属过期口径，不作为当前估值信号，显示「--」`
+            : 'PEG · 数据源暂未提供有效值（取数失败或个股亏损/无增速），显示「--」，本工具不做估算'),
+        { indKey: null, pctKey: null }, pegOk ? (m.pegDate || '--') : '--'],
       ['ROE', m.roe ? m.roe.toFixed(2) + '%' : '--',
         qf.roeTtm != null
           ? `ROE(TTM) = 近12个月归母净利 ÷ 期末归母净资产（滚动12个月，与深度分析 ROE 走势图同源一致） · 来源：${qf.roeSource || '东方财富财报'}`
@@ -4232,8 +4311,12 @@ const App = {
       return `<div class="ma-dim ${sigCls}"><span class="ma-dim-label">${esc(d.label)}</span><span class="ma-dim-text">${esc(d.text)}</span></div>`;
     };
     const dims = m.dims || {};
+    // 20261130a（03-指标体检 R1）：单季维度按需插入——只有指标自带 singleQ 才显示，
+    // 避免给其余指标都渲染一个空 chip。位置紧跟「环比」，因为它是环比的单季口径版本。
     const dimOrder = [
-      ['yoy', '同比'], ['qoq', '环比'], ['industry', '行业均值'], ['pct', '历史百分位'], ['marginal', '边际变化'],
+      ['yoy', '同比'], ['qoq', '环比'],
+      ...(dims.singleQ ? [['singleQ', '单季']] : []),
+      ['industry', '行业均值'], ['pct', '历史百分位'], ['marginal', '边际变化'],
     ];
     const dimHtml = dimOrder.map(([k, label]) => {
       const d = Object.assign({ label }, dims[k] || {});

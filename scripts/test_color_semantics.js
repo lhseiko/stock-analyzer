@@ -68,8 +68,14 @@ const hash = crypto.createHash('sha256').update(rgSels.slice().sort().join('\n')
 // 语义：个股二级行业上涨幅榜/主力净流入前5 → 红；上跌幅榜/主力净流出前5 → 绿；
 // 按榜单归属而非当日涨跌符号取色，未上榜中性；涨跌榜优先于资金流榜、同级红优先绿。
 // 集合仅多上述 4 条，无删除、无按数值符号机械着色，复核通过。
-const BASELINE_HASH = '3370b3cc9328a8fda249b56efe16cd1b8eec6b8a6d5e378580d8d4c2093f8994';
-ok(rgSels.length === 237, `使用红绿的 CSS 规则数锁定为 237（当前 ${rgSels.length}）`);
+// [任务卡 #064 人工语义复核 2026-11-29] 新增 1 条红绿规则（237→238）：
+//   .value-trap-tag.value-trap-high  横幅「低估值陷阱·高风险」红色实心标签
+// 用户裁决 #064-3 明确要求：TRAP_HIGH 红色实心、TRAP_SUSPECT 橙色空心；两态必须同时带
+// 「⚠ 低估值陷阱·…」文字与 ℹ 图标，不依赖颜色单一区分。橙色态不含红绿，不参与本基线。
+// 此处红色是「硬否决高风险」的警示语义，非涨跌方向色，属用户明确裁决的例外；
+// 未新增任何按数值符号机械着色，复核通过。
+const BASELINE_HASH = '9251ddfbd6bd8e35803e5775f6348db9667c71a6cb11ab67d904cb58ab381785';
+ok(rgSels.length === 238, `使用红绿的 CSS 规则数锁定为 238（当前 ${rgSels.length}）`);
 ok(hash === BASELINE_HASH, '红绿规则集合哈希与基线一致（新增红绿用法必须走人工语义复核）',
   hash === BASELINE_HASH ? '' : '当前 ' + hash);
 ok((css.match(/\{/g) || []).length === (css.match(/\}/g) || []).length, 'CSS 大括号平衡');

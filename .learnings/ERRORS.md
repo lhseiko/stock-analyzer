@@ -644,3 +644,151 @@ ERR-20261127-001「板块涨跌停统计暂不可用」是误判——根因不�
 - Reproducible: no（仅沙箱内复现）
 - Related Files: scripts/sector_limit_stats.py, lib/stockLimitStats.js, lib/stockData.js
 - See Also: ERR-20261127-001
+
+## [ERR-20261129-001] gubaEm_anti_scraping_challenge_8days
+
+**Logged**: 2026-11-29T11:58:00+08:00
+**Priority**: low
+**Status**: wont_fix
+**Area**: infra
+
+### Summary
+板块舆情热度周榜告警「数据源连续异常：gubaEm（连续 8 天，当前 error）」——是东财股吧真实反爬（身份核实页），外部风控，代码层无法根治；系统已按设计降级，同花顺单源承担社区数据，属预期行为非故障。
+
+### Error
+`https://guba.eastmoney.com/list,bk1036.html` 无沙箱实测：HTTP 200 但 `<title>身份核实</title>`、含 captcha、无 article_list → `is_challenge()` 命中 → collect_guba_em 熔断 status=challenge → 台账 gubaEm 连续 8 天失败（11-21 blocked + 11-22~29 error）→ 前端 health 告警。
+
+### Context
+- 与 ERR-20261127-003（沙箱假象）不同：这次无沙箱复测仍失败，是真实反爬，不是误判。
+- 代码已内建止损：emFailStreakMax=3 单次熔断、emDailyBlock=true 当日跳过重采、em_blocked_date.txt=2026-11-29、社区双源 guba(同花顺) ok 承担数据、前端如实标注「已降级不代表当日无数据」。
+- 告警阈值 3 天（sourceHealth.js DEFAULT_FAIL_STREAK_ALERT），台账实际 streak=8，告警正确触发。
+
+### Suggested Fix
+不改代码。这是外部反爬 + 系统按设计降级，告警如实告知用户即为正确行为。若要恢复 gubaEm，需更新 em_cookies.txt 有效登录态（治标，反爬仍会复发）或更换数据源（需另出任务卡）。
+
+### Metadata
+- Reproducible: yes（无沙箱稳定复现）
+- Related Files: scripts/hot_topics_collect.py, lib/hotTopicsWeekly/sourceHealth.js, data/hotTopics/source-health.json, data/hotTopics/em_blocked_date.txt
+- See Also: ERR-20261127-003（对照：那次是沙箱假象，这次是真反爬）
+
+## [ERR-20261129-002] peg_guard_regex_multiline
+
+**Logged**: 2026-11-29T15:37:55+08:00
+**Priority**: low
+**Status**: resolved
+**Area**: tests
+
+### Summary
+新建 `scripts/test_peg_data.js` 首跑 23 通过 / 3 失败，原因是守卫按单行正则读取跨多行的前端 PEG 行，以及 `persistPeg` 正则被嵌套括号截断，并非业务代码缺陷。
+
+### Error
+```
+首跑：23 通过 / 3 失败（PEG 行跨行未取全、persistPeg 正则截断）
+修复后：26 通过 / 0 失败
+```
+
+### Context
+- `public/js/app.js` 的 PEG 行包含三元表达式和模板字符串，跨多行；守卫只读一行导致口径提示断言误判。
+- `persistPeg(...)` 调用内层有括号，单行正则的 `\)` 提前匹配到内层右括号。
+
+### Suggested Fix
+守卫读源码时按「数组元素块」拼接多行内容；`persistPeg` 改为更宽的 `[\s\S]*?` 非贪婪块匹配，避免嵌套括号截断。已实施并复跑 26/0。
+
+### Metadata
+- Reproducible: yes（修复前稳定失败）
+- Related Files: scripts/test_peg_data.js, public/js/app.js
+- See Also: LRN-20261129-005
+
+---
+
+## [ERR-20261129-003] linkage_guard_today_cutoff
+
+**Logged**: 2026-11-29T15:42:00+08:00
+**Priority**: medium
+**Status**: resolved
+**Area**: tests
+
+### Summary
+全量测试 187/188，唯一失败是 `test_market_linkage.js` 的历史零回填断言：`dateStr < today` 把 #059 上线当日（2026-11-27）正常生成的 13 份带 `marketLinkage` 复盘误判为「历史回填」。
+
+### Error
+```
+✗ 历史 146 份个股复盘零回填 marketLinkage 字段
+现象快照：data/test-scenes/scene-2026-11-29T07-41-14-882Z/index.json
+```
+
+### Context
+- 先查失败现场，再单跑守卫；落盘探针确认「带字段 13 份全部为 2026-11-27，上线前 133 份零字段」，业务数据无异常。
+- 守卫用 `sr.todayStr()`（11-29）切分，导致 11-27 新生成记录随时间推移被划入「历史」，属守卫设计缺陷，不是 #059 回归。
+
+### Suggested Fix
+时间切分点改为功能上线日常量 `LINKAGE_LAUNCH_DATE = '2026-11-27'`：上线前必须零字段，上线后带字段为预期。已实施，单跑 50/0。
+
+### Metadata
+- Reproducible: yes（11-29 起稳定失败）
+- Related Files: scripts/test_market_linkage.js
+- See Also: LRN-20261129-006
+
+---
+
+## [ERR-20261129-004] peg_metadata_only_in_legacy_path
+
+**Logged**: 2026-11-29T15:52:00+08:00
+**Priority**: medium
+**Status**: resolved
+**Area**: backend
+
+### Summary
+PEG 口径字段只加在 `legacyFundamentalAnalysis()` 兜底路径，线上正常走 `computeFundamentalScore()` 新引擎，`/api/analysis` 拿不到 `pegDate/pegSource/pegPeTtm`，前端悬停只能显示「取数日 —」。
+
+### Error
+```
+在线实测 /api/analysis/600460：
+quote.fundamentals.peg=1.0604 / pegDate=2026-11-27 / pegPeTtm=63.597 均有；
+fundamental.metrics 只有 peg=1.0604，三个口径字段缺失。
+```
+
+### Context
+- `fundamentalAnalysis()` 正常路径委托 `lib/fundamentalScore.js::computeFundamentalScore()`，legacy 函数仅异常兜底；初版改动只落在 legacy，静态守卫也只扫到 legacy 文本，因此 27/0 全绿却线上缺字段。
+- 修复点放在两条路径的共同出口 `fundamentalAnalysis()`：取 `quote.fundamentals` 的三个口径字段写入 `result.metrics`，并调用 `persistPeg()`；`peg`/`pe` 数值本身不动。
+
+### Suggested Fix
+改动「分析/评分」类字段时，先定位正常生产路径与兜底路径的共同出口；在出口统一透出，并补一条「新引擎正常路径同样透出」的守卫。已实施，守卫 27/0，在线 API 三字段齐全。
+
+### Metadata
+- Reproducible: yes
+- Related Files: lib/analysis.js, lib/fundamentalScore.js, scripts/test_peg_data.js, public/js/app.js
+- See Also: LRN-20261129-007
+
+---
+
+## [ERR-20261129-005] swallow_guard_empty_catch_increase
+
+**Logged**: 2026-11-29T16:16:00+08:00
+**Priority**: medium
+**Status**: resolved
+**Area**: tests | backend
+
+### Summary
+任务卡 #062 全量回归 188/189，唯一失败是 `test_swallow_catch_guard`：空 catch 总数从基线 140 增到 144。根因是新增调度/采集代码里存在空 catch，且扫描位置变化后 `rotateLogIfLarge` 里原有的 4 处空 catch 也被计入。
+
+### Error
+```
+✗ 空 catch 总数增加（+4），疑似新增静默吞错
+[扫描] 空 catch 共 144 处（路由处理内 4 处）
+```
+
+### Context
+- `lib/financeHistory.js` 3 处 catch 虽非「空体」但先改为记录 `lastError` 并导出 `getLastError()`，保证读库/读清单失败可追踪；测试文件 finally 清理失败改为显式报错并置 `exitCode=1`。
+- `server.js` 财务调度探测 catch 改为写 `lastFinanceProbeError`；`rotateLogIfLarge` 里 4 处原来被扫描跳过的空 catch 补上 `console.error`，不抬高基线。
+- 未改业务数据流；只是把静默吞错改为显式记录。
+
+### Suggested Fix
+空 catch 守卫失败时先定位具体 catch 块并补真实处理/日志，禁止通过抬高基线绕过；新增 lib/server 代码一律不用 `{ /* ignore */ }` 形式。复跑 140 ≤ 140、2/0。
+
+### Metadata
+- Reproducible: yes
+- Related Files: lib/financeHistory.js, server.js, scripts/test_finance_history.js, docs/swallow-catch-manifest.md
+- See Also: LRN-20261129-010
+
+---

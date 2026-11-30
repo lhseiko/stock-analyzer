@@ -491,6 +491,45 @@ body {
 
 .stock-actions { display: flex; gap: 8px; align-items: center; }
 
+/* 20261129c 任务卡 #063：「当前个股已激活状态」标签占位区。
+   本轮只定义位置/尺寸/样式与占位规则：空态 display:none（零视觉 footprint）；
+   .active 由后续任务切换，容器位于「回到顶部」按钮左侧；激活判断、标签类型、文案均不在本轮实现。 */
+.stock-status-tags { display: none; }
+.stock-status-tags.active {
+  display: flex;
+  align-items: center;
+  align-self: stretch; /* 高度随按钮实际高度，不写死像素 */
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  max-width: 320px; /* 宽度内容自适应 + 上限，不挤压按钮 */
+  box-sizing: border-box;
+}
+
+/* [任务卡 #064] 低估值陷阱标签：两态均带 ⚠ 文字 + ℹ 图标，不依赖颜色单一区分。
+   红实心 = 硬否决高风险；橙空心 = 疑似待人工排雷；仅 tag 单行，不撑高横幅按钮。 */
+.value-trap-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: help;
+}
+.value-trap-tag.value-trap-high {
+  background: #F6465D;
+  border: 1px solid #F6465D;
+  color: #FFFFFF;
+}
+.value-trap-tag.value-trap-suspect {
+  background: transparent;
+  border: 1px solid #F0B97B;
+  color: #F0B97B;
+}
+
 /* 20261104f：banner 右侧「回到顶部」按钮（softDark 主题，hover 琥珀与全站小按钮一致） */
 .back-top-btn {
   padding: 7px 14px;
