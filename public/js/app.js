@@ -197,6 +197,8 @@ const App = {
     this.loadMarketTechnical();
     // 顶栏大盘行情状态栏（上证/深证/创业板/科创50/日经指数/恒生/纳斯达克/道琼斯）
     this.loadTopbarIndices();
+    // 顶栏数据通道指示灯（第12条 S1：只读探针，60s 刷新）
+    this.initChannelHealth();
     // 首页「今日财经热点」卡片
     if (typeof HomeNews !== 'undefined') {
       HomeNews.bind();
@@ -3031,11 +3033,26 @@ const App = {
     let conclusionHtml = '';
     if (conclusion && Array.isArray(conclusion.rows) && conclusion.rows.length) {
       const v = conclusion.verdict || {};
+      // [第13条 重开第2轮·S3] 拆解行/来源行做成 .ve-verdict 的兄弟块（它的 flex 无 wrap，塞第三个子项窄屏必溢出）。
+      // 三层降级：无 conclusion → 占位（旧逻辑）；无 breakdown → 只出计分；有 breakdown → 出拆解。
+      // 每 60s 静默刷新会吞异常，这里全程按类型取值，不依赖缺键存在。
+      const bd = Array.isArray(v.breakdown) && v.breakdown.length ? v.breakdown : null;
+      // E2：只看根部 moneyFlow.source（不引入并行来源字段）；api/unknown 不加后缀。
+      const isEstimated = !!(data && data.moneyFlow && data.moneyFlow.source === 'estimated');
+      const breakdownHtml = bd ? `
+      <div class="ve-breakdown">${bd.map(b => {
+        const label = esc(b && b.label || '');
+        const display = esc(b && b.display || '—');
+        const capped = b && b.display && String(b.display).indexOf('已封顶') >= 0;
+        return `<span class="ve-bd-item${capped ? ' is-capped' : ''}">${label} ${display}</span>`;
+      }).join('')}${v.gateNote ? `<span class="ve-bd-gate">${esc(v.gateNote)}</span>` : ''}</div>` : '';
+      const srcNoteHtml = v.flowSourceLabel ? `
+      <div class="ve-src-note">${esc(v.flowSourceLabel)}</div>` : '';
       const verdictHtml = v.label ? `
       <div class="ve-verdict ve-verdict-${esc(v.tone || 'neutral')}">
-        <span class="ve-verdict-label">🎯 ${esc(v.label)}</span>
-        <span class="ve-verdict-score"><span class="ve-score-chip ve-chip-bull">多头 ${v.bull} 分</span><span class="ve-score-chip ve-chip-bear">空头 ${v.bear} 分</span></span>
-      </div>` : '';
+        <span class="ve-verdict-label">🎯 ${esc(v.label)}${isEstimated ? '（资金流为估算）' : ''}</span>
+        <span class="ve-verdict-score"><span class="ve-score-chip ve-chip-bull">看多计分 ${v.bull}</span><span class="ve-score-chip ve-chip-bear">看空计分 ${v.bear}</span></span>
+      </div>${breakdownHtml}${srcNoteHtml}` : '';
       const ccHtml = (r) => `
         <div class="ve-cc">
           <span class="ve-cc-label">${esc(r.icon || '')} ${esc(r.label || '')}</span>
@@ -4908,6 +4925,18 @@ const App = {
 
   // ---- Capital Flow Analysis ----
   async loadCapitalFlow() {
+    const symbol = this.currentSymbol;
+    if (!symbol) return;
+    // [20261202b] 请求去重 + 代次守卫：页面初始化会在 3 处触发本函数（换股 50ms / 全局预载 200ms / 切 tab），
+    // 同一只股票同时发 2-3 个相同请求；后发请求先成功时，先前请求的 15s 超时会用「加载超时」覆盖已渲染好的内容
+    // （实测现象：卡片显示“加载超时”，右下角同时弹“资金量能数据加载完成”）。故同股在途直接复用，换股才取消上一只。
+    if (this._capitalReq && this._capitalReq.symbol === symbol) return;
+    if (this._capitalReq && this._capitalAbort) { try { this._capitalAbort.abort(); } catch (e) {} }
+    const token = (this._capitalReqSeq || 0) + 1;
+    this._capitalReqSeq = token;
+    this._capitalReq = { symbol, token };
+    const stale = () => (this._capitalReqSeq !== token) || (this.currentSymbol !== symbol);
+
     const loadingEl = document.getElementById('capitalLoading');
     const contentEl = document.getElementById('capitalContent');
     if (loadingEl) loadingEl.classList.remove('hidden');
@@ -4916,13 +4945,16 @@ const App = {
 
     // 前端硬超时：避免后端长时间无响应时 capitalContent 一直停在 opacity:0.3 + loading
     const controller = new AbortController();
+    this._capitalAbort = controller;
     const fetchTimer = setTimeout(() => controller.abort(), 15000);
 
     try {
       const name = this.currentData?.name || '';
-      const resp = await fetch(`/api/capital-flow/${encodeURIComponent(this.currentSymbol)}?name=${encodeURIComponent(name)}`, { signal: controller.signal });
+      const resp = await fetch(`/api/capital-flow/${encodeURIComponent(symbol)}?name=${encodeURIComponent(name)}`, { signal: controller.signal });
       clearTimeout(fetchTimer);
       const data = await resp.json();
+      // 已换股/已被更新请求接管：结果作废，绝不写界面（旧结果覆盖新结果就是“超时”假象的来源）
+      if (stale()) return;
 
       if (data.error) {
         if (loadingEl) loadingEl.classList.add('hidden');
@@ -4942,13 +4974,15 @@ const App = {
 
       this.capitalData = data;
       this.capitalDataLoaded = true;
-      this.capitalLoadedSymbol = this.currentSymbol; // issue2：标记已为当前股票加载
+      this.capitalLoadedSymbol = symbol; // issue2：标记已为当前股票加载
+      this._capitalRetryOnce = false;
 
       if (loadingEl) loadingEl.classList.add('hidden');
       if (contentEl) contentEl.style.opacity = '1';
 
       // 单个图表渲染异常不应阻断资金热度（评分卡）渲染
       setTimeout(() => {
+        if (stale()) return; // 100ms 内已换股：丢弃旧股渲染，避免覆盖新卡片
         try {
           CapitalCharts.renderAll(data);
         } catch (re) {
@@ -4967,11 +5001,26 @@ const App = {
       }, 100);
 
       this.toast('资金量能数据加载完成');
-      bgPreload.finish('资金量能');
     } catch (e) {
       clearTimeout(fetchTimer);
-      bgPreload.finish('资金量能');
+      // 过期请求的失败绝不打到界面（这是“假超时”的根因）
+      if (stale()) return;
       if (loadingEl) loadingEl.classList.add('hidden');
+      const aborted = (e && e.name === 'AbortError');
+      // 首次硬超时：自动重试一次（后端实测冷启动 5-8s，超时多为上游抖动），界面如实说“正在重试”而不是“失败”
+      if (aborted && !this._capitalRetryOnce) {
+        this._capitalRetryOnce = true;
+        if (contentEl) {
+          contentEl.style.opacity = '1';
+          contentEl.innerHTML = `<div style="text-align:center;padding:60px;color:var(--text-secondary);">
+            <h3>⏳ 资金量能取数较慢，正在自动重试</h3>
+            <p>首次请求超过 15 秒未返回，已自动再取一次；若持续失败请稍后刷新页面。</p>
+          </div>`;
+        }
+        this._capitalReq = null;
+        setTimeout(() => { if (this.currentSymbol === symbol) this.loadCapitalFlow(); }, 1500);
+        return;
+      }
       if (contentEl) {
         contentEl.style.opacity = '1';
         contentEl.innerHTML = `<div style="text-align:center;padding:60px;color:var(--text-secondary);">
@@ -4981,6 +5030,10 @@ const App = {
       }
       this.toast('资金量能分析加载失败: ' + e.message, 'error');
       console.error('Capital flow error:', e);
+    } finally {
+      bgPreload.finish('资金量能');
+      if (this._capitalReq && this._capitalReq.token === token) this._capitalReq = null;
+      if (this._capitalAbort === controller) this._capitalAbort = null;
     }
   },
 
@@ -8989,6 +9042,86 @@ const App = {
         else container.innerHTML = '<span class="tb-loading">大盘行情暂不可用</span>';
       })
       .catch(() => { container.innerHTML = '<span class="tb-loading">大盘行情暂不可用</span>'; });
+  },
+
+  // ---- 顶栏数据通道指示灯（第12条 S1：只读探针，三态文案分开） ----
+  initChannelHealth() {
+    const dot = document.getElementById('channelHealthDot');
+    if (!dot) return;
+    dot.addEventListener('click', () => this.toggleChannelHealthPanel());
+    this.loadChannelHealth();
+    clearInterval(this._channelHealthTimer);
+    this._channelHealthTimer = setInterval(() => this.loadChannelHealth(), 60000);
+  },
+
+  channelHealthText(ch) {
+    if (!ch) return '探针不可达';
+    if (ch.level === 'green' && ch.reason === 'ok') return '正常（探针直连，不经缓存）';
+    if (ch.reason === 'pending') return '待首轮探测';
+    if (ch.reason === 'unreachable' || ch.level === 'red') return '探针不可达';
+    return '探针通但业务取数失败';
+  },
+
+  loadChannelHealth() {
+    const dot = document.getElementById('channelHealthDot');
+    const panel = document.getElementById('channelHealthPanel');
+    if (!dot) return;
+    fetch('/api/health', { cache: 'no-store' })
+      .then(r => r.json())
+      .then(data => {
+        const chs = Array.isArray(data && data.dataChannels) ? data.dataChannels : [];
+        if (!chs.length) return;
+        this._channelHealth = chs;
+        const level = chs.some(c => c.level === 'red') ? 'red' : (chs.some(c => c.level === 'yellow') ? 'yellow' : 'green');
+        dot.className = 'channel-dot ' + level;
+        // 全局横幅：演练 / 异常两种文案严格区分（第12条 S4）
+        const banner = document.getElementById('channelBanner');
+        const drillActive = !!(data && data.channelDrill && data.channelDrill.active);
+        if (banner) {
+          if (drillActive) {
+            banner.className = 'channel-banner drill';
+            banner.textContent = '数据通道演练中：演练请求走备用源，不代表真实故障（5 分钟后自动结束）';
+          } else if (level === 'red') {
+            banner.className = 'channel-banner alert';
+            banner.textContent = '数据通道异常：上游通道不可达，系统正在自动绕行（详见顶栏指示灯）';
+          } else {
+            banner.className = 'channel-banner hidden';
+            banner.textContent = '';
+          }
+        }
+        const bad = chs.filter(c => c.level !== 'green');
+        dot.title = '数据通道：' + (bad.length
+          ? bad.map(c => `${c.label} ${this.channelHealthText(c)}`).join('；')
+          : '正常（探针直连，不经缓存）');
+        if (panel && !panel.classList.contains('hidden')) this.renderChannelHealthPanel(chs);
+      })
+      .catch(() => {
+        dot.className = 'channel-dot yellow';
+        dot.title = '数据通道状态暂不可用';
+      });
+  },
+
+  renderChannelHealthPanel(chs) {
+    const panel = document.getElementById('channelHealthPanel');
+    if (!panel) return;
+    panel.innerHTML = '<div class="chp-title">数据通道（探针只读，不经业务缓存）</div>' +
+      chs.map(c => {
+        const lvl = c.level === 'green' ? 'green' : (c.level === 'red' ? 'red' : 'yellow');
+        const when = c.lastOkAt ? new Date(c.lastOkAt).toLocaleTimeString('zh-CN', { hour12: false }) : '--';
+        const ms = (c.lastMs == null) ? '--' : `${c.lastMs}ms`;
+        return `<div class="chp-row"><span class="chp-dot ${lvl}">●</span>` +
+          `<span class="chp-name">${this.escapeHtml(c.label || c.key)}</span>` +
+          `<span class="chp-state ${lvl}">${this.escapeHtml(this.channelHealthText(c))}</span>` +
+          `<span class="chp-meta">${when} · ${ms} · 连败 ${c.consecutiveFail || 0}</span></div>`;
+      }).join('');
+  },
+
+  toggleChannelHealthPanel() {
+    const panel = document.getElementById('channelHealthPanel');
+    if (!panel) return;
+    const show = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !show);
+    if (show && this._channelHealth) this.renderChannelHealthPanel(this._channelHealth);
   },
 
   renderTopbarIndices(indices) {

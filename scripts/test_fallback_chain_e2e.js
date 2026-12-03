@@ -103,7 +103,7 @@ function reset(em, sina) {
     reset('ok', 'ok');
     const h1 = await sd.getHistory('601318', '3m');
     ok(mock.calls.some(u => /gtimg\.cn/.test(u)), '先尝试腾讯（降级顺序第一步真实发生）');
-    ok(mock.calls.some(u => /push2his\.eastmoney\.com/.test(u)), '腾讯挂后转东财');
+    ok(mock.calls.some(u => /(?:push2|82\.push2|16\.push2|push2his)\.eastmoney\.com/.test(u)), '腾讯挂后转东财');
     ok(!mock.calls.some(u => /quotes\.sina\.cn/.test(u)), '东财命中后不再请求新浪（顺序正确，不浪费兜底）');
     ok(Array.isArray(h1) && h1.length === 8, '东财接管返回 8 根日K');
     ok(h1.meta && /东财/.test(String(h1.meta.source)), 'meta.source 如实标注「东财」（数据诚实性），实际 ' + JSON.stringify(h1.meta || null));

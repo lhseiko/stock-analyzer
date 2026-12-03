@@ -1,8 +1,6 @@
 # 券商估值 · 4 类估值模型（AI 叙述/数据版 Prompt）
 
-> 说明：4 类估值模型的**数值计算**已由 `lib/brokerValuation.js`（确定性代码）完成，保证「同样数据 ⇒ 同样结果」。
-> 本文件保留为用户原文，供 AI 做**文字叙述、数据抓取口径说明、情景解读**时使用。
-> 分类逻辑见 `lib/brokerClassification.js`；6 指标抽取见 `prompts/broker-valuation-data.md`。
+> 数值由 `lib/brokerValuation.js` 确定性计算；本提示词仅用于文字叙述、数据口径与情景解读。分类见 `lib/brokerClassification.js`。
 
 ---
 

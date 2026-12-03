@@ -1,8 +1,24 @@
+// @test-scope: local
 // 验证 hotTopics 异动归因卡的「盘中冻结快照」bug（用户 2026-11-01 报障）：
 // 缓存按交易日复用，但展示用的涨跌幅/振幅/高低价必须以「当前行情」为准，不能复用盘中快照。
-// 逻辑权威由代码执行，无网络依赖（直接注入 quoteArg 绕过 getQuote）。
+// 所有外部依赖均 mock，强制重算也不得调用真实 AI。
 const fs = require('fs');
 const path = require('path');
+function mock(rel, exports) {
+  const abs = require.resolve(path.join(__dirname, '..', rel));
+  require.cache[abs] = { id: abs, filename: abs, loaded: true, exports };
+}
+let aiCalls = 0;
+mock('./lib/aiAugment', {
+  loadConfig: () => ({ apiKey: '' }),
+  callLLM: async () => { aiCalls++; throw new Error('测试不得调用真实 AI'); },
+});
+mock('./lib/cnscraperAdapter', {
+  searchAnnouncementsByCode: async () => ({ ok: false }),
+  getGlobalSentiment: async () => ({ ok: false }),
+  interpretReport: async () => ({ ok: false }),
+});
+mock('./lib/sentiment', { getMarketSentiment: async () => ({}) });
 const ht = require('../lib/hotTopics.js');
 
 const SYM = 'TEST783';
@@ -40,8 +56,8 @@ function ok(label, cond) {
 
 (async () => {
   // ===== 用例1：盘中快照与收盘漂移 >1pp（长江证券真实场景 -4.40% vs -5.97%）→ 作废重算，数字用当前行情 =====
-  // 说明：重算会走 LLM/证据抓取（沙箱无网会失败降级），但 baseResult 的涨跌幅/振幅始终取 liveQuote。
-  // 为避免网络依赖，这里用「漂移 <=1pp」的近邻场景验证「命中缓存但刷新数字」核心逻辑；
+  // 重算依赖已全部 mock，loadConfig 返回无 Key，直接走确定性降级。
+  // 这里用「漂移 <=1pp」的近邻场景验证「命中缓存但刷新数字」核心逻辑；
   // 漂移 >1pp 路径（cacheUsable=false→重算）由代码阅读保证 baseResult 用 live quote。
   seedCache();
   // 改写缓存为「漂移 0.47pp」的近邻，以离线命中缓存分支并验证数字刷新
@@ -64,6 +80,7 @@ function ok(label, cond) {
   // 同向符号判定失败 → cacheUsable=false → 重算路径；用 force 模拟（离线），只验证不返回旧冻结值
   const r2 = await ht.analyzePriceChange(SYM, '长江证券', live, true);
   ok('方向翻转→重算，不返回旧 +5.5', r2 && r2.changePct === -5.97);
+  ok('强制重算走零网络无 Key 降级，真实 AI 调用=0', aiCalls === 0 && r2 && r2.noKey === true);
 
   // 清理
   try { fs.rmSync(ROOT, { recursive: true, force: true }); } catch (e) {}

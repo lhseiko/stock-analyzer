@@ -250,6 +250,35 @@ const VpRatioInterpret = (function () {
   return { esc, ratioBand, signalBias, combine, buildTrigger, buildPanel, buildRatio20Panel, ratio20Band, R20_AMP, R20_SHRINK, EQ_LO, EQ_HI };
 })();
 
+// [第13条 重开第2轮·S2] 多空拆解（纯数据）：固定五键白名单，scoreBreakdown 是稀疏数组——
+// 一律按 key 查、禁止按下标取（000902 就缺 obv 键）。缺键输出「—」，不臆造分数。
+const BREAKDOWN_KEYS = [
+  ['volumePrice', '量价'], ['net5d', '净额'], ['obv', 'OBV'], ['vr', 'VR'], ['margin', '融资'],
+];
+function buildBreakdownItems(conclusion) {
+  const arr = conclusion && Array.isArray(conclusion.scoreBreakdown) ? conclusion.scoreBreakdown : null;
+  if (!arr) return null;
+  const map = {};
+  for (const it of arr) {
+    if (it && typeof it.key === 'string') map[it.key] = it;
+  }
+  return BREAKDOWN_KEYS.map(([key, label]) => {
+    const it = map[key];
+    if (!it) return { key, label, display: '—', tone: 'muted' };
+    const n = (typeof it.score === 'number' && isFinite(it.score)) ? it.score : null;
+    const base = n === null ? '—' : (n > 0 ? '+' + n : String(n));
+    const note = typeof it.note === 'string' ? it.note : '';
+    let display = base;
+    if (it.capped === true) display = base + '（已封顶）';
+    else if (note && note.includes('不计强度分')) display = base + '（估算·不计分）';
+    else if (it.raw && it.raw !== '—') display = base + '（' + it.raw + '）';
+    return {
+      key, label, display, raw: it.raw || null,
+      tone: n === null ? 'muted' : (n > 0 ? 'bull' : n < 0 ? 'bear' : 'neutral'),
+    };
+  });
+}
+
 const CapitalCharts = {
   instances: {},
 
@@ -889,27 +918,11 @@ const CapitalCharts = {
       bs = data.conclusion.bullScore;
       br = data.conclusion.bearScore;
     } else {
-      if (vi?.volumePrice) {
-        const vpSig = vi.volumePrice.signal;
-        if (['放量上涨', '量价齐升', '温和上涨'].includes(vpSig)) bs += 2;
-        else if (['缩量回调'].includes(vpSig)) bs += 1;
-        else if (['缩量上涨', '温和回调', '地量上涨', '地量回调', '缩量下跌', '地量下跌'].includes(vpSig)) br += 1;
-        else if (['巨量下跌', '放量下跌', '显著下跌'].includes(vpSig)) br += 2; // 20261019e：与 capitalFlow.js 多空打分同口径（巨量下跌/放量下跌均 +2；旧「量价齐跌」标签已废弃）
-      }
-      if (mf?.summary?.summary?.['5d']?.mainNet > 0) bs += 2;
-      else if (mf?.summary?.summary?.['5d']?.mainNet < 0) br += 2;
-      if (vi?.indicators?.obvTrend === '上升趋势') bs += 1;
-      if (vi?.indicators?.obvTrend === '下降趋势') br += 1;
-      if (vi?.indicators?.vrSignal.includes('多')) bs += 1;
-      if (vi?.indicators?.vrSignal.includes('空')) br += 1;
-      if (margin?.latest?.rzChange > 0) bs += 1;
-      if (margin?.latest?.rzChange < 0) br += 1;
-
-      if (bs - br >= 3) overall = '资金面偏多，量能支撑上涨';
-      else if (bs - br >= 1) overall = '资金面中性偏多';
-      else if (bs - br <= -3) overall = '资金面偏空，注意风险';
-      else if (bs - br <= -1) overall = '资金面中性偏空';
-      else overall = '资金面中性，方向不明';
+      // [第13条 S2] 删前端自算（原 :891-913）：结论只认后端 data.conclusion，前后端只留一套计分口径。
+      // 禁止用 volumeEngine.signal 冒充结论（那是 dirScore 归一化值，属第三套口径）；
+      // 指标数字仍照常渲染，仅结论横幅显示占位并留 warn 便于定位 schema 漂移。
+      console.warn('[CapitalFlow] conclusion missing');
+      overall = '结论暂不可用（后端未返回）';
     }
 
     // 语义色调：偏多→bull（红晕）、偏空→bear（绿晕）、中性→neutral（灰底）
@@ -918,7 +931,13 @@ const CapitalCharts = {
     // 用户实测反馈「总结的输出十分不理想」（点名式票型罗列冗长、与结论横幅信息重复且
     // 把「融资融券净买入」等中性信息也计票，可读性差）。恢复 m 版前的 rows/verdict 结构。
 
-    return { rows, verdict: { label: overall, tone, bull: bs, bear: br } };
+    // [第13条 重开第2轮·S2] verdict 只产出纯数据，DOM 由 app.js 渲染。
+    const breakdown = data.conclusion ? buildBreakdownItems(data.conclusion) : null;
+    const gateNote = (data.conclusion && typeof data.conclusion.gateNote === 'string' && data.conclusion.gateNote)
+      ? data.conclusion.gateNote : null;
+    const flowSourceLabel = (data.conclusion && typeof data.conclusion.flowSourceLabel === 'string' && data.conclusion.flowSourceLabel)
+      ? data.conclusion.flowSourceLabel : null;
+    return { rows, verdict: { label: overall, tone, bull: bs, bear: br, breakdown, gateNote, flowSourceLabel } };
   },
 
   formatVol(v) {

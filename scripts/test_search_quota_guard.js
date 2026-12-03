@@ -24,6 +24,7 @@ const path = require('path');
 
 const config = require('../lib/ai/config');
 const llm = require('../lib/ai/llm');
+const searchCache = require('../lib/searchCache'); // 第07条 S3′：段间清缓存，避免同 query 命中改变 run 次数
 const axios = require('axios');
 
 const MODEL = 'doubao-seed-2-1-pro-260915';
@@ -63,6 +64,7 @@ axios.post = async () => {
 };
 
 function seedLedger(count) {
+  searchCache._reset(); // 第07条 S3′：每段断言前清空搜索结果缓存（否则同 query 命中会使 run=0）
   const month = llm.currentMonthKey();
   const db = {};
   db[month] = { count, updatedAt: new Date().toISOString() };

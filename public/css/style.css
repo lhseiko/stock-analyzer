@@ -2867,6 +2867,12 @@ body {
 .ve-score-chip { font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
 .ve-score-chip.ve-chip-bull { background: rgba(246, 70, 93, 0.14); color: var(--red); }
 .ve-score-chip.ve-chip-bear { background: rgba(14, 203, 129, 0.14); color: var(--green); }
+/* [第13条 重开第2轮·S4] 结论拆解行/来源行（.ve-verdict 的兄弟块；不改上面 .ve-verdict / .ve-score-chip） */
+.ve-breakdown { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 6px 2px 2px; font-size: 11px; color: var(--text-secondary); }
+.ve-bd-item { background: var(--bg-secondary); border-radius: 4px; padding: 2px 8px; white-space: nowrap; }
+.ve-bd-item.is-capped { color: var(--text-tertiary); text-decoration: line-through; }
+.ve-bd-gate { flex-basis: 100%; color: var(--accent); }
+.ve-src-note { font-size: 11px; color: var(--text-tertiary); padding: 2px 2px 6px; }
 /* 20261101r：指标瓦片行——统一网格容器（替代原 flex 均分 cap-metrics-row，
    cap-metrics-row 类保留给 capitalCharts 资金概要卡，量能引擎卡内不再使用） */
 .ve-tile-row { display: grid; gap: 10px; margin-top: 10px; }
@@ -6883,5 +6889,46 @@ body { display: flex; flex-direction: column; }
 @media (max-width: 900px) {
   .health-body .hp-kpis { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ---- 顶栏数据通道指示灯（第12条 S1） ---- */
+.market-topbar { position: relative; }
+.channel-dot {
+  background: none; border: none; cursor: pointer; flex-shrink: 0;
+  font-size: 12px; line-height: 1; padding: 2px 4px; border-radius: 50%;
+  transition: color .15s;
+}
+.channel-dot.green { color: #22c55e; }
+.channel-dot.yellow { color: #f59e0b; }
+.channel-dot.red { color: #ef4444; }
+.channel-health-panel {
+  position: absolute; top: 100%; right: 16px; z-index: 60;
+  min-width: 340px; max-width: 460px;
+  background: var(--bg-sidebar); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); box-shadow: 0 8px 24px rgba(0,0,0,.28);
+  padding: 10px 12px; font-size: 12px;
+}
+.channel-health-panel.hidden { display: none; }
+.channel-health-panel .chp-title { font-weight: 600; color: var(--text-primary); margin-bottom: 6px; }
+.channel-health-panel .chp-row {
+  display: grid; grid-template-columns: 14px 72px 1fr auto; align-items: center;
+  gap: 6px; padding: 3px 0;
+}
+.channel-health-panel .chp-dot.green { color: #22c55e; }
+.channel-health-panel .chp-dot.yellow { color: #f59e0b; }
+.channel-health-panel .chp-dot.red { color: #ef4444; }
+.channel-health-panel .chp-name { color: var(--text-primary); white-space: nowrap; }
+.channel-health-panel .chp-state.green { color: #22c55e; }
+.channel-health-panel .chp-state.yellow { color: #f59e0b; }
+.channel-health-panel .chp-state.red { color: #ef4444; }
+.channel-health-panel .chp-meta { color: var(--text-secondary); font-size: 11px; white-space: nowrap; }
+
+/* ---- 数据通道全局横幅（第12条 S4：异常 vs 演练必须文案不同） ---- */
+.channel-banner {
+  flex-shrink: 0; padding: 6px 16px; font-size: 12px; text-align: center;
+  border-bottom: 1px solid var(--border);
+}
+.channel-banner.alert { background: rgba(239, 68, 68, .15); color: #ef4444; border-bottom-color: rgba(239, 68, 68, .4); }
+.channel-banner.drill { background: rgba(245, 158, 11, .15); color: #f59e0b; border-bottom-color: rgba(245, 158, 11, .4); }
+.channel-banner.hidden { display: none; }
 
 

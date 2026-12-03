@@ -1765,13 +1765,46 @@ const DeepCharts = {
         ? '<div class="er-verdict">' + this._earningsHighlight(this.escapeHtml(p)) + '</div>'
         : '<div class="er-para">' + this._earningsHighlight(this.escapeHtml(p)) + '</div>')
       .join('');
+    // 第 08 条：保险指标直出行（代码直出，不经模型）
+    const insLine = this._renderInsuranceFactsLine(ai.insuranceFacts);
     el.innerHTML = `<div class="er-wrap">
       ${tgtWarn}
+      ${insLine}
       ${bodyHtml}
       <div class="mx-summary-foot">来源：${srcLabel}${dateStr ? '（' + dateStr + '）' : ''}${ai.model ? ' · ' + this.escapeHtml(ai.model) : ''}</div>
       <button class="ai-trigger-btn" data-ai-type="earnings">重新解读</button>
     </div>`;
     this._bindAiTrigger(el, 'earnings', symbol, stockName);
+  },
+
+  // 第 08 条：保险指标直出行（详情卡用 div）
+  _renderInsuranceFactsLine(insuranceFacts) {
+    // 后端升版前旧缓存没有 insuranceFacts 字段，不显示任何东西（避免非保险股也出现一行）
+    if (insuranceFacts === undefined) return '';
+    if (!insuranceFacts || !insuranceFacts.ok || !insuranceFacts.facts || insuranceFacts.facts.length === 0) {
+      return '<div class="er-para er-insurance-facts">本地无该股保险备查数据</div>';
+    }
+    const gradeBadge = {
+      disclosed: '<span class="grade-badge grade-disclosed">已核实</span>',
+      cross: '<span class="grade-badge grade-cross">已交叉核对</span>',
+      derived: '<span class="grade-badge grade-derived">未核实</span>',
+    };
+    const items = insuranceFacts.facts.map(f => {
+      const badge = gradeBadge[f.grade] || '';
+      return `<span class="ins-item">${badge} ${this.escapeHtml(f.label)}：<b>${f.value}${this.escapeHtml(f.unit)}</b></span>`;
+    }).join(' · ');
+    return `<div class="er-insurance-facts">📊 ${items} <span class="ins-period">(报告期 ${this.escapeHtml(insuranceFacts.period)})</span></div>`;
+  },
+
+  // 第 08 条：保险指标直出行（摘要卡用纯文本单行，900 字截断不影响可见）
+  _buildInsuranceFactsInline(insuranceFacts) {
+    // 后端升版前旧缓存没有 insuranceFacts 字段，不显示任何东西
+    if (insuranceFacts === undefined) return '';
+    if (!insuranceFacts || !insuranceFacts.ok || !insuranceFacts.facts || insuranceFacts.facts.length === 0) {
+      return '本地无该股保险备查数据';
+    }
+    const items = insuranceFacts.facts.map(f => `${f.label} ${f.value}${f.unit}`).join(' / ');
+    return `本地已核实保险指标：${items}（报告期 ${insuranceFacts.period}，来源：${insuranceFacts.facts[0].source}）`;
   },
 
   // Render all deep analysis charts
@@ -1799,7 +1832,9 @@ const DeepCharts = {
     if (er && (er.summary || er.verdict)) {
       d.earnings = {
         reportPeriod: er.reportPeriod || '', verdict: er.verdict || '',
-        signal: er.earningsSignal, summary: String(er.summary || '').slice(0, 900),
+        signal: er.earningsSignal,
+        // 20261202 S2b：优先用后端字段感知 digest（行/句边界 +「（已截断）」）；旧缓存无该字段时兜底原逻辑
+        summary: (function(){ const ins = this._buildInsuranceFactsInline(er.insuranceFacts); const rest = er.summaryDigest || String(er.summary || '').slice(0, 900); return ins ? ins + '\n' + rest : rest; }).call(this),
       };
     }
     if (sections.conclusion) d.valuation = this._summaryText(sections.conclusion, 700);

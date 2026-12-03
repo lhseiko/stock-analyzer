@@ -1,0 +1,17 @@
+{
+  "task": "07-工作台瘦身 · S4′ 代码瘦身（施工方 Trae）",
+  "createdAt": "2026-12-02T06:02:53.136Z",
+  "checksumAlgo": "sha1",
+  "checksumNote": "sha1 为 hex 小写，按字节直接计算（Get-FileHash -Algorithm SHA1 / crypto.createHash('sha1')）",
+  "moves": [
+    {
+      "from": "scripts/gen_code_review.js",
+      "to": "scripts/archive/gen_code_review.js",
+      "movedAt": "2026-12-02T06:02:53.136Z",
+      "bytes": 8601,
+      "sha1": "ccae3077a1e89a07501c20a6ce503d580fe1afcd",
+      "reason": "仓库内静态零引用（lib / server.js / package.json / scripts / docs / dialogue / .learnings 全无命中；非 test_*）",
+      "restore": "Move-Item -LiteralPath 'scripts/archive/gen_code_review.js' -Destination 'scripts/gen_code_review.js'"
+    }
+  ]
+}

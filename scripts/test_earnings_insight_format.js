@@ -39,7 +39,7 @@ check('取数硬要求：金融类营运利润', () => { if (!prompt.includes('�
 check('保留已核实/未核实标注', () => { if (!prompt.includes('已核实') || !prompt.includes('未核实')) throw new Error('标注纪律丢失'); });
 check('保留环比口径铁律', () => { if (!prompt.includes('Q2单季 vs 当年Q1单季') && !prompt.includes('Q2单季 vs Q1单季')) throw new Error('环比口径铁律丢失'); });
 check('保留身份确认（防串公司）', () => { if (!prompt.includes('身份确认')) throw new Error('身份确认丢失'); });
-check('后处理上限放宽到 3200', () => { if (!src.includes('maxChars = 3200')) throw new Error('字数上限未调整'); });
+check('后处理上限按第 3 次拍板为 2200', () => { if (!src.includes('SUMMARY_DETAIL_MAX_CHARS = 2200')) throw new Error('字数上限未按拍板调整'); });
 
 // ---------------- 2) 模拟五段式输出解析 ----------------
 const sample = `标的：中国平安（601318）

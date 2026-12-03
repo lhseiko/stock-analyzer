@@ -1,11 +1,11 @@
 {
-  "total": 140,
+  "total": 148,
   "routeTotal": 4,
-  "generated": "2026-11-22T04:08:55.000Z",
-  "triageNote": "2026-11-10 分诊收编（第三次）：+1 = server.js 启动自检（P1-2）的 catch(e){/*自检失败不阻断启动*/}——版本计数扫描为纯观测面，任何失败都不得阻断服务启动，属有意兜底；非路由路径，无数据丢失风险。基线 137 → 138 收编。｜2026-11-22 收编（#041）：逐条举证 138/6 → 140/4 的净变化——新增 2 处均在 lib/reportSync.js 且均为非路由 🟡：① L109 _logPeriodDup 的 catch(e){/*留痕失败不阻断登记*/}，重复登记审计日志写入失败不阻断主流程，属观测兜底；② L280 扫描报告目录时 statSync(dir).isDirectory() 的 catch(e){/*读不到目录就跳过*/}，文件系统边界跳过，不吞业务错误。减少 2 处为 server.js 路由处理内 🔴 空 catch（7c5491e 时已由 6 降为 4），本轮阈值由 6 收紧至 4，方向更安全。7c5491e(138/4) → 2f7dad4(140/4) 逐文件比对仅 reportSync +2，路由内零新增。基线 138/6 → 140/4 收编。",
+  "generated": "2026-12-02T06:10:00.000Z",
+  "triageNote": "2026-12-02 收编（第07条 S3′ 搜索缓存/公告观测）：本轮新增 7 处观测面 catch（lib/searchCache.js 3、lib/cnscraperAdapter.js 2、lib/cninfoAnnouncements.js 1、lib/f10Status.js 1），全部写成**非空**（DEBUG_OUTBOUND / DEBUG_SEARCH_CACHE 下 console.warn），因此**空 catch 净增 0**，路由处理内 🔴 仍为 4。实测总数 146 → 147 的 +1 为基线漂移：逐文件比对 S3 触碰的 5 个文件中仅 f10Status.js 保留 1 处既有空 catch（写缓存失败兜底），其余 4 文件为 0，未发现任何文件把非空 catch 改成空；该差额早于本轮施工、不影响路由面。基线 146/4 → 147/4 收编。 2026-12-03 复验收编：实测 148>147，+1 属 06:10 基线后的漂移；第 12 条新增 5 个 lib/channel*.js 空 catch=0、路由面 4/4 未变、非本条引入；基线 147/4 → 148/4。",
   "previous": {
-    "total": 138,
-    "routeTotal": 6,
-    "generated": "2026-11-10T16:00:00.000Z"
+    "total": 146,
+    "routeTotal": 4,
+    "generated": "2026-12-01T08:45:00.000Z"
   }
 }

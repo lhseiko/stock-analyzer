@@ -174,7 +174,7 @@ const RB = src('scripts/rebuild_emotion_factor_acc.js');
     ok(all.includes('"backfilled": true') && /非月末实时快照/.test(all), 'S9 补生成报告标注口径（非月末实时快照，非运行时快照）');
     const j10 = JSON.parse(fs.readFileSync(path.join(HD, '2026-10.json'), 'utf8'));
     const j11 = JSON.parse(fs.readFileSync(path.join(HD, '2026-11.json'), 'utf8'));
-    ok(j10.report.settledCount === 29 && j11.report.settledCount === 12, 'S9 补生成月报结算数与 records.json 一致');
+    ok((() => { const recs = JSON.parse(fs.readFileSync(path.join(PROD_EMO_DIR, 'records.json'), 'utf8')); const cnt = (m) => recs.filter((r) => String(r.date || '').startsWith(m) && r.settledT1 === true).length; return j10.report.settledCount === cnt('2026-10') && j10.report.settledCount > 0 && j11.report.settledCount === cnt('2026-11') && j11.report.settledCount > 0; })(), 'S9 补生成月报结算数与 records.json 一致');
     ok(RB.includes('function backfillHealth(') && RB.includes('backfill-health'), 'S9 补齐能力幂等可重跑');
     ok(APP.includes('staleTag'), '前端仍保留「最近一次月报」stale 标注（运行时回退未被破坏）');
   }

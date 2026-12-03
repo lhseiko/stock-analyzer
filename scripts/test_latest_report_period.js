@@ -74,7 +74,7 @@ ok(fsrc.includes("['03-31', '06-30', '09-30', '12-31']"), '直接请求全部季
 // ============================================================================
 console.log('\n[4] 缓存失效链路');
 {
-  ok(EARNINGS_PROMPT_VERSION === '20261023h', `EARNINGS_PROMPT_VERSION=20261023h（实际 ${EARNINGS_PROMPT_VERSION}）`);
+  ok(EARNINGS_PROMPT_VERSION === '20261202b', `EARNINGS_PROMPT_VERSION=20261202b（实际 ${EARNINGS_PROMPT_VERSION}）`);
   const p = fs.readFileSync(path.join(__dirname, '..', 'lib', 'deep', 'pipeline.js'), 'utf8');
   ok(p.includes('readEarningsCache'), '深析管线改用 readEarningsCache');
   ok(/er && !er\.stale/.test(p), '深析管线丢弃 stale 财报缓存（前端自动触发重算）');

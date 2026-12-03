@@ -144,6 +144,11 @@ function etfTrendAxisRange(stock, cash, selected) {
     const nSell = etfs.filter(e => e.netAmount != null && e.netAmount < 0).length;
     const totalNet = sum.totalNet;
 
+    // [20261201 第06条] 降级原因与状态条：来自 factor 原样透传的 additive 字段 etfFlowStatus。
+    // 该字段由 lib/etfFlow.js statusMeta() 生成，不参与任何因子计算；server.js 未改动。
+    const statusMeta = (d && d.factor && d.factor.etfFlowStatus) || {};
+    const degradedReason = statusMeta.degradedReason || null;
+
     let html = '';
 
     // ① 概览
@@ -188,6 +193,18 @@ function etfTrendAxisRange(stock, cash, selected) {
 
     // ④ ETF 明细
     if (etfs.length) {
+      // [20261201 第06条] 纯文本状态条（数据日 / 快照日 / 采集于 / 状态），复用既有 etf-month-note 样式类，
+      // 不新增样式、不动字体颜色布局；不放任何份额数字（口径红线）。
+      const snapDateTxt = statusMeta.snapshotDate
+        ? String(statusMeta.snapshotDate).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3') : '—';
+      let savedAtTxt = '—';
+      if (statusMeta.savedAt) {
+        const dt = new Date(statusMeta.savedAt);
+        if (!isNaN(dt.getTime())) savedAtTxt = dt.toLocaleString('zh-CN', { hour12: false });
+      }
+      const stateTxt = degradedReason === 'overlap' ? '披露未跨日（无法计算）'
+        : degradedReason === 'noPrev' ? '基线日（尚无对比基期）' : (d.baselineOnly ? '降级' : '正常');
+      html += `<div class="etf-month-note">数据日 ${esc(d.date || '—')} · 快照日 ${esc(snapDateTxt)} · 采集于 ${esc(savedAtTxt)} · 状态 ${esc(stateTxt)}</div>`;
       html += `<div class="etf-block-title">各宽基 ETF 申赎（${etfs.length} 只）· 数据日 ${esc(dataDate || '未知')}</div>`;
       html += '<div class="etf-scroll"><table class="etf-table"><thead><tr>'
         + '<th>代码</th><th>名称</th><th>家族</th><th class="num">最小申赎单位</th><th class="num">基金份额</th>'
@@ -303,9 +320,19 @@ function etfTrendAxisRange(stock, cash, selected) {
     html += '<div class="etf-notes">';
     html += '<div class="etf-note-item"><b>怎么算的：</b>交易所申赎清单（PCF）只说明「一篮子要交哪些股票」，不含实际申赎量；真实申赎看<b>基金总份额变动</b>：Δ份额 ÷ 最小申赎单位 = 篮数，篮数 × 每篮成分股数 = 该股理论增减股数。</div>';
     html += '<div class="etf-note-item etf-warn"><b>必须说清的口径：</b>份额本身是<b>净</b>概念（申购 − 赎回）。本模块只能给出<b>净申赎额</b>与「净申购日 / 净赎回日」的累计，<b>无法拆出申购总量与赎回总量两个绝对数</b>。逐股股数为理论值，实际受现金替代、取整影响会有偏差。</div>';
-    html += `<div class="etf-note-item"><b>口径边界：</b>只统计宽基（${groups.map(g => esc(g.label)).join('、') || '—'}）的纯指数复制 ETF；行业/主题/红利/增强/策略类 ETF 已排除（它们的资金流不代表大盘增量资金）。</div>`;
+    // [20261201 第06条] groups 为空时不显示「宽基（—）」占位符，静态列出五个家族常量。
+    // 来源与 lib/etfFlow.js:80-86 GROUPS 一致；此处为前端同份兜底，口径不得漂移。
+    const groupLabels = groups.length ? groups.map(g => esc(g.label)).join('、') : '沪深300、上证50、中证500、中证1000、科创50';
+    html += `<div class="etf-note-item"><b>口径边界：</b>只统计宽基（${groupLabels}）的纯指数复制 ETF；行业/主题/红利/增强/策略类 ETF 已排除（它们的资金流不代表大盘增量资金）。</div>`;
     if (!settled) html += '<div class="etf-note-item etf-warn"><b>盘中提示：</b>当前份额是盘中实时值，此处为预览；15:05 收盘定稿后才计入累计台账，避免把半天进度永久记成全天。</div>';
-    if (d.baselineOnly) html += '<div class="etf-note-item etf-warn"><b>基线日：</b>本次是模块第一次留存快照，尚无对比基期；下一交易日起可算出净申赎与逐股增减。</div>';
+    // [20261201 第06条] baselineOnly 分支按 degradedReason 出互斥文案（overlap / noPrev）。
+    if (d.baselineOnly) {
+      if (degradedReason === 'overlap') {
+        html += '<div class="etf-note-item etf-warn"><b>披露未跨日：</b>本期与基期快照的份额披露日相同，净申赎暂不可算；下一交易日披露跨日后自动恢复。</div>';
+      } else {
+        html += '<div class="etf-note-item etf-warn"><b>基线日：</b>本次是模块第一次留存快照，尚无对比基期；下一交易日起可算出净申赎与逐股增减。</div>';
+      }
+    }
     const gaps = Array.isArray(d.gaps) ? d.gaps.filter(Boolean) : [];
     if (gaps.length) html += `<div class="etf-note-item etf-warn"><b>数据缺口（${gaps.length}）：</b>${gaps.map(esc).join('；')}</div>`;
     html += '</div>';

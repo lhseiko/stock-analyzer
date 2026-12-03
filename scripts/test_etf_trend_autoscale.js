@@ -86,7 +86,7 @@ ok((src.match(/etfTrendAxisRange\(/g) || []).length === 3, '纯函数仅三处�
 ok(!/legendselectchanged/.test(read('public/js/charts.js')) && !/legendselectchanged/.test(read('public/js/deepCharts.js')),
   '未给其他图表误加同类监听（排查结论：只有本图是同类）');
 const html = read('public/etf-flow.html');
-ok(/v=2026112[0-9a-z]+/.test(html), 'ETF 页面缓存戳在场');
+ok(/v=2026[0-9]{4}[a-z]/.test(html), 'ETF 页面缓存戳在场');
 
 console.log(`\n============================================================\n结果：${pass} 通过 / ${fail} 失败\n============================================================`);
 process.exit(fail ? 1 : 0);
