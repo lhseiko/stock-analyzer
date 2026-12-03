@@ -8240,7 +8240,8 @@ const App = {
     const renderTile = (it, dirOverride, netLabel) => {
       if (!it) return '';
       const dir = dirOverride || (it.mainNet > 0 ? 'up' : (it.mainNet < 0 ? 'down' : 'flat'));
-      const sub = it.leader ? `领涨：${this.escapeHtml(it.leader)}` : `${netLabel || '主力净流'}：${fmtNet(it.mainNet)}`;
+      const prefix = it.leaderKind === 'gainLead' ? '领涨' : '净流入最大';
+      const sub = it.leader ? `${prefix}：${this.escapeHtml(it.leader)}` : `${netLabel || '主力净流'}：${fmtNet(it.mainNet)}`;
       return `<div class="mo-tile ${dir}">
         <div class="mo-name">${this.escapeHtml(it.name)}${swBadge(it)}</div>
         <div class="mo-price">${this.escapeHtml(sub)}</div>
@@ -8423,7 +8424,7 @@ const App = {
       let priceTxt = (it.price && Number(it.price) !== 0) ? fmt(it.price) : '--';
       let subInfo = priceTxt;
       if (subInfo === '--') {
-        if (it.leader) subInfo = `领涨：${it.leader}`;
+        if (it.leader) subInfo = `${it.leaderKind === 'gainLead' ? '领涨' : '净流入最大'}：${it.leader}`;
         else if (it.upCount != null && it.downCount != null) subInfo = `涨${it.upCount} / 跌${it.downCount}`;
       }
       return `<div class="mo-tile ${dir}">

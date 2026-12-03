@@ -55,6 +55,7 @@ function mkInput(o) {
     ratio20: o.ratio20 === undefined ? null : o.ratio20,
     history: history,
     quoteAmount: o.quoteAmount === undefined ? null : o.quoteAmount,
+    dayFinal: o.dayFinal === true, // [第14条] 缺省 false，与生产缺省一致
   };
 }
 
@@ -277,6 +278,189 @@ const N6_GOLDEN = '{"signal":0.68,"score":81,"label":"资金面中性偏空","bu
   });
   ok(eight === N6_GOLDEN && !/[（(]资金流为估算[）)]/.test(r.label),
     'N6 既有 8 键 JSON 逐字不变，且接口 label 无 E2 后缀', eight);
+}
+
+// ---------- #13–#22（c 轨：② 非确认真值封顶 + ③ 平盘不选方向） ----------
+// 依据 07-c v1.3 §5.2：每条锁死 vp.signal 与 positionLabel=null，并前置断言 diff。
+// 硬事实：估算态净额不计分，但 vpScore（±2）与中期封顶（±2）照常 → 估算态 diff 上限为 4。
+section('#13–#22 c 轨：② 估算封顶 + ③ 平盘不选方向');
+const diffOf = r => r.bullScore - r.bearScore;
+
+// #13 估算 + 放量上涨 + diff4 → ② 封顶到 2
+{
+  const r = computeCapitalConclusion(mkInput({
+    source: 'estimated', signal: '放量上涨', positionLabel: null, chg: 2.0, ratio20: 1.5,
+    obv: '上升趋势', vr: '偏多',
+  }));
+  ok(diffOf(r) === 4, '#13 前置：diff === 4', { diff: diffOf(r) });
+  ok(r.label === '资金面中性，方向不明' && /非确认真值/.test(r.gateNote || ''),
+    '#13 ② 估算封顶 → 方向不明（gateNote 含「非确认真值」）', { label: r.label, note: r.gateNote });
+}
+
+// #14 api + 偏多形态（diff6）→ ② 不得扩到真值
+{
+  const r = computeCapitalConclusion(mkInput({
+    source: 'api', signal: '放量上涨', positionLabel: null, chg: 2.0, ratio20: 1.5,
+    mainNet5: 2, obv: '上升趋势', vr: '偏多',
+  }));
+  ok(diffOf(r) === 6, '#14 前置：diff === 6', { diff: diffOf(r) });
+  ok(r.label === '资金面偏多，量能支撑上涨', '#14 api 放行（② 未扩到真值）', { label: r.label });
+}
+
+// #15 000902 复刻：估算 + 零涨缩量 + diff2 → ②③ 同时命中
+{
+  const r = computeCapitalConclusion(mkInput({
+    dayFinal: true, source: 'estimated', signal: '缩量震荡', positionLabel: null, chg: 0.00, ratio20: 0.79,
+    obv: '上升趋势', vr: '偏多',
+  }));
+  ok(diffOf(r) === 2, '#15 前置：diff === 2', { diff: diffOf(r) });
+  ok(r.label === '资金面中性，方向不明' && /平盘/.test(r.gateNote || '') && r.gateApplied === true,
+    '#15 ②③ → 方向不明（gateNote 含「平盘」；gateApplied===true）', { label: r.label, note: r.gateNote, applied: r.gateApplied });
+}
+
+// #16 估算 + 深跌（cap 已被 L1 压到 0）→ ② 不抬回
+{
+  const r = computeCapitalConclusion(mkInput({
+    source: 'estimated', signal: '缩量下跌', positionLabel: null, chg: -2.22, ratio20: 0.79,
+  }));
+  ok(diffOf(r) === 1, '#16 前置：diff === 1', { diff: diffOf(r) });
+  ok(r.label === '资金面偏空，注意风险' && !/非确认真值/.test(r.gateNote || ''),
+    '#16 深跌维持偏空，且 gateNote 不含「非确认真值」（② 未重复说明）', { label: r.label, note: r.gateNote });
+}
+
+// #17 边界 0.50%：不算平盘
+{
+  const r = computeCapitalConclusion(mkInput({
+    source: 'api', signal: '缩量震荡', positionLabel: null, chg: 0.50, ratio20: 0.90,
+    mainNet5: 2, obv: '上升趋势', vr: '偏多',
+  }));
+  ok(diffOf(r) === 4, '#17 前置：diff === 4', { diff: diffOf(r) });
+  ok(r.label === '资金面偏多，量能支撑上涨', '#17 边界 0.50 不算平盘（chg===0 才触发 ③）', { label: r.label });
+}
+
+// #18 零涨但放量（ratio≥1.0）→ ③ 不触发
+{
+  const r = computeCapitalConclusion(mkInput({
+    source: 'api', signal: '缩量震荡', positionLabel: null, chg: 0.00, ratio20: 1.20,
+    mainNet5: 2, obv: '上升趋势', vr: '偏多',
+  }));
+  ok(diffOf(r) === 4, '#18 前置：diff === 4', { diff: diffOf(r) });
+  ok(r.label === '资金面偏多，量能支撑上涨', '#18 零涨放量仍给方向（③ 只对缩量生效）', { label: r.label });
+}
+
+// #19 零涨 + 内部强空（api，diff -4）→ ③ 不得抬档
+{
+  const r = computeCapitalConclusion(mkInput({
+    dayFinal: true, source: 'api', signal: '缩量震荡', positionLabel: null, chg: 0.00, ratio20: 0.79,
+    mainNet5: -2, obv: '下降趋势', vr: '偏空',
+  }));
+  ok(diffOf(r) === -4, '#19 前置：diff === -4', { diff: diffOf(r) });
+  ok(r.label === '资金面偏空，注意风险' && r.gateApplied === false,
+    '#19 零涨强空维持偏空且 gateApplied===false（防 ③ 抬档）', { label: r.label, applied: r.gateApplied });
+}
+
+// #20 估算 + 零涨但放量 → ② 生效、③ 不触发
+{
+  const r = computeCapitalConclusion(mkInput({
+    source: 'estimated', signal: '缩量震荡', positionLabel: null, chg: 0.00, ratio20: 1.20,
+    obv: '上升趋势', vr: '偏多',
+  }));
+  ok(diffOf(r) === 2, '#20 前置：diff === 2', { diff: diffOf(r) });
+  ok(r.label === '资金面中性，方向不明' && /非确认真值/.test(r.gateNote || '') && !/平盘/.test(r.gateNote || ''),
+    '#20 ② 生效、③ 不触发（gateNote 含「非确认真值」且不含「平盘」）', { label: r.label, note: r.gateNote });
+}
+
+// #21 第三态 unknown → ② 同样封顶，来源标注「未标注」
+{
+  const r = computeCapitalConclusion(mkInput({
+    source: 'unknown', signal: '放量上涨', positionLabel: null, chg: 2.0, ratio20: 1.5,
+    obv: '上升趋势', vr: '偏多',
+  }));
+  ok(diffOf(r) === 4, '#21 前置：diff === 4', { diff: diffOf(r) });
+  ok(r.label === '资金面中性，方向不明' && r.flowSourceLabel === '资金流来源未标注',
+    '#21 unknown 被封顶且 flowSourceLabel 为「未标注」', { label: r.label, src: r.flowSourceLabel });
+}
+
+// #22 真值 + 零涨 + 强多 → ③ 双向生效（降为方向不明）
+{
+  const r = computeCapitalConclusion(mkInput({
+    dayFinal: true, source: 'api', signal: '缩量震荡', positionLabel: null, chg: 0.00, ratio20: 0.79,
+    mainNet5: 2, obv: '上升趋势', vr: '偏多',
+  }));
+  ok(diffOf(r) === 4, '#22 前置：diff === 4', { diff: diffOf(r) });
+  ok(r.label === '资金面中性，方向不明' && /平盘/.test(r.gateNote || ''),
+    '#22 真值零涨强多 → 方向不明（③ 双向，gateNote 含「平盘」）', { label: r.label, note: r.gateNote });
+}
+
+// 交叉断言：②③ 只动 cap/rank，scoreBreakdown 五项得分与封顶顺序一字不差
+{
+  const r = computeCapitalConclusion(mkInput({
+    source: 'estimated', signal: '放量上涨', positionLabel: null, chg: 2.0, ratio20: 1.5,
+    obv: '上升趋势', vr: '偏多',
+  }));
+  const C13_BD = '[{"key":"volumePrice","raw":"放量上涨","score":2},{"key":"obv","score":1,"capped":false},{"key":"vr","score":1,"capped":false}]';
+  ok(JSON.stringify(r.scoreBreakdown) === C13_BD, '交叉：②③ 不改 scoreBreakdown（逐字 JSON）', r.scoreBreakdown);
+}
+
+// ---------- #23–#28（第 14 条：dayFinal 定稿门 + S3/S4 守卫） ----------
+// 全部锁 vp.signal 与 positionLabel=null；每条先断言 diff 前置，再断 label/note/applied。
+section('#23–#28 第14条：dayFinal 定稿门');
+
+// #23 盘中零涨·估算 → S3 压档 + 说明
+const i23 = { dayFinal: false, source: 'estimated', signal: '缩量震荡', positionLabel: null, chg: 0.00, ratio20: 0.26, obv: '上升趋势', vr: '偏多' };
+{
+  const r = computeCapitalConclusion(mkInput(i23));
+  ok(diffOf(r) === 2, '#23 前置：diff === 2', { diff: diffOf(r) });
+  ok(r.label === '资金面中性偏空' && /未定稿/.test(r.gateNote || '') && r.gateApplied === true,
+    '#23 盘中零涨估算 → 中性偏空（note 含「未定稿」、applied=true）', { label: r.label, note: r.gateNote, applied: r.gateApplied });
+}
+
+// #24 盘中零涨·真值强多 → 防盘中给偏多
+const i24 = { dayFinal: false, source: 'api', signal: '缩量震荡', positionLabel: null, chg: 0.00, ratio20: 0.79, mainNet5: 2, obv: '上升趋势', vr: '偏多' };
+{
+  const r = computeCapitalConclusion(mkInput(i24));
+  ok(diffOf(r) === 4, '#24 前置：diff === 4', { diff: diffOf(r) });
+  ok(r.label === '资金面中性偏空' && /未定稿/.test(r.gateNote || '') && r.gateApplied === true,
+    '#24 盘中零涨真值强多 → 中性偏空（S3 压档，applied=true）', { label: r.label, note: r.gateNote, applied: r.gateApplied });
+}
+
+// #25 收盘·同 #24 入参对象只翻 dayFinal；必须保持 api（改 estimated 会变 ②+③ 双说明，断言需同步）
+const i25 = { ...i24, dayFinal: true };
+{
+  const r = computeCapitalConclusion(mkInput(i25));
+  ok(diffOf(r) === 4, '#25 前置：diff === 4（与 #24 同入参对象）', { diff: diffOf(r) });
+  ok(r.label === '资金面中性，方向不明' && /平盘/.test(r.gateNote || '') && r.gateApplied === true,
+    '#25 收盘同输入 → 方向不明（③ 只在定稿日生效，note 含「平盘」）', { label: r.label, note: r.gateNote, applied: r.gateApplied });
+}
+
+// #26 S4 反例形态（600909 的档位结果复刻；真实信号集含「缩量回调 +1」时 diff/label 不同，不冒称其形态）
+const i26 = { dayFinal: true, source: 'estimated', signal: '缩量震荡', positionLabel: null, chg: 0.30, ratio20: 0.74, obv: '下降趋势' };
+{
+  const r = computeCapitalConclusion(mkInput(i26));
+  ok(diffOf(r) === -1, '#26 前置：diff === -1', { diff: diffOf(r) });
+  ok(r.label === '资金面中性偏空' && r.gateNote === null && r.gateApplied === false,
+    '#26 档位未降：note=null、applied=false（S4 不再解释没发生的降档）', { label: r.label, note: r.gateNote, applied: r.gateApplied });
+}
+
+// #27 盘中零涨·估算；附带 rank≤1 变体验证 S3 守卫
+const i27 = { dayFinal: false, source: 'estimated', signal: '缩量震荡', positionLabel: null, chg: 0.00, ratio20: 0.79, obv: '上升趋势', vr: '偏多' };
+{
+  const r = computeCapitalConclusion(mkInput(i27));
+  ok(diffOf(r) === 2, '#27 前置：diff === 2', { diff: diffOf(r) });
+  ok(r.label === '资金面中性偏空' && /未定稿/.test(r.gateNote || '') && r.gateApplied === true,
+    '#27 盘中零涨估算 → 中性偏空（note 含「未定稿」）', { label: r.label, note: r.gateNote, applied: r.gateApplied });
+  const weak = computeCapitalConclusion(mkInput({ ...i27, obv: '下降趋势', vr: '中性' }));
+  ok(diffOf(weak) === -1 && weak.label === '资金面中性偏空' && weak.gateNote === null,
+    '#27 附带：rank≤1 盘中零涨 note 不含「未定稿」（S3 档位真降守卫）', { diff: diffOf(weak), label: weak.label, note: weak.gateNote });
+}
+
+// #28 ② 该 push 形态（复刻 600460 的档位结果：estimated + diff2 → ② 真降；signal 锁缩量震荡防 vp 漂移）
+const i28 = { dayFinal: true, source: 'estimated', signal: '缩量震荡', positionLabel: null, chg: 1.00, ratio20: 1.02, obv: '上升趋势', vr: '偏多' };
+{
+  const r = computeCapitalConclusion(mkInput(i28));
+  ok(diffOf(r) === 2, '#28 前置：diff === 2', { diff: diffOf(r) });
+  ok(r.label === '资金面中性，方向不明' && /非确认真值/.test(r.gateNote || '') && r.gateApplied === true,
+    '#28 ② 真降仍说明：note 含「非确认真值」、applied=true', { label: r.label, note: r.gateNote, applied: r.gateApplied });
 }
 
 console.log('\n' + '='.repeat(56));

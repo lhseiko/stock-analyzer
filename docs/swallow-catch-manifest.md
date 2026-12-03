@@ -191,7 +191,7 @@ _总计 148 处空 catch；其中路由处理内 🔴 4 处（最高优先级）
 - L2255  🟡 其他
 
 ### lib\sectorCapitalFlow.js（空 catch 1 处）
-- L316  🟡 其他
+- L318  🟡 其他
 
 ### lib\sectorCrowding.js（空 catch 1 处）
 - L66  🟡 其他
@@ -213,11 +213,11 @@ _总计 148 处空 catch；其中路由处理内 🔴 4 处（最高优先级）
 - L64  🟡 其他
 
 ### lib\stockData.js（空 catch 5 处）
-- L1296  🟡 其他
-- L2268  🟡 其他
-- L2615  🟡 其他
-- L2649  🟡 其他
-- L2722  🟡 其他
+- L1297  🟡 其他
+- L2271  🟡 其他
+- L2618  🟡 其他
+- L2652  🟡 其他
+- L2725  🟡 其他
 
 ### lib\stockReview.js（空 catch 8 处）
 - L145  🟡 其他
