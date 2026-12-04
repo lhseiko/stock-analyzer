@@ -114,11 +114,17 @@ console.log('\n=== 7) 实跑 renderVolumeEngine（回归 20261117f：vp 未定�
     },
   };
   let rendered = null, threw = null;
+  // [D2-a 接口适配] renderVolumeEngine 内部调用 this.renderCapitalConclusionHtml（纯函数已从内联抽离），
+  // fake this 需注入该方法；从 app.js 真实提取函数体，不伪造实现。
+  const rccMatch = app.match(/function\s+renderCapitalConclusionHtml\s*\([^)]*\)\s*\{[\s\S]*?\n\}/);
+  const renderCapitalConclusionHtml = rccMatch
+    ? new Function('conclusion', 'isEstimated', 'esc', rccMatch[0].replace(/^function\s+renderCapitalConclusionHtml\s*\([^)]*\)\s*\{/, '').replace(/\n\}$/, ''))
+    : () => '';
   try {
     const obj = new Function('VpRatioInterpret', 'document', 'return ' + snippet)(
       V, sandboxDoc);
     obj.renderVolumeEngine.call(
-      { _veEsc: (s) => String(s == null ? '' : s).replace(/</g, '&lt;') },
+      { _veEsc: (s) => String(s == null ? '' : s).replace(/</g, '&lt;'), renderCapitalConclusionHtml },
       payload);
     rendered = fakeEl.innerHTML;
   } catch (e) { threw = e; }

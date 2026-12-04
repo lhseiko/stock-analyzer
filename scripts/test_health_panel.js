@@ -50,7 +50,7 @@ async function waitFor(fn, timeoutMs = 3000) {
   return null;
 }
 
-const ALLOWED_KEYS = new Set(['ts', 'reqId', 'method', 'route', 'status', 'durationMs', 'degraded', 'degradedSources', 'aborted']);
+const ALLOWED_KEYS = new Set(['ts', 'kind', 'reqId', 'method', 'route', 'status', 'durationMs', 'outcome', 'terminal', 'sources', 'jobId', 'degraded', 'degradedSources', 'aborted']);
 
 (async () => {
   // ===== §A 中间件真跑 =====
@@ -98,7 +98,7 @@ const ALLOWED_KEYS = new Set(['ts', 'reqId', 'method', 'route', 'status', 'durat
   const recs = raw.map(s => JSON.parse(s));
 
   ok(recs.every(r => Object.keys(r).every(k => ALLOWED_KEYS.has(k))),
-    '每行字段全部落在白名单 {ts,reqId,method,route,status,durationMs,degraded,degradedSources,aborted}（无 body/query 泄露）');
+    '每行字段全部落在白名单 {ts,kind,reqId,method,route,status,durationMs,outcome,terminal,sources,jobId,degraded,degradedSources,aborted}（无 body/query 泄露）');
   ok(recs.every(r => !JSON.stringify(r).includes('SHOULD_NOT_LOG') && !JSON.stringify(r).includes('token=abc')),
     'query 字符串（secret/token）零落盘');
   ok(recs.every(r => r.reqId && r.ts && typeof r.durationMs === 'number'), 'ts/reqId/durationMs 齐备');
@@ -178,7 +178,8 @@ const ALLOWED_KEYS = new Set(['ts', 'reqId', 'method', 'route', 'status', 'durat
   console.log('§E 接线静态断言');
   const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   ok(/app\.use\('\/api', requestLogger\.middleware\)/.test(serverSrc), 'server.js：requestLogger 中间件挂载于 /api');
-  ok(/app\.get\('\/api\/health\/dashboard'/.test(serverSrc), 'server.js：GET /api/health/dashboard 路由');
+  const hrSrc = fs.readFileSync(path.join(__dirname, '..', 'routes', 'healthRoutes.js'), 'utf8');
+  ok(/router\.get\('\/api\/health\/dashboard'/.test(hrSrc), 'routes/healthRoutes.js：GET /api/health/dashboard 路由（第 4 期 Strangler 第一切片）');
   ok(/requestLogger\.cleanupOldLogs\(\)/.test(serverSrc), 'server.js：启动清理 cleanupOldLogs 已接线');
   ok(/'\/js\/healthPanel\.js'/.test(serverSrc), 'server.js：healthPanel.js 已入 FRONTEND_BUST_FILES 白名单');
 

@@ -6462,6 +6462,28 @@ body { display: flex; flex-direction: column; }
 .dr-table td { color: var(--text-secondary, #8B949E); word-break: break-word; }
 .dr-pass{ color: var(--text-secondary, #8B949E); }
 .dr-fail { color: var(--accent, #F0B97B); }
+
+/* [2-2] 结论卡数据自证头：灰字单行，375px 不溢出 */
+.conclusion-meta {
+  color: var(--text-secondary, #8B949E);
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 2px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* [D4 返工] 披露 / 估算双值并排标注：同灰字单行口径，375px 不溢出 */
+.conclusion-dual {
+  color: var(--text-secondary, #8B949E);
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 2px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .dr-warn { color: var(--text-secondary, #8B949E); }
 
 .dr-holiday-box, .dr-fail-box { margin-top: 20px; text-align: center; padding: 36px 20px; border: 1px dashed var(--border); border-radius: var(--radius, 10px); background: var(--bg-card, #161B22); }

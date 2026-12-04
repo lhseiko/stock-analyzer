@@ -194,7 +194,7 @@ console.log('=== §5 前端/版本戳守卫 ===');
   const cnt = (appJs.match(/metricAnalysis\?\.metrics \|\| \[\]\)\.forEach/g) || []).length;
   ok(cnt === 2, `app.js 左卡 + 顶栏两处消费 metricAnalysis judgment（实际 ${cnt} 处）`);
   const serverJs = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
-  // 关系断言：不写死版本号（写死会在每次升戳后误报，20261116a/20261203b 已是前科）
+  // 关系断言：不写死版本号（写死会在每次升戳后误报，20261116a/20261203d/20261203e 已是前科）
   const vMatch = serverJs.match(/const APP_VERSION = '([^']+)'/);
   ok(!!vMatch && /^\d{8}[a-z]$/.test(vMatch[1]), `APP_VERSION 格式合法（实际 ${vMatch ? vMatch[1] : '未找到'}）`);
   const idx = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');

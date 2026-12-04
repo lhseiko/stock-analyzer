@@ -108,13 +108,13 @@ function makeSnap(date, shareDate, shares, extra) {
     releaseEtf();
   }
 
-  console.log('=== V6 生产历史快照白名单（只有 20261130 被重标）===');
+  console.log('=== V6 生产历史快照防篡改（时间无关断言） ===');
   {
+    // 20261204 第 4 期返工 D1：原断言硬编码「必须是 20261118~20261127 共 8 份」，
+    // 随 lib/etfFlow.js KEEP_DAYS=10 滚动清理必然反复过期。
+    // 改为时间无关：(1) 现存日期快照数量 ≥ 8；(2) baseline 里有记录的日期，md5 必须逐位一致（防篡改）；
+    // baseline 里没记录的日期（滚动新增）只记录不校验——不伪造缺失快照，也不依赖具体哪 8 份。
     const prodDir = path.join(ROOT, 'data', 'etf-flow');
-    // 动工前基线 md5（2026-12-01 10:18 记录），逐位核对。
-    // [20261202 S2b 验收裁定] 原 20261117 条目删除：lib/etfFlow.js:52 KEEP_DAYS=10 滚动保留窗口
-    // 的 pruneSnapshots() 例行清理已将其删除（目录现存 20261118~20261130，mtime 均早于动工日），
-    // 属机制性行为非人为篡改；其余 8 份白名单核对保留，防篡改意图不变，不伪造缺失快照。
     const baseline = {
       '20261118': '37cdcadc75f3e77388a88b16d4c2ca36',
       '20261119': 'dd7ff80821a03bd498ee96b55e53c20f',
@@ -125,14 +125,42 @@ function makeSnap(date, shareDate, shares, extra) {
       '20261126': '59e9cc1a43ac44c6e5d92d450e32d2be',
       '20261127': 'dbfa5ca0f733f7e265feb86ea00d4a66',
     };
+    // 动态收集目录内现存的日期快照（8 位数字 .json，排除 .backup / ledger / ratio-history / stock-*）
+    const existing = fs.readdirSync(prodDir)
+      .filter(f => /^\d{8}\.json$/.test(f))
+      .map(f => f.replace(/\.json$/, ''))
+      .sort();
+    ok(existing.length >= 8, `V6：现存日期快照数量 ≥ 8（防篡改下限；实际 ${existing.length} 份：${existing.join(',')}）`);
     let allSame = true;
-    for (const [date, expect] of Object.entries(baseline)) {
+    let checked = 0;
+    for (const date of existing) {
+      if (!baseline[date]) continue; // 滚动新增快照，不在动工基线内，不校验
       const p = path.join(prodDir, date + '.json');
-      if (!fs.existsSync(p) || md5(p) !== expect) { allSame = false; console.error(`    ${date} md5 不符`); }
+      const actual = md5(p);
+      if (actual !== baseline[date]) {
+        allSame = false;
+        console.error(`    ${date} md5 不符：实际 ${actual}，基线 ${baseline[date]}`);
+      }
+      checked++;
     }
-    ok(allSame, 'V6：现存 8 份快照（20261118~20261127）md5 与动工前逐位一致（全量重标未发生；20261117 已被 KEEP_DAYS=10 例行清理，见上方裁定注）');
+    ok(checked > 0 && allSame,
+      `V6：baseline 覆盖的 ${checked} 份快照 md5 与动工前逐位一致（全量重标未发生；滚动清理的日期不伪造）`);
     const s30 = JSON.parse(fs.readFileSync(path.join(prodDir, '20261130.json'), 'utf8'));
     ok(s30.shareDate === '20261130', 'V6：仅 20261130.json shareDate 改为 20261130');
+
+    // O-D1：baseline 缺失日期显式列出 + 断言只允许出现在 KEEP_DAYS 窗口外
+    const etfSrc = fs.readFileSync(path.join(ROOT, 'lib/etfFlow.js'), 'utf8');
+    const keepDaysMatch = etfSrc.match(/const\s+KEEP_DAYS\s*=\s*(\d+)/);
+    const KEEP_DAYS = keepDaysMatch ? parseInt(keepDaysMatch[1], 10) : 10;
+    const missingDates = Object.keys(baseline).filter(d => !existing.includes(d)).sort();
+    console.log(`    O-D1 baseline 缺失日期：${missingDates.length ? missingDates.join(', ') : '（无）'}`);
+    console.log(`    O-D1 KEEP_DAYS=${KEEP_DAYS}（取自 lib/etfFlow.js 源码）`);
+    const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const todayMs = new Date(todayStr.slice(0, 4), todayStr.slice(4, 6) - 1, todayStr.slice(6, 8)).getTime();
+    ok(missingDates.every(d => {
+      const dMs = new Date(d.slice(0, 4), d.slice(4, 6) - 1, d.slice(6, 8)).getTime();
+      return Math.floor((todayMs - dMs) / 86400000) > KEEP_DAYS;
+    }), `O-D1：baseline 缺失日期（${missingDates.join(',') || '无'}）全部在 KEEP_DAYS=${KEEP_DAYS} 窗口外（today=${todayStr}）`);
   }
 
   console.log('=== V7 12-01 场景：19.7 亿不二次计入 ===');

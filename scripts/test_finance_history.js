@@ -122,7 +122,8 @@ async function main() {
   ok(ma.includes("financeHistory.dimsFor(histSymbol, 'peg'"), 'PEG 同比环比读月末快照');
   ok(/histAsOf = String\(\(quote && quote\.date\)/.test(ma), '历史切分用行情数据日而非运行日');
   const sv = read('server.js');
-  ok(sv.includes("'lib/metricAnalysis.js', 'lib/financeHistory.js'"), '五维/快照改动纳入估值哈希：不升版本戳也能自动失效旧分析缓存');
+  const vmh = read('lib/valuationModelHash.js');
+  ok(vmh.includes("'lib', 'valuation'") && vmh.includes('readdirSync'), '估值哈希抽离至 lib/valuationModelHash.js：自动扫描 lib/valuation/*.js 纳入缓存失效');
   ok(sv.includes("app.post('/api/finance-history/collect'"), '提供手动触发接口');
   ok(sv.includes('startFinanceHistoryScheduler()') && sv.includes('financeHistory.isLastTradingDayOfMonth(dateStr)'), '月末最后交易日调度已接线');
   ok(sv.includes('Number(p.hour) < 15'), '收盘后才留档，禁止盘中快照冒充月末');

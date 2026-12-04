@@ -138,8 +138,8 @@ t('app.js 渲染卡十一节标题齐备（〇~十一）', () => {
   const src = fs.readFileSync(path.join(ROOT, 'public/js/app.js'), 'utf8');
   ['〇 并表状态与口径声明', '一 三口径桥接表', '二 数据新鲜度总览', '三 核心财务矩阵', '四 业绩承诺追踪', '五 DCF 三档估值', '六 相对估值分部交叉验证', '七 协同效应看涨期权', '八 对价合理性检验', '九 反向验证清单', '十 结论与置信度', '十一 当前估值水位'].forEach(s => assert.ok(src.includes(s), '缺少节：' + s));
 });
-t('server.js VALUATION_MODEL_HASH 自动扫描 lib/valuation/*.js（新模型自动纳入缓存失效）', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+t('lib/valuationModelHash.js 自动扫描 lib/valuation/*.js（新模型自动纳入缓存失效）', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'lib', 'valuationModelHash.js'), 'utf8');
   assert.ok(src.includes("'lib', 'valuation'"), '需确认目录扫描逻辑存在');
   assert.ok(src.includes('readdirSync'), '需确认目录扫描逻辑存在');
 });
@@ -147,7 +147,7 @@ t('server.js VALUATION_MODEL_HASH 自动扫描 lib/valuation/*.js（新模型自
 console.log('\n== §6 版本戳 ==');
 t('server.js APP_VERSION 为当前版本戳且注释含威高血净条目', () => {
   const src = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
-  assert.ok(src.includes("const APP_VERSION = '20261203b'"));
+  assert.ok(src.includes("const APP_VERSION = '20261203e'"));
   assert.ok(src.includes('[20261104i] 威高血净（603014）专属估值模型'));
 });
 t('配置 version = 20261104i（历史落盘条目不随全局升版）', () => assert.strictEqual(cfg.version, '20261104i'));

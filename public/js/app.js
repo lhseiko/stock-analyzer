@@ -15,6 +15,50 @@ function volTierCls(s) {
   return '';
 }
 
+// [D2-a 第 4 期返工] 资金量能综合判断视图模型（纯函数，零 DOM / 零网络）。
+// 逐字复刻 app.js 原 renderViewEngine 内联逻辑（conclusion.rows + conclusion.verdict → HTML 字符串），
+// 抽离目的：使「同 fixture 输入 → 新旧渲染输出逐字相等」可被行为测试证明。
+// 输入：conclusion={rows:[{icon,label,text,tone,wide}], verdict:{label,tone,bull,bear,breakdown,flowSourceLabel,gateNote}} / isEstimated:boolean / esc:转义函数。
+function renderCapitalConclusionHtml(conclusion, isEstimated, esc) {
+  if (!(conclusion && Array.isArray(conclusion.rows) && conclusion.rows.length)) return '';
+  const v = conclusion.verdict || {};
+  // [第13条 重开第2轮·S3] 拆解行/来源行做成 .ve-verdict 的兄弟块（它的 flex 无 wrap，塞第三个子项窄屏必溢出）。
+  // 三层降级：无 conclusion → 占位（旧逻辑）；无 breakdown → 只出计分；有 breakdown → 出拆解。
+  // 每 60s 静默刷新会吞异常，这里全程按类型取值，不依赖缺键存在。
+  const bd = Array.isArray(v.breakdown) && v.breakdown.length ? v.breakdown : null;
+  const breakdownHtml = bd ? `
+      <div class="ve-breakdown">${bd.map(b => {
+        const label = esc(b && b.label || '');
+        const display = esc(b && b.display || '—');
+        const capped = b && b.display && String(b.display).indexOf('已封顶') >= 0;
+        return `<span class="ve-bd-item${capped ? ' is-capped' : ''}">${label} ${display}</span>`;
+      }).join('')}${v.gateNote ? `<span class="ve-bd-gate">${esc(v.gateNote)}</span>` : ''}</div>` : '';
+  const srcNoteHtml = v.flowSourceLabel ? `
+      <div class="ve-src-note">${esc(v.flowSourceLabel)}</div>` : '';
+  const verdictHtml = v.label ? `
+      <div class="ve-verdict ve-verdict-${esc(v.tone || 'neutral')}">
+        <span class="ve-verdict-label">🎯 ${esc(v.label)}${isEstimated ? '（资金流为估算）' : ''}</span>
+        <span class="ve-verdict-score"><span class="ve-score-chip ve-chip-bull">看多计分 ${v.bull}</span><span class="ve-score-chip ve-chip-bear">看空计分 ${v.bear}</span></span>
+      </div>${breakdownHtml}${srcNoteHtml}` : '';
+  const ccHtml = (r) => `
+        <div class="ve-cc">
+          <span class="ve-cc-label">${esc(r.icon || '')} ${esc(r.label || '')}</span>
+          <span class="ve-cc-text ${r.tone === 'bull' ? 've-tone-bull' : r.tone === 'bear' ? 've-tone-bear' : ''}">${r.text || ''}</span>
+        </div>`;
+  const wideHtml = conclusion.rows.filter(r => r.wide).map(r => `
+        <div class="ve-cc-wide">
+          <span class="ve-cc-label">${esc(r.icon || '')} ${esc(r.label || '')}</span>
+          <span class="ve-cc-text ${r.tone === 'bull' ? 've-tone-bull' : r.tone === 'bear' ? 've-tone-bear' : ''}">${r.text || ''}</span>
+        </div>`).join('');
+  const flowItems = conclusion.rows.filter(r => !r.wide);
+  const flowHtml = flowItems.length ? `<div class="ve-flow-row">${flowItems.map(ccHtml).join('')}</div>` : '';
+  return `
+      <div class="ve-section-title">资金量能综合判断</div>
+      ${verdictHtml}
+      ${wideHtml}
+      ${flowHtml}`;
+}
+
 // === INDUSTRY_TAB_RANK_BEGIN ===
 // [20261124a] 个股「行业分析」tab 上榜染色判定（纯函数，零 DOM / 零网络）。
 // 输入：个股二级行业名 + 首页两份榜单缓存；输出：'up'(红) / 'down'(绿) / ''(不上榜)。
@@ -143,6 +187,9 @@ const METRIC_HELP = {
 };
 
 const App = {
+  // [D2-a] 资金量能综合判断视图模型（纯函数，零 DOM/零网络，见顶部 renderCapitalConclusionHtml 定义）。
+  // 挂到 App 上以便 this.renderCapitalConclusionHtml 调用，同时保持纯函数可被独立测试。
+  renderCapitalConclusionHtml,
   currentData: null,
   currentSymbol: null,
   currentRange: '1y',
@@ -2759,6 +2806,13 @@ const App = {
   renderVolumeEngine(data) {
     const el = document.getElementById('capVolumeEngine');
     if (!el) return;
+    // [第3期 D1 返工] 后端数据不足分支现在会回 degraded/degradedReason；
+    //   在量能分析卡上方渲染灰字原因（验收实测此前空）。
+    if (data && data.degraded) {
+      const reason = data.degradedReason || data.note || '数据降级';
+      const hint = `<div class="conclusion-meta" style="color:var(--text-tertiary);padding:2px 0 6px;font-size:12px;">ℹ️ ${this.escapeHtml(reason)}</div>`;
+      el.insertAdjacentHTML('beforebegin', hint);
+    }
     const ve = data && data.volumeEngine;
     if (!ve) {
       el.innerHTML = '<p style="color:var(--text-secondary);text-align:center;padding:20px;">量能分析引擎暂不可用（数据源异常），不影响上方资金量能维度</p>';
@@ -3030,47 +3084,10 @@ const App = {
     // 阅读顺序理顺为 标题 → 结论横幅 → 通栏摘要 → 等分明细行。
     const conclusion = (typeof CapitalCharts !== 'undefined' && typeof CapitalCharts.buildConclusionParts === 'function')
       ? CapitalCharts.buildConclusionParts(data) : null;
-    let conclusionHtml = '';
-    if (conclusion && Array.isArray(conclusion.rows) && conclusion.rows.length) {
-      const v = conclusion.verdict || {};
-      // [第13条 重开第2轮·S3] 拆解行/来源行做成 .ve-verdict 的兄弟块（它的 flex 无 wrap，塞第三个子项窄屏必溢出）。
-      // 三层降级：无 conclusion → 占位（旧逻辑）；无 breakdown → 只出计分；有 breakdown → 出拆解。
-      // 每 60s 静默刷新会吞异常，这里全程按类型取值，不依赖缺键存在。
-      const bd = Array.isArray(v.breakdown) && v.breakdown.length ? v.breakdown : null;
-      // E2：只看根部 moneyFlow.source（不引入并行来源字段）；api/unknown 不加后缀。
-      const isEstimated = !!(data && data.moneyFlow && data.moneyFlow.source === 'estimated');
-      const breakdownHtml = bd ? `
-      <div class="ve-breakdown">${bd.map(b => {
-        const label = esc(b && b.label || '');
-        const display = esc(b && b.display || '—');
-        const capped = b && b.display && String(b.display).indexOf('已封顶') >= 0;
-        return `<span class="ve-bd-item${capped ? ' is-capped' : ''}">${label} ${display}</span>`;
-      }).join('')}${v.gateNote ? `<span class="ve-bd-gate">${esc(v.gateNote)}</span>` : ''}</div>` : '';
-      const srcNoteHtml = v.flowSourceLabel ? `
-      <div class="ve-src-note">${esc(v.flowSourceLabel)}</div>` : '';
-      const verdictHtml = v.label ? `
-      <div class="ve-verdict ve-verdict-${esc(v.tone || 'neutral')}">
-        <span class="ve-verdict-label">🎯 ${esc(v.label)}${isEstimated ? '（资金流为估算）' : ''}</span>
-        <span class="ve-verdict-score"><span class="ve-score-chip ve-chip-bull">看多计分 ${v.bull}</span><span class="ve-score-chip ve-chip-bear">看空计分 ${v.bear}</span></span>
-      </div>${breakdownHtml}${srcNoteHtml}` : '';
-      const ccHtml = (r) => `
-        <div class="ve-cc">
-          <span class="ve-cc-label">${esc(r.icon || '')} ${esc(r.label || '')}</span>
-          <span class="ve-cc-text ${r.tone === 'bull' ? 've-tone-bull' : r.tone === 'bear' ? 've-tone-bear' : ''}">${r.text || ''}</span>
-        </div>`;
-      const wideHtml = conclusion.rows.filter(r => r.wide).map(r => `
-        <div class="ve-cc-wide">
-          <span class="ve-cc-label">${esc(r.icon || '')} ${esc(r.label || '')}</span>
-          <span class="ve-cc-text ${r.tone === 'bull' ? 've-tone-bull' : r.tone === 'bear' ? 've-tone-bear' : ''}">${r.text || ''}</span>
-        </div>`).join('');
-      const flowItems = conclusion.rows.filter(r => !r.wide);
-      const flowHtml = flowItems.length ? `<div class="ve-flow-row">${flowItems.map(ccHtml).join('')}</div>` : '';
-      conclusionHtml = `
-      <div class="ve-section-title">资金量能综合判断</div>
-      ${verdictHtml}
-      ${wideHtml}
-      ${flowHtml}`;
-    }
+    // E2：只看根部 moneyFlow.source（不引入并行来源字段）；api/unknown 不加后缀。
+    const isEstimated = !!(data && data.moneyFlow && data.moneyFlow.source === 'estimated');
+    // [D2-a] 抽离为纯函数 renderCapitalConclusionHtml，行为测试 test_render_conclusion_parts.js 证明逐字相等。
+    let conclusionHtml = this.renderCapitalConclusionHtml(conclusion, isEstimated, esc);
 
     // 20261023f：把「真·数据不足（影响置信度）」与「数据来源/口径说明（不影响结论）」分开。
     // 原实现把日K降级、当日bar覆写、量比直采、分时未收盘等来源说明全塞进红色「数据不足」框，
@@ -3098,7 +3115,17 @@ const App = {
       ${ve.marketEnvNote ? `<div class="ve-note">${esc(ve.marketEnvNote)}</div>` : ''}
       ${gapsHtml}
       ${notesHtml}
-      <div class="cap-date-note">${esc(ve.disclaimer || '')} 数据源：东方财富日K（降级同花顺/腾讯）/腾讯分时/交易所公告 · 本地计算</div>
+      <div class="cap-date-note">${esc(ve.disclaimer || '')} 数据源：同花顺日K（降级腾讯/东财）/腾讯分时/交易所公告 · 本地计算</div>
+      ${data && data.moneyFlow ? (() => {
+        const mf = data.moneyFlow;
+        // [D4 返工] 披露 / 估算双值并排标注（禁混算：仅展示，不参与任何计算）
+        const disc = mf.truthNetInflow != null ? (Number(mf.truthNetInflow) / 1e8).toFixed(2) + ' 亿' : '—（待回填）';
+        const r5 = (mf.summary && Array.isArray(mf.summary.recent5)) ? mf.summary.recent5 : [];
+        const lastR = r5.length ? r5[r5.length - 1] : null;
+        const est = lastR && lastR.mainNet != null ? lastR.mainNet + ' 亿' : '—';
+        return `<div class="conclusion-dual" title="披露口径=东财数据中心（当前无个股报表，待回填）；估算口径=量价估算，二者不混算">披露口径：${esc(disc)} · 估算口径：${esc(est)}</div>`;
+      })() : ''}
+      ${data && data._meta ? `<div class="conclusion-meta" title="${esc(data._meta.source + ' · ' + data._meta.channelUsed + ' · ' + (data._meta.finality ? '已收盘定稿' : '盘中（未定稿）'))}">${esc(data._meta.source)} · ${esc(data._meta.channelUsed)} · ${esc(data._meta.finality ? '已收盘定稿' : '盘中（未定稿）')}</div>` : ''}
     `;
   },
 
@@ -3766,9 +3793,24 @@ const App = {
   },
 
   renderPriceAction(data) {
+    // [第3期 D1 返工] 后端 business-internal "数据不足" 分支现在也带 degraded/degradedReason 了；
+    //   前端在这里渲染一行灰字，别等 error 才显（验收实测此前空）。
+    const paWrap = document.getElementById('paCard') || document.getElementById('priceAction') || null;
+    if (data && data.degraded) {
+      const reason = data.degradedReason || data.note || '数据降级';
+      const hint = `<div class="conclusion-meta" style="color:var(--text-tertiary);padding:4px 0 0;font-size:12px;">ℹ️ ${this.escapeHtml(reason)}</div>`;
+      if (paWrap) paWrap.insertAdjacentHTML('afterbegin', hint);
+    }
     const { longTerm, shortTerm, coordination, falsification, meta } = data;
     const metaEl = document.getElementById('paMeta');
-    if (metaEl) metaEl.textContent = `K线 ${meta.range} · 日K ${meta.dailyBars} 根 / 月K ${meta.monthlyBars} 根 · ${meta.source}`;
+    if (metaEl) {
+      // [D2 返工] 技术面自证头：K线窗口 + 真实命中源 + 定稿状态
+      const baseText = `K线 ${meta.range} · 日K ${meta.dailyBars} 根 / 月K ${meta.monthlyBars} 根 · ${meta.source}`;
+      const dm = data._meta;
+      metaEl.innerHTML = this.escapeHtml(baseText) + (dm
+        ? `<div class="conclusion-meta" title="${this.escapeHtml(dm.source + ' · ' + dm.channelUsed + ' · ' + (dm.finality ? '已收盘定稿' : '盘中（未定稿）'))}">${this.escapeHtml(dm.source)} · ${this.escapeHtml(dm.channelUsed)} · ${this.escapeHtml(dm.finality ? '已收盘定稿' : '盘中（未定稿）')}</div>`
+        : '');
+    }
 
     // 20260914i：技术面准确率条（未来 5 个交易日口径，后端随 /api/price-action 一并返回）
     this.renderTechFaceAccuracy(data.accuracy);
@@ -8226,8 +8268,12 @@ const App = {
     // 数据源不可用（东财与同花顺备用源均失败）：渲染友好空态，避免整块空白
     if (data.ok === false) {
       const errMsg = data.error ? this.escapeHtml(data.error) : '未知错误';
+      // [第3期 D1 返工] 后端现在会回 degraded/degradedReason；前端渲染灰字（此前 error 分支全靠通用文案）
+      const degradeHint = data.degraded
+        ? `<span class="mo-src" style="color:var(--text-tertiary);">ℹ️ ${this.escapeHtml(data.degradedReason || data.note || '数据降级')}</span>`
+        : '';
       return `<div class="mo-row mo-capital-flow">
-        <div class="mo-row-head"><span class="mo-flag">💰</span><span class="mo-row-name">行业板块资金流向</span><span class="mo-src mo-src-warn">数据源暂不可用</span></div>
+        <div class="mo-row-head"><span class="mo-flag">💰</span><span class="mo-row-name">行业板块资金流向</span><span class="mo-src mo-src-warn">数据源暂不可用</span>${degradeHint}</div>
         <div class="mo-tiles"><span class="mo-empty">⚠️ 资金流向获取失败：${errMsg}。已尝试东方财富与同花顺备用源仍不可用，请稍后刷新重试。</span></div>
       </div>`;
     }
@@ -8283,10 +8329,13 @@ const App = {
     };
     // 20260909o：新增散户（小单）净流入/流出前五两行——与主力卡同模板，数据源同接口小单口径
     const RETAIL_NOTE = '散户净流入 = 小单净流入（单笔＜2万股或＜4万元的散户口径）';
+    // [D2 返工] 结论卡数据自证头（行业资金）：channelUsed 取后端真实来源，不写死
+    const cfMeta = data._meta ? `<div class="conclusion-meta" title="${this.escapeHtml(data._meta.source + ' · ' + data._meta.channelUsed + ' · ' + (data._meta.finality ? '已收盘定稿' : '盘中（未定稿）'))}">${this.escapeHtml(data._meta.source)} · ${this.escapeHtml(data._meta.channelUsed)} · ${this.escapeHtml(data._meta.finality ? '已收盘定稿' : '盘中（未定稿）')}</div>` : '';
     return renderRow(data.todayInflowTop5, '主力资金净流入前五（含暗盘）', data.fiveDayMaxInflow, 'mo-capital-in') +
       renderRow(data.todayOutflowTop5, '主力资金净流出前五（含暗盘）', data.fiveDayMaxOutflow, 'mo-capital-out') +
       (data.retailInflowTop5 ? renderRow(data.retailInflowTop5, '散户（小单）资金净流入前五', data.retailFiveDayMaxInflow, 'mo-capital-in', RETAIL_NOTE, '散户净流') : '') +
-      (data.retailOutflowTop5 ? renderRow(data.retailOutflowTop5, '散户（小单）资金净流出前五', data.retailFiveDayMaxOutflow, 'mo-capital-out', RETAIL_NOTE, '散户净流') : '');
+      (data.retailOutflowTop5 ? renderRow(data.retailOutflowTop5, '散户（小单）资金净流出前五', data.retailFiveDayMaxOutflow, 'mo-capital-out', RETAIL_NOTE, '散户净流') : '') +
+      cfMeta;
   },
 
   // 仅就地更新资金流向容器（replace，不追加），消除整块刷新导致的卡片丢失/重复
@@ -8913,6 +8962,7 @@ const App = {
   startWatchlistQuoteRefresh() {
     if (this._wlQuoteTimer) return;
     this._wlQuoteTimer = setInterval(async () => {
+      if (document.hidden) return; // [4-2 生命周期守卫] 后台 tab 不刷新（切页/切股后定时器仍在但静默）
       const list = Storage.getWatchlist();
       if (!list.length) return;
       // 静默刷新（不 console.warn，仅失败时不写入）；单只失败被吞，watchlistQuotes 不变
@@ -8959,7 +9009,10 @@ const App = {
   // 拉回实时口径：仅刷新「行情派生」展示；技术面/基本面等属分析快照，不在本定时器内刷新。
   startCurrentQuoteRefresh() {
     if (this._curQuoteTimer) return;
-    this._curQuoteTimer = setInterval(() => { this.refreshCurrentQuoteTick(); }, 60000);
+    this._curQuoteTimer = setInterval(() => {
+      if (document.hidden) return; // [4-2 生命周期守卫] 后台 tab 不刷新（refreshCurrentQuoteTick 内部已有 dash/currentSymbol 守卫，此处再加一层）
+      this.refreshCurrentQuoteTick();
+    }, 60000);
   },
 
   refreshCurrentQuoteTick() {
@@ -9052,7 +9105,10 @@ const App = {
     dot.addEventListener('click', () => this.toggleChannelHealthPanel());
     this.loadChannelHealth();
     clearInterval(this._channelHealthTimer);
-    this._channelHealthTimer = setInterval(() => this.loadChannelHealth(), 60000);
+    this._channelHealthTimer = setInterval(() => {
+      if (document.hidden) return; // [4-2 生命周期守卫] 后台 tab 不刷新
+      this.loadChannelHealth();
+    }, 60000);
   },
 
   channelHealthText(ch) {

@@ -25,7 +25,7 @@ const H = require('./e2e_analysis_harness');
 let pass = 0, fail = 0;
 function ok(c, m) { if (c) { pass++; console.log('  ✓ ' + m); } else { fail++; console.log('  ✗ ' + m); } }
 
-const LINE_WHITELIST = ['ts', 'reqId', 'method', 'route', 'status', 'durationMs', 'degraded', 'degradedSources'];
+const LINE_WHITELIST = ['ts', 'kind', 'reqId', 'method', 'route', 'status', 'durationMs', 'outcome', 'terminal', 'sources', 'jobId', 'degraded', 'degradedSources', 'aborted'];
 
 function readJsonl(logsDir) {
   const f = fs.readdirSync(logsDir).find(n => /^requests-\d{8}\.jsonl$/.test(n));

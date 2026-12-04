@@ -434,7 +434,25 @@ function etfTrendAxisRange(stock, cash, selected) {
     if (status) status.textContent = okFlag ? `数据日 ${DATA.date || '—'} · ${DATA.settled ? '收盘定稿' : '盘中读数'}` : '数据不可用';
     const upd = document.getElementById('efUpdated');
     if (upd) upd.textContent = '更新于 ' + new Date().toLocaleTimeString('zh-CN');
+    // [D2 返工] 结论卡数据自证头：宽基 ETF（channelUsed 取后端真实来源，不写死）
+    renderMeta(DATA && DATA._meta);
     render(DATA);
+  }
+
+  // [D2 返工] 在状态栏下方渲染统一灰字自证头（375px 单行省略，不溢出）
+  function renderMeta(meta) {
+    let el = document.getElementById('efMeta');
+    if (!meta) { if (el) el.textContent = ''; return; }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'efMeta';
+      el.className = 'conclusion-meta';
+      const anchor = document.getElementById('efStatus');
+      if (anchor && anchor.parentNode) anchor.parentNode.appendChild(el);
+      else return;
+    }
+    el.textContent = meta.source + ' · ' + meta.channelUsed + ' · ' + (meta.finality ? '已收盘定稿' : '盘中（未定稿）');
+    el.title = el.textContent;
   }
 
   // 20261027a：点击累计表股票名 → 拉取并显示该股票当月逐日申赎明细

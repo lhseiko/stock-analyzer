@@ -27,24 +27,42 @@ function eq(actual, expected, msg) {
 }
 
 // ═══════════ A. latestNbvSnapshot（真实备查库，无网络） ═══════════
+// 路线 B：NBV 随季报滚动更新，固定快照必然过期 → 断言全为「结构/量纲正确 + 与源数据一致」的动态断言。
+// 禁止写死具体数值（如 248.5/2026H1/223.4/11.24）——fixture 每次滚动都会让这些硬编码失效。
 const { latestNbvSnapshot, isInsuranceCompany } = require('../lib/insuranceAnalysis');
 
 const snap = latestNbvSnapshot('601318');
 ok(snap != null, '601318 应能取到 NBV 快照（备查库有数据）');
-eq(snap.valueYi, 248.5, '601318 最新 NBV 应为 2026H1 248.5 亿');
-eq(snap.period, '2026H1', '最新报告期应为 2026H1');
-eq(snap.periodText, '2026年中报', 'periodText 应为「2026年中报」');
-eq(snap.prevValueYi, 223.4, '去年同期同阶段应为 2025H1 223.4 亿');
-eq(snap.prevLabel, '2025H1', '去年同期 label 应为 2025H1');
-// (248.5-223.4)/223.4*100 = 11.2354... → 11.24
-eq(snap.yoyPct, 11.24, 'NBV 同比应为 +11.24%');
+
+// —— 结构/量纲断言（永远不过期）——
+ok(typeof snap.valueYi === 'number' && snap.valueYi > 0, `valueYi 应为正数（量纲：亿；实际 ${snap.valueYi}）`);
+ok(/^\d{4}(Q1|H1|Q3|FY)$/.test(snap.period || ''), `period 应匹配 YYYY{Q1|H1|Q3|FY}（实际 ${snap.period}）`);
+ok(/^\d{4}年[一二三四]季(度)?报$|^\d{4}年报$/.test(snap.periodText || ''),
+  `periodText 应匹配「YYYY年X季报」或「YYYY年X季度报」（实际 ${snap.periodText}）`);
+ok(typeof snap.prevValueYi === 'number', `prevValueYi 应为数值（允许负增长；实际 ${snap.prevValueYi}）`);
+ok(typeof snap.prevLabel === 'string' && /^\d{4}(Q1|H1|Q3|FY)$/.test(snap.prevLabel),
+  `prevLabel 应匹配 YYYY{Q1|H1|Q3|FY}（实际 ${snap.prevLabel}）`);
+ok(typeof snap.yoyPct === 'number' || snap.yoyPct === null, `yoyPct 应为数值或 null（实际 ${snap.yoyPct}）`);
 ok(typeof snap.source === 'string' && snap.source.length > 0, '应带来源标注');
 
-// 前缀剥离
-const snapPfx = latestNbvSnapshot('SH601318');
-ok(snapPfx != null && snapPfx.valueYi === 248.5, '带 SH 前缀的 601318 应命中同一快照');
+// —— 自洽性断言（与 fixture 内容解耦，但验证"函数返回值内部一致"）——
+// 去年同期 period 应是「上一年 + 同累计阶段」（如 2026Q3 → 2025Q3、2026H1 → 2025H1）
+const samePhase = snap.period && snap.prevLabel && snap.period.slice(4) === snap.prevLabel.slice(4);
+ok(samePhase, `prevLabel 应为「上一年 + 同累计阶段」（period=${snap.period}, prevLabel=${snap.prevLabel}）`);
+// yoyPct 自洽：本机能按 (valueYi - prevValueYi) / |prevValueYi| * 100 算出同一结果（容差 0.1 百分点；prev=0 时不断言）
+if (snap.prevValueYi !== 0 && snap.yoyPct != null) {
+  const expected = (snap.valueYi - snap.prevValueYi) / Math.abs(snap.prevValueYi) * 100;
+  ok(Math.abs(expected - snap.yoyPct) < 0.1,
+    `yoyPct 自洽：实测 ${snap.yoyPct}%，本机算 ${expected.toFixed(2)}%（prevValueYi=${snap.prevValueYi}）`);
+}
 
-// 非保险股 / 保险但无备查库数据 → null（绝不把平安数据泄漏到其它公司）
+// —— 前缀剥离（用 dynamicEqual，不硬编码数值）——
+const snapPfx = latestNbvSnapshot('SH601318');
+ok(snapPfx != null, '带 SH 前缀的 601318 应能取到 NBV 快照');
+ok(snapPfx.period === snap.period && Math.abs(snapPfx.valueYi - snap.valueYi) < 0.001,
+  '带 SH 前缀的 601318 应命中同一快照（period/valueYi 全一致）');
+
+// 非保险股 / 保险但无备查库数据 → null（绝不把平安数据泄漏到其它公司）——与快照滚动无关，原样保留
 eq(latestNbvSnapshot('000902'), null, '非保险股 000902 应返回 null');
 eq(latestNbvSnapshot('601628'), null, '保险股 601628 但备查库无 NBV 数据 → null（诚实不可得）');
 eq(latestNbvSnapshot(''), null, '空代码应返回 null');

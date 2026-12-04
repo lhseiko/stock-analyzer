@@ -343,6 +343,21 @@
     renderVersion(review, ver, today);
   }
 
+  // [D2 返工] 结论卡数据自证头：复盘（channelUsed 取后端真实复盘模型，不写死）
+  function appendMeta(meta) {
+    const main = $('drMain');
+    if (!main) return;
+    const old = document.getElementById('drMeta');
+    if (old) old.remove();
+    if (!meta) return;
+    const el = document.createElement('div');
+    el.id = 'drMeta';
+    el.className = 'conclusion-meta';
+    el.textContent = meta.source + ' · ' + meta.channelUsed + ' · ' + (meta.finality ? '已收盘定稿' : '盘中（未定稿）');
+    el.title = el.textContent;
+    main.appendChild(el);
+  }
+
   // ---------- 加载 ----------
   async function loadToday() {
     const main = $('drMain');
@@ -368,7 +383,7 @@
         return;
       }
       stopPoll();
-      if (d.review) renderReview(d.review, d);
+      if (d.review) { renderReview(d.review, d); appendMeta(d._meta); }
       else {
         main.innerHTML = '<div class="dr-empty">当日尚无复盘记录。交易日 15:35 自动生成，或点击右上角「手动重跑」。</div>';
         setStatus(d, null, null);

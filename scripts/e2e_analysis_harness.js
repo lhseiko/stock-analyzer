@@ -75,11 +75,11 @@ function rmrf(dir) {
 }
 
 /** 拉起被测服务器（吞启动副作用 + 桩）。返回句柄；调用方收尾必须 kill。 */
-function spawnServer(tmpRoot) {
+function spawnServer(tmpRoot, bootFile) {
   const port = 39200 + Math.floor(Math.random() * 600);
   const logsDir = path.join(tmpRoot, 'logs');
   fs.mkdirSync(logsDir, { recursive: true });
-  const child = spawn(process.execPath, [path.join(__dirname, 'e2e_boot_analysis.js')], {
+  const child = spawn(process.execPath, [path.join(__dirname, bootFile || 'e2e_boot_analysis.js')], {
     cwd: ROOT,
     env: Object.assign({}, process.env, {
       PORT: String(port),

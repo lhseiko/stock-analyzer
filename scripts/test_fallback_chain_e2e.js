@@ -28,8 +28,35 @@ const ROOT = path.join(__dirname, '..');
 const axiosPath = require.resolve('axios');
 const realAxios = require(axiosPath);
 
-// ── 受控 axios：按 URL 域名分流，模拟「腾讯超时 / 东财 500 / 新浪 500」──────────
-const mock = { calls: [], eastmoney: 'ok', sina: 'ok' };
+// ── 受控 axios：按 URL 域名分流，模拟「同花顺挂 / 腾讯超时 / 东财 500 / 新浪 500」──────────
+// [20261203d 2-0] 主链顺序已改为 同花顺 → 腾讯 → 东财 → 新浪；本测试同花顺恒失败，
+//   降级链仍测腾讯→东财→新浪三级（同花顺作为主链首位的单测由 test_kline_chain_order.js 覆盖）
+const mock = { calls: [], eastmoney: 'ok', sina: 'ok', ths: 'fail', tencent: 'fail' };
+
+// [D1 返工] 同花顺 140 根 fixture（last.js 明文 JSONP，字段序 date,open,high,low,close,volume(股),amount,turnover）
+function ymd(dt) {
+  return '' + dt.getFullYear() + String(dt.getMonth() + 1).padStart(2, '0') + String(dt.getDate()).padStart(2, '0');
+}
+function thsLastPayload140() {
+  const rows = [];
+  const end = new Date(2026, 10, 11); // 2026-11-11
+  for (let i = 139; i >= 0; i--) {
+    const d = new Date(end); d.setDate(d.getDate() - i);
+    rows.push(`${ymd(d)},10.00,10.50,9.90,10.20,1000000,10200000,0.50`);
+  }
+  return `quotebridge_v4_line_hs_601318_01_last(${JSON.stringify({ data: rows.join(';') })})`;
+}
+// [D1 返工] 腾讯日K fixture：[[date,open,close,high,low,volume(手)], ...]
+function tencentPayload(n) {
+  const rows = [];
+  const end = new Date(2026, 10, 11);
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(end); d.setDate(d.getDate() - i);
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    rows.push([date, '10.00', '10.20', '10.50', '9.90', '1000000']);
+  }
+  return { data: { sh601318: { qfqday: rows } } };
+}
 // 东财 kline 字段序：date,open,close,high,low,volume(手),amount,amplitude,changePct,change,turnover
 // 注意 ≥6 根：fetchEastmoneyHistoryRetry / 新浪兜底均有「length > 5 才算有效数据」门槛
 const EM_KLINES = [
@@ -60,7 +87,14 @@ Object.assign(wrapped, realAxios);
 wrapped.get = async function (url) {
   const u = String(url);
   mock.calls.push(u.slice(0, 100));
+  if (/10jqka\.com\.cn/.test(u)) {
+    // [D1 返工] ths=ok140：last.js 返回 140 根（all.js 仍失败 → 制造「库存只有 140 根」场景）
+    if (mock.ths === 'ok140' && /last\.js/.test(u)) return mkRes(thsLastPayload140());
+    const e = new Error('mock: 同花顺接口不可达'); e.code = 'ECONNREFUSED'; throw e;
+  }
   if (/gtimg\.cn/.test(u)) {
+    // [D1 返工] tencent=ok320：腾讯正常返回 320 根（用于验证守卫触发后的回落结果）
+    if (mock.tencent === 'ok320') return mkRes(tencentPayload(320));
     const e = new Error('mock: 腾讯接口超时（ETIMEDOUT）'); e.code = 'ETIMEDOUT'; throw e;
   }
   if (/eastmoney\.com/.test(u)) {
@@ -78,6 +112,13 @@ wrapped.get = async function (url) {
 wrapped.post = realAxios.post;
 require.cache[axiosPath] = { id: axiosPath, filename: axiosPath, loaded: true, exports: wrapped };
 
+// [20261203d 2-0] 同花顺升为主链首位后，必须禁掉磁盘缓存，否则 mock 抛错被缓存命中绕过
+const thsCachePath = require.resolve(path.join(ROOT, 'lib', 'thsDailyCache.js'));
+require.cache[thsCachePath] = {
+  id: thsCachePath, filename: thsCachePath, loaded: true,
+  exports: { resolveSlot: () => ({ tradeDate: 'mock' }), readCache: () => ({ hit: false }), writeCache: () => {} }
+};
+
 const sd = require(path.join(ROOT, 'lib', 'stockData.js'));
 const { getQuoteHub } = require(path.join(ROOT, 'lib', 'quoteHub.js'));
 
@@ -87,8 +128,9 @@ function ok(cond, name) {
   else { fail++; console.log('  ✗ ' + name); }
 }
 function section(t) { console.log('\n== ' + t + ' =='); }
-function reset(em, sina) {
+function reset(em, sina, ths, tencent) {
   mock.calls = []; mock.eastmoney = em; mock.sina = sina;
+  mock.ths = ths || 'fail'; mock.tencent = tencent || 'fail';
 }
 
 (async () => {
@@ -98,11 +140,22 @@ function reset(em, sina) {
       '真实 getQuote / getHistory 参与执行（未被桩替换）');
     ok(typeof wrapped.get === 'function' && mock.calls.length === 0, '底层 axios.get 已被受控桩替换');
 
-    /* ════ §A 腾讯挂 → 东财接管（真实降级顺序） ════ */
-    section('§A 腾讯超时 → 东财接管，source 如实标注');
+    /* ════ §A0 140 根守卫（D1）：同花顺只给 140 根、请求 320 根 → 回落下一级且不缩窗 ════ */
+    section('§A0 140 根守卫：同花顺仅 140 根、请求 320 根 → 回落腾讯且最终 320 根');
+    reset('ok', 'ok', 'ok140', 'ok320');
+    const h0 = await sd.getHistory('601318', '1y'); // count=320 > 140
+    ok(mock.calls.some(u => /10jqka\.com\.cn/.test(u)), '确有请求同花顺（last.js 返回 140 根）');
+    ok(Array.isArray(h0) && h0.length === 320, '最终返回 320 根（未静默缩成 140），实际 ' + (h0 && h0.length));
+    ok(!(Array.isArray(h0) && h0.length === 140), '明确排除「静默返回 140 根」');
+    ok(h0.meta && /腾讯/.test(String(h0.meta.source)), '守卫触发后来源回落腾讯（如实标注），实际 ' + JSON.stringify(h0.meta || null));
+    ok(mock.calls.some(u => /gtimg\.cn/.test(u)), '守卫触发后确实请求了腾讯下一级');
+
+    /* ════ §A 同花顺+腾讯挂 → 东财接管（真实降级顺序） ════ */
+    section('§A 同花顺+腾讯超时 → 东财接管，source 如实标注');
     reset('ok', 'ok');
     const h1 = await sd.getHistory('601318', '3m');
-    ok(mock.calls.some(u => /gtimg\.cn/.test(u)), '先尝试腾讯（降级顺序第一步真实发生）');
+    ok(mock.calls.some(u => /10jqka\.com\.cn/.test(u)), '先尝试同花顺（2-0 主链首位真实发生）');
+    ok(mock.calls.some(u => /gtimg\.cn/.test(u)), '同花顺挂后转腾讯（降级顺序第二步）');
     ok(mock.calls.some(u => /(?:push2|82\.push2|16\.push2|push2his)\.eastmoney\.com/.test(u)), '腾讯挂后转东财');
     ok(!mock.calls.some(u => /quotes\.sina\.cn/.test(u)), '东财命中后不再请求新浪（顺序正确，不浪费兜底）');
     ok(Array.isArray(h1) && h1.length === 8, '东财接管返回 8 根日K');
@@ -145,10 +198,16 @@ function reset(em, sina) {
     ok(/tencentVolumeUnitIsShares/.test(src), '科创板「股→手」归一逻辑保留（20261019b 契约不回归）');
     ok((src.match(/\.meta\s*=\s*\{\s*source:/g) || []).length >= 4,
       '腾讯/东财/新浪四个日K通道均带 meta.source 标注，实际 ' + (src.match(/\.meta\s*=\s*\{\s*source:/g) || []).length + ' 处');
-    const iT = src.indexOf('fetchTencentHistory(info.tencentCode, count)');
-    const iE = src.indexOf('const emHistory = await fetchEastmoneyHistoryRetry(input, count);');
+    // [20261203d 2-0] getHistory CN/HK 内顺序：同花顺→腾讯→东财→新浪
+    // fetchTencentHistory 出现三次：getDailyBarsWithTurnover / getHistory CN/HK / getHistory US
+    // 取第二次（CN/HK 分支）
+    const _firstT = src.indexOf('fetchTencentHistory(info.tencentCode, count)');
+    const iThs = src.indexOf('fetchThsHistory(input, count)');          // getHistory CN/HK 专用
+    const iT = src.indexOf('fetchTencentHistory(info.tencentCode, count)', _firstT + 1);
+    const iE = src.indexOf('fetchEastmoneyHistoryRetry(input, count)'); // getHistory CN/HK 专用
     const iS = src.indexOf('fetchSinaHistory(info.tencentCode, count)');
-    ok(iT >= 0 && iE > iT && iS > iE, 'getHistory 三级降级顺序：腾讯 → 东财 → 新浪');
+    ok(iThs >= 0 && iT > iThs && iE > iT && iS > iE,
+      'getHistory 四级降级顺序：同花顺 → 腾讯 → 东财 → 新浪（2-0 主链）');
 
     /* ════ §E 全量 runner 分类自检（防假绿） ════ */
     section('§E run_all_tests 分类器：本 E2E 必须进 quick 集');
