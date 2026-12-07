@@ -87,7 +87,7 @@ ok(ve.includes("schema: 'volume-engine-20261109c'"), '引擎 schema = volume-eng
 ok(sjd.includes("const LAYOUT_VERSION = '20261109c'"), 'LAYOUT_VERSION 已升 20261106o（量价配合子信号输入 signal 值域与分值变化：涨跌判定与 135 格走势档同源，判断记录强制重算）');
 
 section('§6 版本戳与缓存破坏');
-ok(/const APP_VERSION = '20261203e'/.test(server), 'APP_VERSION 已是当前版本');
+ok(/const APP_VERSION = '20261206d'/.test(server), 'APP_VERSION 已是当前版本');
 ok(server.includes('[20261106e]'), 'server.js 存在 [20261106e] 独立变更日志条目');
 ok(server.includes('[20261106c]'), 'server.js 存在 [20261106c] 独立变更日志条目');
 ok(server.includes('[20261106b]'), '[20261106b] 功能引入版本号保留，未随全局升版误改（铁律）');
@@ -100,11 +100,14 @@ ok(server.includes('[20261106b]'), '[20261106b] 功能引入版本号保留，�
     ok(_stamps.length > 0 && _stamps.every(x => x === '?v=' + _av), `public/${f} 缓存戳全部对齐 APP_VERSION`);
   }
 }
-const guards = ['test_volume_ratio_labels.js', 'test_position_trend_segment.js', 'test_consistency_audit.js']; // test_cap_vol_ratio_chart 动态读取 APP_VERSION（无版本字面量），不参与字面量同步断言
-for (const g of guards) {
-  const s = read('scripts/' + g);
-  const curAv = (server.match(/const APP_VERSION = '(\d{8}[a-z])'/) || [])[1];
-  ok(s.includes(curAv), `既有守卫当前版本断言已同步 ${curAv}：${g}`);
+// [第26条 v2] 删除「读 3 个测试文件、检查含当前版本串」的 guards 循环（判据无业务语义、不验证任何行为）。
+// 保留上方 :97-101 的 HTML 缓存戳值对齐（比 cache_bust 守卫更严，严禁误删）。
+// 防回潮静态锁：
+{
+  const selfSrc = fs.readFileSync(__filename, 'utf8');
+  const banned = ['test_volume' + '_ratio_labels', 'test_position' + '_trend_segment', 'test_' + 'consistency_audit'];
+  const leftover = banned.filter(n => selfSrc.split(n).length - 1 > 0);
+  ok(leftover.length === 0, `本文件不含其他测试文件引用做版本锚点（第26条防回潮）：${leftover.join(',') || '无'}`);
 }
 
 console.log(`\n===== 汇总：通过 ${pass} / ${fail} 失败 =====`);

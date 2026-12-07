@@ -3119,11 +3119,17 @@ const App = {
       ${data && data.moneyFlow ? (() => {
         const mf = data.moneyFlow;
         // [D4 返工] 披露 / 估算双值并排标注（禁混算：仅展示，不参与任何计算）
-        const disc = mf.truthNetInflow != null ? (Number(mf.truthNetInflow) / 1e8).toFixed(2) + ' 亿' : '—（待回填）';
-        const r5 = (mf.summary && Array.isArray(mf.summary.recent5)) ? mf.summary.recent5 : [];
-        const lastR = r5.length ? r5[r5.length - 1] : null;
-        const est = lastR && lastR.mainNet != null ? lastR.mainNet + ' 亿' : '—';
-        return `<div class="conclusion-dual" title="披露口径=东财数据中心（当前无个股报表，待回填）；估算口径=量价估算，二者不混算">披露口径：${esc(disc)} · 估算口径：${esc(est)}</div>`;
+        // [D4 返工 → 第22条] 双值并排：披露口径（东财 f62，源已封锁恒待回填）+ 新浪全单净额（当日）。
+        // [第23条 20261206a] 主力净额已由外部回补源补上，改为展示「近20日主力累计」+ 外部回补标注；
+        // 该窗口主力不齐时不再笼统写「待回填」，而是说清是窗口不齐还是整体没回补。
+        const mfm = mf.mainNetMeta || null;
+        const sm20 = (mf.summary && mf.summary.summary) ? mf.summary.summary['20d'] : null;
+        const disc = (sm20 && typeof sm20.mainNet === 'number')
+          ? `${sm20.mainNet > 0 ? '+' : ''}${sm20.mainNet} 亿（外部回补${mfm && mfm.approx ? '·近似' : ''}）`
+          : (mfm && mfm.available ? '—（近20日主力不齐，补录后恢复）' : '—（主力未回补）');
+        // [第27条 20261206d] 去掉「· 全单净额：…」段：该值恒为「—（无数据）」，是用户截图里最扎眼的一句。
+        // r5/lastR/net 失去引用已一并移除；title 同步裁掉全单描述。
+        return `<div class="conclusion-dual" title="主力口径=东方财富网页人工抄录的外部回补（东方财富 fflow 源已路径级封锁）">近20日主力：${esc(disc)}</div>`;
       })() : ''}
       ${data && data._meta ? `<div class="conclusion-meta" title="${esc(data._meta.source + ' · ' + data._meta.channelUsed + ' · ' + (data._meta.finality ? '已收盘定稿' : '盘中（未定稿）'))}">${esc(data._meta.source)} · ${esc(data._meta.channelUsed)} · ${esc(data._meta.finality ? '已收盘定稿' : '盘中（未定稿）')}</div>` : ''}
     `;
@@ -8616,9 +8622,21 @@ const App = {
     const mf20 = raw.moneyFlow?.['20d'];
     const ind = raw.indicators || {};
     const margin = raw.margin || {};
+    // [第24条 20261206b] 主力展示与说明必须同口径：
+    // 上表 8629-8630 已经会把 mainNet 打出来（第 23 条回补后可取值），
+    // 旧说明却写「暂无替代、该口径不计分」→ 上表出数、下文说不可用，自相矛盾。
+    // 覆盖区间按 mainNetMeta 动态实算，不写死日期。
+    const mmeta = (raw.moneyFlow && raw.moneyFlow.mainNetMeta) || null;
+    const covTxt = (mmeta && mmeta.available && mmeta.firstDate && mmeta.lastDate)
+      ? `覆盖 ${mmeta.firstDate}~${mmeta.lastDate}，共 ${mmeta.days} 个交易日`
+      : '当前无回补数据';
     const detailRows = [
-      ['近5日主力净流', mf5 ? `${mf5.mainNet > 0 ? '+' : ''}${mf5.mainNet.toFixed(2)}亿` : '--'],
-      ['近20日主力净流', mf20 ? `${mf20.mainNet > 0 ? '+' : ''}${mf20.mainNet.toFixed(2)}亿` : '--'],
+      // [第22条 20261205d] 主力 f62 无源，原样显示 `--` 并注明原因（不把 undefined 打成一串数字，也不填空了事）；
+      // 同时在下面单列「全单净额」作为当前可用口径，避免读的人以为「资金面什么都没测」。
+      ['近5日主力净流', (mf5 && typeof mf5.mainNet === 'number') ? `${mf5.mainNet > 0 ? '+' : ''}${mf5.mainNet.toFixed(2)}亿` : '--（口径不可用）'],
+      ['近20日主力净流', (mf20 && typeof mf20.mainNet === 'number') ? `${mf20.mainNet > 0 ? '+' : ''}${mf20.mainNet.toFixed(2)}亿` : '--（口径不可用）'],
+      // [第27条 20261206d] 「近5日/近20日全单净额」两行已删：用户要求只保留主力净流向，
+      // 两行在全单未满窗口时恒显「--（未满窗口）」，属截图里的空值噪音。
       ['OBV 趋势', ind.obvTrend || '--'],
       ['VR 信号', ind.vrSignal || '--'],
       ['MFI 信号', ind.mfiSignal || '--'],
@@ -8627,7 +8645,7 @@ const App = {
     ].map(([k, v]) => `<div class="st-row"><span>${k}</span><span>${v}</span></div>`).join('');
     return `
       <div class="st-head">🔍 资金热度评分计算依据</div>
-      <div class="st-note">资金热度以 50 分为中性起点，综合量能（交易量，方向无关）、主力资金流向、量能指标（OBV/VR；MFI 仅作展示、不参与计分）、融资融券余额变化与换手率（相对月均）计算，满分 100。</div>
+      <div class="st-note">资金热度以 50 分为中性起点，综合量能（交易量，方向无关）、全单净额、量能指标（OBV/VR；MFI 仅作展示、不参与计分）、融资融券余额变化与换手率（相对月均）计算，满分 100。<br>主力净流入来自外部回补（${covTxt}），仅展示、不参与计分，故不显示 +/-15、±10 两项。</div>
       <div class="st-sub">得分 = <b>${c.score}</b> → 等级：<b>${c.grade}</b></div>
       <div class="st-grid">${reasonRows}</div>
       <div class="st-rule">主要参考数据：</div>

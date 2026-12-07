@@ -35,7 +35,8 @@ function section(t) { console.log('\n== ' + t + ' =='); }
 section('§1 模块结构（lib / prompt / 路由 / tab / 接线）');
 {
   const lib = read('lib/stockReview.js');
-  ok(lib.includes("SCHEMA_VERSION = 'stock-review-20261127h'"), 'SCHEMA_VERSION = stock-review-20261127h（#059 涨跌归因 marketLinkage 落盘）');
+  ok(lib.includes("SCHEMA_VERSION = 'stock-review-20261206a'"),
+    'SCHEMA_VERSION = stock-review-20261206a（第24条 资金子项兜底变更；第20条批D 已归档）');
   ok(lib.includes('parseWatchPool') && lib.includes('computeGiveupStreak') && lib.includes('buildBackcheck'),
     '观察池解析 / 连续失效天数 / 反查构建三个确定性出口在位');
   ok(lib.includes("require('./ai/llm')") && lib.includes('webSearch: false'), 'LLM 走项目统一通道且关闭联网');
@@ -56,7 +57,8 @@ section('§1 模块结构（lib / prompt / 路由 / tab / 接线）');
 
   // [20261111c-b] SCHEMA 升级铁律的「复用侧」：旧 schema 记录不得被缓存永久复用
   ok(lib.includes('cached.schemaVersion === SCHEMA_VERSION'), 'generateReview 命中缓存时校验结构版本，旧 schema 自动失效重生成');
-  ok(lib.includes('const cached = store.readJsonSafe(reviewFile(rs.symbol, d), null).data;'), 'runPoolBatch 与生成链同口径校验结构版本（协同进化）');
+  ok(lib.includes('cached.schemaVersion !== SCHEMA_VERSION || cached.date !== date') && lib.includes('batchIdempotency('),
+    'runPoolBatch 与生成链同口径校验结构版本（第19条 P1-5 抽为 batchIdempotency，协同进化保持）');
   const svr = read('server.js');
   ok(svr.includes('refreshOutdatedReview') && (svr.match(/refreshOutdatedReview\(/g) || []).length >= 3,
     '两个 GET 读取路由对当日过期 schema 自愈重生成（刷新即更新，无需手动清缓存）');
@@ -355,11 +357,12 @@ section('§6b 分钟级分时特征纯函数（累计量 / 当分钟量 / 形态
   ok(stockReview.summarizeIntraday([{ time: '0930', price: 10 }], 10, '2026-11-11', 'X', {}) === null,
     '有效点 < 30 返回 null，不输出半成品');
 
+  // [第19条 P0-2] 口径日不一致 → summarizeIntraday 必须返回 null（不产出任何分时形态词），
+  // 落盘由 getIntradayData 给出 available:false + dateMatches:false，绝不拿别日走势冒充所选日。
   const s3 = stockReview.summarizeIntraday(ptsOf('cum', 'down'), 10.5, '2026-11-10', '腾讯分时', {
     dateMatches: false, degradedFrom: 'AKShare 分时不可用：ProxyError',
   });
-  ok(s3 && s3.dateMatches === false && /AKShare/.test(s3.degradedFrom || ''),
-    '历史口径日不一致 + 降级来源如实标注（不冒充 AKShare 主源）');
+  ok(s3 === null, 'P0-2：口径日 dateMatches=false 时 summarizeIntraday 返回 null（不输出形态词）');
 }
 
 /* ══════════════ §7 双向联动 / 路径守卫 / 调度（19:00 结构断言） ══════════════ */
@@ -382,6 +385,8 @@ section('§7 大盘复盘 ↔ 个股复盘 双向联动 + 路由守卫 + 20:35 �
 
   const sv = read('server.js');
   ok(sv.includes('validStockSymbol') && sv.includes('validReviewDate'), 'B0-5 路由参数守卫在位');
+  ok(/!\/\^\\\.\+\$\/\.test\(v\)/.test(sv) || sv.includes("!/^\\.+$/.test(v)"),
+    'P0-1：validStockSymbol 排除纯点名串（"." / ".." 不再放行写项目根）');
   ok(sv.includes("kind: 'stock_pool'") && sv.includes('20:35'), 'B0-4 20:35 观察池批量调度槽在位');
   ok(sv.includes('stockReview.runPoolBatch(today)'), 'B0-4 调度调用 runPoolBatch');
 
@@ -448,6 +453,32 @@ section('§9 缓存键 / 批量幂等 / 反向联动（异步实测）');
   const sum = await stockReview.runPoolBatch('2026-11-09', { max: 12 });
   ok(sum.total === 1 && sum.skipped === 1 && sum.degraded === 0 && sum.failed === 0,
     'runPoolBatch 幂等：当日已有复盘 → 跳过且不调 LLM（实际 ' + JSON.stringify({ total: sum.total, skipped: sum.skipped, degraded: sum.degraded, failed: sum.failed }) + '）');
+  ok(typeof sum.skipped === 'number' && sum.skipReasons && typeof sum.skipReasons['batch-running'] === 'number',
+    'P1-6：skipped 仍为数字，新增 skipReasons 承载互斥原因（对外既有键集合不变）');
+
+  // 9.31 [第19条 P1-5] 失败落盘 + 幂等改判：failed 记录未封顶要重试、封顶后不再试
+  {
+    const sym = '600519', dt = '2026-11-09';
+    const f = path.join(TMP_DATA, sym, dt + '.json');
+    // 写一个 attempt=1 的 failed 记录
+    stockReview.writeFailedReview(sym, dt, new Error('模拟失败'), '测试股');
+    const fr = JSON.parse(fs.readFileSync(f, 'utf8'));
+    ok(fr.status === 'failed' && fr.attempt === 1 && fr.date === dt,
+      'P1-5：失败落盘 status=failed / attempt=1（实际 ' + JSON.stringify({ status: fr.status, attempt: fr.attempt }) + '）');
+    ok(stockReview.batchIdempotency(sym, dt, false) === 'go',
+      'P1-5：failed 未封顶（attempt=1<2）→ 下一轮允许重试（不再被当已生成跳过）');
+    // 再写一次 → attempt=2 封顶
+    stockReview.writeFailedReview(sym, dt, new Error('再次失败'), '测试股');
+    ok(stockReview.batchIdempotency(sym, dt, false) === 'retry-limit',
+      'P1-5：failed 重试满 2 次 → retry-limit（不再重试、gap 写明已重试2次）');
+    const fr2 = JSON.parse(fs.readFileSync(f, 'utf8'));
+    ok(fr2.attempt === 2 && (fr2.dataGaps || []).some(g => /重试 2 次/.test(g)),
+      'P1-5：封顶记录 attempt=2 且 dataGaps 含「已重试 2 次」');
+    ok(stockReview.batchIdempotency(sym, dt, true) === 'go',
+      'P1-5：force 强制重跑绕过封顶（人工介入仍可生成）');
+    // 恢复成功记录，避免影响后续 9.4 断言
+    fs.writeFileSync(f, JSON.stringify(rec9, null, 2), 'utf8');
+  }
 
   // 9.4 [20261113a] 统一出站清洗：所有个股/所有入口共用 generateReview，故在此锁死口径
   {
@@ -488,6 +519,18 @@ section('§9 缓存键 / 批量幂等 / 反向联动（异步实测）');
     const sched = '15:30 定时批量、20:45 观察池个股复盘批量、次日 15:35 兜底重抓。';
     const schedOut = stockReview.sanitizeReviewMarkdown(sched);
     ok(!/15:30|20:45|15:35/.test(schedOut), '调度时点仍被清洗（与调度词同段才删，不误伤分时时刻）');
+    // [第19条 P0-3] 操作词中性化 + 留痕，「不宜追高」等否定风控语原样保留
+    const op = '建议关注该股，逢低买入，设止损位 10 元、目标价 15 元。';
+    const opOut = stockReview.neutralizeOperationWords(op);
+    ok(opOut.hits.length >= 4 && !opOut.md.includes('建议关注') && !opOut.md.includes('逢低买入')
+      && !opOut.md.includes('止损位') && !opOut.md.includes('目标价'),
+      'P0-3：肯定式操作词被中性化且留痕（实际 ' + JSON.stringify(opOut.hits) + '）');
+    const safe = '短期涨幅较大，不宜追高，避免盲目买入。';
+    const safeOut = stockReview.neutralizeOperationWords(safe);
+    ok(safeOut.hits.length === 0 && safeOut.md === safe, 'P0-3：「不宜追高 / 避免买入」等否定风控语原样保留（误伤锁）');
+    const nextDay = '（次日若放量突破则验证成立）不构成结论。';
+    ok(stockReview.sanitizeReviewMarkdown(nextDay).includes('次日若放量突破'),
+      'P0-3/P1-2：裸「次日」不再被括号清洗误删（次日若放量突破则验证成立）');
   }
 
   // 9.45 [20261113c] 生成日期化 + 非交易日拒绝 + 启动补偿（用户报障：周末把昨日数据当今日）

@@ -198,10 +198,12 @@ ok(count(SRC.shareholder, '#3B82F6') >= 4 && count(SRC.shareholder, '#A855F7') >
   '股东图三组色改为亮蓝 / 琥珀橙 / 紫罗兰虚线');
 ok(count(SRC.deep, '#3B82F6') >= 3 && count(SRC.capital, '#F5A524') >= 3, '深度分析 / 资金模块方案 A 色已落地');
 // 方向着色保持不动（用户裁决 4 + 任务卡落地口径）
+// [第27条 20261206d] 日图已裁为单系列：原「全单柱 + 主力柱」两处共用色函数，现只剩主力柱一处。
+// 数量断言随之更新（不是放宽）：1 处即说明唯一主力柱按红涨绿跌着色；>1 反而是残留。
 ok(count(SRC.capital, "color: function (v) { return v >= 0 ? '#F6465D' : '#0ECB81'; }") === 1,
-  '资金净流入正负柱方向着色（函数色）保持红涨绿跌');
-ok(count(SRC.capital, "color: function(p) { return p.value >= 0 ? 'rgba(207,142,142,0.80)' : 'rgba(143,184,154,0.80)'; }") === 1,
-  '资金净流入 2D 回退分支方向着色保持不动');
+  '资金净流入正负柱方向着色（函数色）保持红涨绿跌（第27条后仅主力单柱一处）');
+ok(count(SRC.capital, "color: function(p) { return p.value >= 0 ? 'rgba(207,142,142,0.80)' : 'rgba(143,184,154,0.80)'; }") === 0,
+  '全单柱半透明色已随全单柱删除（第27条只留实心主力柱）');
 ok(count(SRC.capital, "{ yAxis: 200, lineStyle: { color: '#cf8e8e', type: 'dashed' }") === 1,
   'VR 超买 / 超卖 markLine 辅助线保持不动');
 ok(count(SRC.industry, "const upColor = '#F6465D';") === 1 && count(SRC.industry, "const downColor = '#0ECB81';") === 1,

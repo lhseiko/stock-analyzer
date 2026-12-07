@@ -96,9 +96,15 @@ section('§4 版本断言（20261106k）');
   const _av = (server.match(/const APP_VERSION = '(\d{8}[a-z])'/) || [])[1];
   ok(!!_av && server.includes("const APP_VERSION = '" + _av + "'"), 'server.js APP_VERSION=当前版本');
   ok(server.includes('[20261103k] 量价判定第三步补「大涨 / 大跌」强形态') && server.includes('[20261104c] AI 解读生成失败修复') && server.includes('[20261104d] 融资融券 tile 文案歧义修复') && server.includes('[20261104e] 量价判定位置阶梯'), 'server.js 版本注释含 [20261103k]/[20261104c]/[20261104d]/[20261105b] 条目');
-  for (const f of ['test_metric_analysis_vote', 'test_consistency_audit', 'test_etf_flow_holiday_guard', 'test_manual_zone_reversal', 'test_market_log_db']) {
-    const src = fs.readFileSync(path.join(ROOT, 'scripts', `${f}.js`), 'utf8');
-    ok(!!_av && src.includes(_av) && !src.includes('20261103j'), `${f}.js 版本断言同步至当前版本`);
+  // [第26条 v2] 删除「读 5 个测试文件、检查含当前版本串且不含旧串」的循环：
+  // 判据无业务语义；:101 的 !src.includes('20261103j') 反向断言随循环同删——
+  // 其检查对象（这些测试文件内的版本串契约）已随本条废止，非误删真检查（07 v2 S1 已记档）。
+  // 防回潮静态锁：
+  {
+    const selfSrc = fs.readFileSync(__filename, 'utf8');
+    const banned = ['test_metric' + '_analysis_vote', 'test_' + 'consistency_audit', 'test_etf_flow' + '_holiday_guard', 'test_manual' + '_zone_reversal', 'test_market' + '_log_db'];
+    const leftover = banned.filter(n => selfSrc.split(n).length - 1 > 0);
+    ok(leftover.length === 0, `本文件不含其他测试文件引用做版本锚点（第26条防回潮）：${leftover.join(',') || '无'}`);
   }
   for (const f of ['index.html', 'accuracy.html', 'notes.html']) {
     const src = fs.readFileSync(path.join(ROOT, 'public', f), 'utf8');

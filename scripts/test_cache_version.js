@@ -66,7 +66,7 @@ function cleanup() {
     ok(writeCache(TASK_DEEP, '', { deep: true, value: 99 }, deepVer) === true, '深度缓存写入成功');
     // 模拟 LAYOUT_VERSION 变化（前端布局常量，不在 12 段内）
     const layoutBefore = '20261203d';
-    const layoutAfter = '20261204a';
+    const layoutAfter = '20261205a';
     const deepVerAfterLayoutBump = buildVersion(deepSegs); // 布局变化不进入深度缓存版本
     ok(layoutBefore !== layoutAfter, '前端 LAYOUT_VERSION 已变化（模拟）');
     ok(isMatch(deepVer, deepVerAfterLayoutBump) === true, 'LAYOUT_VERSION 变化不改变深度缓存版本号');

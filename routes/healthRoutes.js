@@ -17,7 +17,7 @@ const channelDrill = require('../lib/channelDrill');
 const router = express.Router();
 
 // 常量（与 server.js APP_VERSION 同值；4-2 升 e 串，两处同步改）
-const APP_VERSION = '20261203e';
+const APP_VERSION = '20261206d';
 const { VALUATION_MODEL_HASH } = require('../lib/valuationModelHash');
 
 // ---- 轻量健康检查 ----

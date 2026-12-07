@@ -94,8 +94,21 @@
     root.querySelector('#srNext').addEventListener('click', function () { stepDate(-1); });
     root.querySelector('#srDate').addEventListener('change', function () {
       const d = this.value;
+      syncRunButtonLabel(); // [第19条 P2-9] 按钮文案随选中日期变
       if (d && state.symbol) viewDate(state.symbol, d);
     });
+  }
+
+  /** [第19条 P2-9] 按钮文案随选中日期变：历史日期不再误写「生成今日复盘」。 */
+  function syncRunButtonLabel() {
+    const btn = document.getElementById('srRun');
+    const inp = document.getElementById('srDate');
+    if (!btn || !inp) return;
+    const d = inp.value;
+    const today = new Date();
+    const p = function (n) { return String(n).padStart(2, '0'); };
+    const ts = today.getFullYear() + '-' + p(today.getMonth() + 1) + '-' + p(today.getDate());
+    btn.textContent = (!d || d === ts) ? '生成今日复盘' : ('生成 ' + d + ' 复盘');
   }
 
   /** [20261113b] 日历菜单：按历史记录日期前后跳转（dir=+1 更早、-1 更新）。
@@ -237,6 +250,7 @@
     const tk = ++viewToken;
     const inp = document.getElementById('srDate');
     if (inp && date) inp.value = date; // 日历菜单与当前查看日期保持同步
+    syncRunButtonLabel(); // [第19条 P2-9] 按钮文案随日期变
     setLoading(false);
     setStatus('查看 ' + date + ' …');
     try {

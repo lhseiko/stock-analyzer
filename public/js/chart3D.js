@@ -45,9 +45,27 @@
   function bar3D(opt) {
     var grid = opt.grid || { left: 60, right: 20, top: 30, bottom: 10 };
     var view = opt.view || { alpha: 14, beta: -32, distance: 220 };
+    // [第24条 20261206b] 支持同一张 3D 图上多根「并列柱」（如 全单净额 + 主力净额）：
+    // 原实现把每根柱的 y 坐标写死成 0，所有 bar 系列都落在 y=0 平面 → 第二根柱完全叠在第一根上，
+    // 调 barSize 也救不了。现支持 series[].offsetY（沿 y 轴错开一行；默认 0 = 原行为，
+    // 融资图等其他既有调用零影响）。
+    // 另支持 series[].keepNull：缺数日不生成柱体（不是画成 0 高度柱，也不是 null→0）。
+    // 默认 false 维持原「null→0」行为。
+    var maxOY = 0;
+    (opt.series || []).forEach(function (s0) {
+      if (typeof s0.offsetY === 'number' && s0.offsetY > maxOY) maxOY = s0.offsetY;
+    });
+    var yCat = null;
+    if (maxOY > 0) {
+      yCat = [];
+      for (var yi = 0; yi <= maxOY; yi++) yCat.push('');
+    }
     var series = (opt.series || []).map(function (s) {
-      var data = s.data.map(function (v, i) {
-        return [i, 0, v == null ? 0 : v];
+      var oy = (typeof s.offsetY === 'number') ? s.offsetY : 0;
+      var data = [];
+      s.data.forEach(function (v, i) {
+        if (s.keepNull && v == null) return;   // 缺数：本周目不产柱
+        data.push([i, oy, v == null ? 0 : v]);
       });
       if (s.kind === 'line') {
         return {
@@ -98,7 +116,7 @@
         axisLabel: { color: '#8B949E', fontSize: 10, interval: opt.labelInterval || 0, formatter: function (v) { return String(v).length > 6 ? String(v).slice(0, 5) + '…' : v; } },
         axisLine: { lineStyle: { color: 'rgba(139,148,158,0.25)' } },
       },
-      yAxis3D: { type: 'category', show: false },
+      yAxis3D: { type: 'category', show: false, data: yCat || undefined },
       zAxis3D: {
         type: 'value',
         name: opt.yName || '',

@@ -185,9 +185,9 @@ const ALLOWED_KEYS = new Set(['ts', 'kind', 'reqId', 'method', 'route', 'status'
 
   const sdSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'stockData.js'), 'utf8');
   ok(sdSrc.includes("require('./requestLogger')"), 'stockData.js：requestLogger 已接入');
-  ok(/markDegraded\('eastmoney'\)/.test(sdSrc) && /markDegraded\('sina'\)/.test(sdSrc)
-    && /markDegraded\('yahoo'\)/.test(sdSrc) && /markDegraded\('tencent'\)/.test(sdSrc),
-    'stockData.js：四源降级埋点齐备（eastmoney/sina/yahoo/tencent）');
+  const dynamicDailyDegradation = /if \(chosen\.source === 'eastmoney' \|\| chosen\.source === 'sina'\) markDegraded\(chosen\.source\);/.test(sdSrc);
+  ok(dynamicDailyDegradation && /markDegraded\('yahoo'\)/.test(sdSrc) && /markDegraded\('tencent'\)/.test(sdSrc),
+    'stockData.js：四源降级埋点齐备（东财/新浪按统一选源结果动态记录；Yahoo/腾讯保留）');
   ok((sdSrc.match(/markDegraded\(/g) || []).length >= 8, `埋点调用点 ≥8（实际 ${(sdSrc.match(/markDegraded\(/g) || []).length}，含 require 解构）`);
 
   const idxSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');

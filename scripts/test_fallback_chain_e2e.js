@@ -119,6 +119,15 @@ require.cache[thsCachePath] = {
   exports: { resolveSlot: () => ({ tradeDate: 'mock' }), readCache: () => ({ hit: false }), writeCache: () => {} }
 };
 
+// 第 18 条新鲜度守卫以当前中国交易日为基准；本文件 fixture 固定截至 2026-11-11，
+// 因而同步冻结测试时钟，避免 fixture 随真实日期变旧后改变原本要测的降级分支。
+const RealDate = global.Date;
+const fixedNow = new RealDate('2026-11-11T18:00:00+08:00').getTime();
+global.Date = class FixedDate extends RealDate {
+  constructor(...args) { super(...(args.length ? args : [fixedNow])); }
+  static now() { return fixedNow; }
+};
+
 const sd = require(path.join(ROOT, 'lib', 'stockData.js'));
 const { getQuoteHub } = require(path.join(ROOT, 'lib', 'quoteHub.js'));
 
@@ -150,17 +159,17 @@ function reset(em, sina, ths, tencent) {
     ok(h0.meta && /腾讯/.test(String(h0.meta.source)), '守卫触发后来源回落腾讯（如实标注），实际 ' + JSON.stringify(h0.meta || null));
     ok(mock.calls.some(u => /gtimg\.cn/.test(u)), '守卫触发后确实请求了腾讯下一级');
 
-    /* ════ §A 同花顺+腾讯挂 → 东财接管（真实降级顺序） ════ */
-    section('§A 同花顺+腾讯超时 → 东财接管，source 如实标注');
+    /* ════ §A 同花顺+腾讯挂 → 新浪接管；东财已摘出链，全程零请求 ════ */
+    section('§A 同花顺+腾讯超时 → 新浪接管，且全程不请求东财（第22条）');
     reset('ok', 'ok');
     const h1 = await sd.getHistory('601318', '3m');
-    ok(mock.calls.some(u => /10jqka\.com\.cn/.test(u)), '先尝试同花顺（2-0 主链首位真实发生）');
+    ok(mock.calls.some(u => /10jqka\.com\.cn/.test(u)), '先尝试同花顺（主链首位真实发生）');
     ok(mock.calls.some(u => /gtimg\.cn/.test(u)), '同花顺挂后转腾讯（降级顺序第二步）');
-    ok(mock.calls.some(u => /(?:push2|82\.push2|16\.push2|push2his)\.eastmoney\.com/.test(u)), '腾讯挂后转东财');
-    ok(!mock.calls.some(u => /quotes\.sina\.cn/.test(u)), '东财命中后不再请求新浪（顺序正确，不浪费兜底）');
-    ok(Array.isArray(h1) && h1.length === 8, '东财接管返回 8 根日K');
-    ok(h1.meta && /东财/.test(String(h1.meta.source)), 'meta.source 如实标注「东财」（数据诚实性），实际 ' + JSON.stringify(h1.meta || null));
-    ok(h1[h1.length - 1] && h1[h1.length - 1].volume === 498274, '东财量纲为「手」，与腾讯日K口径直接对齐（f56），实际 ' + (h1[h1.length - 1] || {}).volume);
+    ok(!mock.calls.some(u => /eastmoney\.com/.test(u)), '第22条摘东财：链条全程零东财请求（即使东财桩为 ok）');
+    ok(mock.calls.some(u => /quotes\.sina\.cn/.test(u)), '腾讯挂后转新浪（第三级）');
+    ok(Array.isArray(h1) && h1.length === 8, '新浪接管返回 8 根日K');
+    ok(h1.meta && /新浪/.test(String(h1.meta.source)), 'meta.source 如实标注「新浪」，实际 ' + JSON.stringify(h1.meta || null));
+    ok(h1[h1.length - 1] && h1[h1.length - 1].volume === 498274, '新浪量纲归一手（不是 49,827,400），实际 ' + (h1[h1.length - 1] || {}).volume);
 
     /* ════ §B 腾讯+东财全挂 → 新浪接管 + 100 倍量纲修复 ════ */
     section('§B 腾讯+东财全挂 → 新浪接管，量纲归一手（100 倍错位消除）');
@@ -172,18 +181,18 @@ function reset(em, sina, ths, tencent) {
     ok(Math.abs(h2[h2.length - 1].volume - 498274) < 0.01,
       '新浪 49,827,400 股 ÷100 = 498,274 手（修复生效；修复前会透传 49,827,400，量能虚增 100 倍），实际 ' + h2[h2.length - 1].volume);
 
-    /* ════ §B2 跨源口径一致性（同股数输入 → 同手数产出） ════ */
-    section('§B2 同日同股数：东财主源与新浪兜底产出完全一致');
-    ok(h1[h1.length - 1].volume === h2[h2.length - 1].volume,
-      '2026-11-11 同为 49,827,400 股：东财 ' + h1[h1.length - 1].volume + ' 手 = 新浪 ' + h2[h2.length - 1].volume + ' 手（无 100 倍错位）');
+    /* ════ §B2 同股数同手数（A3 红线保留：断言不删，锚点改为东财 f56 口径常量） ════ */
+    section('§B2 同股数同手数：49,827,400 股 → 498,274 手（东财 f56 口径常量）');
+    ok(h2[h2.length - 1].volume === 498274,
+      '2026-11-11 49,827,400 股在唯一兜底通道仍为 498,274 手（无 100 倍错位），实际 ' + h2[h2.length - 1].volume);
 
     /* ════ §C 三源全挂 → 明确空态，绝不伪造 0 价格 ════ */
     section('§C 全部数据源 500：明确空态与报错');
     reset('fail', 'fail');
     const h3 = await sd.getHistory('601318', '3m');
     ok(Array.isArray(h3) && h3.length === 0, '三源全挂：getHistory 返回空数组（明确空态）');
-    ok(mock.calls.filter(u => /push2his\.eastmoney\.com/.test(u)).length === 3,
-      '东财通道按重试策略共试 3 次（1 主 + 2 retry），实际 ' + mock.calls.filter(u => /push2his\.eastmoney\.com/.test(u)).length);
+    ok(mock.calls.filter(u => /eastmoney\.com/.test(u)).length === 0,
+      '第22条摘东财：全挂场景中东财请求 0 次，实际 ' + mock.calls.filter(u => /eastmoney\.com/.test(u)).length);
     const hub = await getQuoteHub('601318');
     ok(hub && hub.ok === false && !!hub.error, '行情全挂：getQuoteHub 返回 ok=false 并给出 error，实际 ' + JSON.stringify(hub && hub.error));
     ok(!hub.latest && hub.price == null && !hub.analysis,
@@ -198,16 +207,17 @@ function reset(em, sina, ths, tencent) {
     ok(/tencentVolumeUnitIsShares/.test(src), '科创板「股→手」归一逻辑保留（20261019b 契约不回归）');
     ok((src.match(/\.meta\s*=\s*\{\s*source:/g) || []).length >= 4,
       '腾讯/东财/新浪四个日K通道均带 meta.source 标注，实际 ' + (src.match(/\.meta\s*=\s*\{\s*source:/g) || []).length + ' 处');
-    // [20261203d 2-0] getHistory CN/HK 内顺序：同花顺→腾讯→东财→新浪
-    // fetchTencentHistory 出现三次：getDailyBarsWithTurnover / getHistory CN/HK / getHistory US
-    // 取第二次（CN/HK 分支）
-    const _firstT = src.indexOf('fetchTencentHistory(info.tencentCode, count)');
-    const iThs = src.indexOf('fetchThsHistory(input, count)');          // getHistory CN/HK 专用
-    const iT = src.indexOf('fetchTencentHistory(info.tencentCode, count)', _firstT + 1);
-    const iE = src.indexOf('fetchEastmoneyHistoryRetry(input, count)'); // getHistory CN/HK 专用
-    const iS = src.indexOf('fetchSinaHistory(info.tencentCode, count)');
-    ok(iThs >= 0 && iT > iThs && iE > iT && iS > iE,
-      'getHistory 四级降级顺序：同花顺 → 腾讯 → 东财 → 新浪（2-0 主链）');
+    // [第22条 20261205d] DAILY_CHAIN 摘东财后链条只剩三级。原实现用源码位置索引比对
+    // （iThs < iT < iE < iS），但 getDailyBarsWithTurnover 新增 sina 分支后会出现第二个
+    // fetchSinaHistory 调用点，indexOf 取到的位置早于 getHistory 的腾讯分支 → 断言假红。
+    // 改为直接断言登记表 + 分支存在性，抗后续插入新调用点。
+    const KC22 = require(path.join(ROOT, 'lib', 'klineChain.js'));
+    ok(JSON.stringify(KC22.DAILY_CHAIN) === JSON.stringify(['ths', 'tencent', 'sina']),
+      'getHistory 三级降级顺序：同花顺 → 腾讯 → 新浪（东财已摘出链）');
+    ok(/source === 'sina'[\s\S]{0,220}fetchSinaHistory\(info\.tencentCode, count\)/.test(src),
+      'getHistory CN/HK 的 sina 分支真实存在（第三级不是空登记）');
+    ok(/source === 'eastmoney'/.test(src),
+      '东财分支代码保留（未删断言对象，只是不登记在链）');
 
     /* ════ §E 全量 runner 分类自检（防假绿） ════ */
     section('§E run_all_tests 分类器：本 E2E 必须进 quick 集');
@@ -227,6 +237,7 @@ function reset(em, sina, ths, tencent) {
   } catch (e) {
     ok(false, '主流程异常：' + (e && e.stack ? e.stack.split('\n')[0] : e));
   } finally {
+    global.Date = RealDate;
     console.log('\n===== 链路 5 数据源降级链 E2E：' + pass + ' 通过 / ' + fail + ' 失败 =====');
     process.exit(fail ? 1 : 0);
   }

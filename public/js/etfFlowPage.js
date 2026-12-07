@@ -171,6 +171,8 @@ function etfTrendAxisRange(stock, cash, selected) {
 
     // ② 持仓比例 vs 现金比例趋势（20261028a：云端任务本地重做）
     html += '<div class="etf-block-title">全部宽基 ETF 持仓比例 vs 现金比例（日度趋势）</div>';
+    // [20261204a 第17条 S3] 黄条是图表兄弟节点，不塞进 ECharts 容器；无缺口时隐藏。
+    html += '<div id="etfTrendGap" class="etf-month-note etf-warn" hidden style="display:none"></div>';
     html += '<div id="etfTrendChart" class="etf-trend-chart">📡 正在读取趋势数据…</div>';
     html += '<div class="etf-month-note">口径：① 现金比例 = 申赎清单「预估现金部分」÷ 每篮净值，持仓比例 = 1 − 现金比例（清单现金含现金替代与现金差额，故略高于真实闲置现金，两者相加恒为 100%）；'
       + '② 按各 ETF 总市值（净值 × 份额）加权汇总；'
@@ -341,8 +343,27 @@ function etfTrendAxisRange(stock, cash, selected) {
     renderTrendChart();
   }
 
+  // [20261204a 第17条 S3] 缺口黄条：只报 shareDate 口径的 missingTradingDays；
+  // 运维口径 missingSnapshotDates 不进页面（12-01 已有点，报缺会与图上点位矛盾）。
+  function renderTrendGap() {
+    const gapEl = document.getElementById('etfTrendGap');
+    if (!gapEl) return;
+    const days = (trendData && Array.isArray(trendData.missingTradingDays)) ? trendData.missingTradingDays : [];
+    if (!days.length) {
+      gapEl.textContent = '';
+      gapEl.hidden = true;
+      gapEl.style.display = 'none';
+      return;
+    }
+    const txt = days.map(d => String(d).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3')).join('、');
+    gapEl.textContent = `⚠ 数据缺口：${txt} 未落盘（趋势图无对应点；按口径不做推算填充）`;
+    gapEl.hidden = false;
+    gapEl.style.display = '';
+  }
+
   // 20261028a：「持仓比例 vs 现金比例」折线趋势图（持仓红=风偏进攻 / 现金绿=防守，红涨绿跌同源语义）
   function renderTrendChart() {
+    renderTrendGap();
     const el = document.getElementById('etfTrendChart');
     if (!el) return;
     if (trendChart) { try { trendChart.dispose(); } catch (e) {} trendChart = null; }

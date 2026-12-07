@@ -194,7 +194,11 @@ console.log('=== §5 前端/版本戳守卫 ===');
   const cnt = (appJs.match(/metricAnalysis\?\.metrics \|\| \[\]\)\.forEach/g) || []).length;
   ok(cnt === 2, `app.js 左卡 + 顶栏两处消费 metricAnalysis judgment（实际 ${cnt} 处）`);
   const serverJs = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
-  // 关系断言：不写死版本号（写死会在每次升戳后误报，20261116a/20261203d/20261203e 已是前科）
+  // 关系断言：不写死版本号（写死会在每次升戳后误报，20261116a/20261203d/20261204a/20261205a/20261205b/20261205d/20261206a/20261206b/20261206c 已是前科）
+  // [第26条 v2] 历史说明保留：本清单仅记录变更史，自第 26 条起不再承担任何版本锚点职责。
+  // 本清单仅为变更史，不承担版本锚点职责；禁止被其他测试当作版本一致性判据（第 26 条已移除全部此类检查）。
+  // 原「test_etf_flow_holiday_guard / test_pos_vm_strong 要求本文件含当前版本串」的交叉锚点机制已废除，
+  // 升戳时**不再需要**往本清单追加新版本号（追加与否均不触发任何断言）。
   const vMatch = serverJs.match(/const APP_VERSION = '([^']+)'/);
   ok(!!vMatch && /^\d{8}[a-z]$/.test(vMatch[1]), `APP_VERSION 格式合法（实际 ${vMatch ? vMatch[1] : '未找到'}）`);
   const idx = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');

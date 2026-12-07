@@ -317,7 +317,7 @@ const CapitalCharts = {
     // 20261024i：量价关系分析已合并进「量能分析」卡（app.renderVolumeEngine），
     // 原独立 #capVolumePrice 卡已删除，此处不再单独渲染（renderVolumePrice 保留以兼容/单测）。
     this.renderMoneyFlow(data.moneyFlow);
-    this.renderFlowSummary(data.moneyFlow?.summary, data.moneyFlow?.source);
+    this.renderFlowSummary(data.moneyFlow?.summary, data.moneyFlow?.source, data.moneyFlow);
     // 20261103m：每日量比趋势（用户指令：主力资金流向卡正下方，记录每日量比变化）
     this.renderVolRatio(data.volumeIndicators);
     this.renderVolIndicators(data.volumeIndicators);
@@ -501,23 +501,46 @@ const CapitalCharts = {
       return;
     }
 
-    const isEstimated = mf?.source === 'estimated';
-    const sourceBadge = isEstimated
-      ? '<span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:4px;background:rgba(245,158,11,0.15);color:#cdab74;font-size:11px;">估算数据</span>'
-      : '';
+    // [第22条 20261205d] 资金流口径由「东财主力 f62」改「新浪四档 + 全单净额」。
+    // [第27条 20261206d] 图表已只留主力单系列：原「netAmount 全单主柱 + 四档线」全部裁掉，
+    // 主力柱升为主系列。全单/四档数据仍在库与接口里（第 23 条 v4 档 `direction` 受保护，前端零消费）。
+    // [第24条 20261206b] 主力净额来自外部回补的逐日 mainNet，`getDaysMerged` 已逐行带出该字段（免后端）。
+    // 缺数日 data 置 null（禁止填 0 或部分和）；3D 分支经 bar3D 的 keepNull 保留该语义。
+    const isUnavailable = mf?.source === 'unavailable';
+    const sourceBadge = isUnavailable
+      ? '<span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:4px;background:rgba(239,68,68,0.15);color:#ef4444;font-size:11px;">资金流不可用</span>'
+      : '<span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:4px;background:rgba(59,130,246,0.15);color:#3B82F6;font-size:11px;">外部回补主力</span>';
 
     const chart = this._safeInit('capMoneyFlowChart');
     if (!chart) return;
     this.instances.moneyFlow = chart;
 
+    const toYi = (v) => (typeof v === 'number' && isFinite(v)) ? Math.round(v / 1e8 * 100) / 100 : null;
     const dates = daily.map(d => d.date);
-    const mainNet = daily.map(d => Math.round(d.mainNet / 1e8 * 100) / 100);
-    const largeNet = daily.map(d => Math.round(d.largeNet / 1e8 * 100) / 100);
-    const mediumNet = daily.map(d => Math.round(d.mediumNet / 1e8 * 100) / 100);
-    const smallNet = daily.map(d => Math.round(d.smallNet / 1e8 * 100) / 100);
+    // [第27条 20261206d] 全单净额与四档（netAmount/superLarge/large/medium/small）的 daily.map 已删：
+    // 用户要求图表只留主力净流向，这些数组不再有任何 series 消费（数据仍由 summarizeMoneyFlow 产出、仍在接口里）。
+    // 主力净额：缺数日保持 null，交给图表现 null（2D）或 keepNull 跳过（3D）
+    const mainNet = daily.map(d => toYi(d.mainNet));
+    // [第27条 20261206d] 单系列：原 6 项缩为 1 项（第 24 条的 0-4 索引随全单/四档裁剪一并取消）。
+    const SERIES_NAMES = ['主力净额（实心）'];
+
+    // 角落副标注：覆盖区间必须按 mainNetMeta 动态实算，禁止写死「20 个交易日」（第 23 条 Q3 同款纪律）；
+    // 文案要能承受将来时——回补只到 lastDate，之后主力柱断档属如实呈现。
+    const _meta = (mf && mf.mainNetMeta) || null;
+    const mainNote = (_meta && _meta.available)
+      ? `主力为外部回补，覆盖 ${_meta.firstDate}~${_meta.lastDate}（${_meta.days} 个交易日），此后待下一次回补${_meta.approx ? '；按亿两位小数抄录，含舍入' : ''}`
+      : '主力回补未覆盖，主力柱暂不显示';
+    const unavailTitle = {
+      text: isUnavailable ? '资金流向（源不可用）' : '',
+      subtext: mainNote,
+      left: 'center',
+      top: 0,
+      textStyle: { fontSize: 12, color: isUnavailable ? '#ef4444' : 'rgba(201,209,217,0.85)' },
+      subtextStyle: { fontSize: 10, color: '#8B949E' },
+    };
 
     let moneyOpt;
-    const estTitle = isEstimated ? { text: '资金流向（基于量价估算）', left: 'center', top: 2, textStyle: { fontSize: 12, color: '#cdab74' } } : undefined;
+    const estTitle = unavailTitle;
     const use3D = !!(window.SA3D && SA3D.glb());
     if (use3D) {
       moneyOpt = SA3D.bar3D({
@@ -526,15 +549,15 @@ const CapitalCharts = {
         unit: ' 亿',
         title: estTitle,
         series: [
+          // [第27条 20261206d] 只保留主力单系列：全单柱与四档线已按用户要求裁掉，主力柱升为 SERIES_NAMES[0]。
+          // 单系列无需 offsetY（去掉即回 bar3D 默认布局，maxOY=0 时不传 yCat）；keepNull 必须保留——
+          // 缺数日不产 0 高度柱是第 24 条 AC-1 纪律，不随系列裁剪一并丢掉。
           {
-            name: '主力净流入', data: mainNet, barSize: [16, 16],
+            name: SERIES_NAMES[0], data: mainNet, barSize: [10, 10], keepNull: true,
             color: function (v) { return v >= 0 ? '#F6465D' : '#0ECB81'; },
           },
-          { name: '超大/大单', kind: 'line', data: largeNet, color: '#F5A524' },
-          { name: '中单', kind: 'line', data: mediumNet, color: '#3B82F6' },
-          { name: '小单', kind: 'line', data: smallNet, color: '#8A9BB0' },
         ],
-        legend: { data: ['主力净流入', '超大/大单', '中单', '小单'], top: 28, left: 'center', itemWidth: 14, itemHeight: 10, textStyle: { fontSize: 11 } },
+        legend: { data: SERIES_NAMES, top: 28, left: 'center', itemWidth: 14, itemHeight: 10, textStyle: { fontSize: 11 } },
         view: { alpha: 14, beta: -32, distance: 240 },
       });
       moneyOpt.tooltip.axisPointer = undefined;
@@ -542,21 +565,20 @@ const CapitalCharts = {
       moneyOpt = {
         title: estTitle,
         tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
-        legend: { data: ['主力净流入', '超大/大单', '中单', '小单'], top: 28, left: 'center', itemWidth: 14, itemHeight: 10, textStyle: { fontSize: 11 } },
+        legend: { data: SERIES_NAMES, top: 28, left: 'center', itemWidth: 14, itemHeight: 10, textStyle: { fontSize: 11 } },
         grid: { left: '8%', right: '5%', bottom: '10%', top: '24%' },
         xAxis: { type: 'category', data: dates, axisLabel: { rotate: 45, fontSize: 10 } },
         yAxis: { type: 'value', name: '亿元', axisLabel: { formatter: '{value}' } },
         series: [
+          // [第27条 20261206d] 只保留主力单系列（全单柱与四档线已裁）；宽度取原全单柱 18（单系列 12 偏窄）。
+          // 实心色保留（同色系靠明度区分，不引入第 6 色相）；缺数日为 null，ECharts 不渲染柱体（不填 0）。
           {
-            name: '主力净流入', type: 'bar', data: mainNet, barMaxWidth: 18,
+            name: SERIES_NAMES[0], type: 'bar', data: mainNet, barMaxWidth: 18,
             itemStyle: {
-              color: function(p) { return p.value >= 0 ? 'rgba(207,142,142,0.80)' : 'rgba(143,184,154,0.80)'; },
+              color: function(p) { return p.value >= 0 ? '#F6465D' : '#0ECB81'; },
               borderRadius: [2, 2, 0, 0],
             },
           },
-          { name: '超大/大单', type: 'line', data: largeNet, smooth: true, lineStyle: { width: 2 }, itemStyle: { color: '#F5A524' }, symbol: 'none' },
-          { name: '中单', type: 'line', data: mediumNet, smooth: true, lineStyle: { width: 2 }, itemStyle: { color: '#3B82F6' }, symbol: 'none' },
-          { name: '小单', type: 'line', data: smallNet, smooth: true, lineStyle: { width: 2 }, itemStyle: { color: '#8A9BB0' }, symbol: 'none' },
         ],
       };
     }
@@ -575,7 +597,7 @@ const CapitalCharts = {
     }
   },
 
-  renderFlowSummary(summary, source) {
+  renderFlowSummary(summary, source, mf) {
     const el = document.getElementById('capFlowSummary');
     if (!el) return;
     if (!summary) {
@@ -583,26 +605,96 @@ const CapitalCharts = {
       return;
     }
 
+    // [第22条 20261205d] 表内口径改「全单净额」，并按 [G2] 未满窗口显式 `--`：
+    // 原实现对不存在的周期直接渲染 data.mainNet（undefined → 「undefined亿」），把「缺」写成「有」。
+    // [第23条 20261206a] 主力净额走外部回补独立源，与全单净额**分列展示、互不顶替**；
+    // 主力列带「外部回补」角标，601318 这类亿级近似值再加「近似」。
     const lastDate = summary.recent5?.length ? summary.recent5[summary.recent5.length - 1].date : '';
-    const srcText = source === 'estimated' ? '基于K线量价估算' : '东方财富资金流向';
-    const dateNote = lastDate ? `截止 ${lastDate} · ${srcText}` : srcText;
+    const meta = (mf && mf.mainNetMeta) ? mf.mainNetMeta : null;
+    const mainAvail = !!(meta && meta.available);
+    const approx = !!(meta && meta.approx);
+    const covText = (meta && meta.firstDate && meta.lastDate)
+      ? `${meta.firstDate} ~ ${meta.lastDate}（${meta.days} 个交易日）` : '';
+    // [第27条 20261206d] 顶部说明只说主力覆盖：原「新浪资金流四档 · 本地逐日账本」与 mf.actualDays 账本天数已移除。
+    // 理由：去全单后若仍显示四档积累天数，用户会把「四档攒了 N 天」误读成「主力覆盖 N 天」。
+    // 「已积累」改取 mainNetMeta.days（与 covText 同源、不写死）；主力未回补时不显示天数。
+    const daysText = (mainAvail && meta && typeof meta.days === 'number') ? `已积累 ${meta.days} 个交易日` : '主力未回补';
+    let dateNote = `${lastDate ? `截止 ${lastDate} · ` : ''}${daysText}`;
+    if (mainAvail) dateNote += ` · 主力：外部回补 ${covText}${approx ? '（亿级两位小数近似）' : ''}`;
+    if (source === 'unavailable') dateNote += ' · 源不可用（东财主力源封锁）';
+    const fmtYi = (v) => ((typeof v === 'number' && isFinite(v)) ? `${v > 0 ? '+' : ''}${v}亿` : '--');
+    const mutedStyle = 'color:var(--text-secondary)';
+    const badgeStyle = 'font-size:11px;font-weight:400;opacity:.8;margin-left:4px;border:1px solid currentColor;border-radius:3px;padding:0 3px;white-space:nowrap;';
+    const mainBadge = mainAvail ? `<span style="${badgeStyle}">外部回补${approx ? '·近似' : ''}</span>` : '';
+    // [第25条 20261206c] 主力方向取值（07 §〇③ 裁决：前端必须容错旧接口）。
+    // 三值判据与后端 capitalFlow.mainDirOf 逐字同义：只认显示值（亿元两位小数），0 或非数 → null。
+    // 注意：入参是 mainNet 的显示值（后端已换算），不是原始元值——否则 0.00 会配上一个方向，自相矛盾。
+    const mainDirOf = (v) => ((typeof v === 'number' && isFinite(v) && v !== 0) ? (v > 0 ? '净流入' : '净流出') : null);
+    // 正式字段在位就信它（含显式 null = 主力净额为 0）；字段缺失（旧缓存/半发布）才按 mainNet 符号兜底。
+    const mainDirOfRow = (o) => {
+      if (!o) return null;
+      if (Object.prototype.hasOwnProperty.call(o, 'mainDirection')) return o.mainDirection || null;
+      return mainDirOf(o.mainNet);
+    };
+    // 主力方向单元格：有方向按红涨绿跌着色；null 给 `--`（标题区分「为 0」与「数据不齐」两种原因）。
+    const mainDirCellOf = (dir, titleWhenNull, titleWhenZero) => {
+      if (dir === '净流入' || dir === '净流出') {
+        return `<span class="${dir === '净流入' ? 'cap-pos' : 'cap-neg'}">${dir}</span>`;
+      }
+      const t = titleWhenZero && typeof titleWhenZero === 'string' ? titleWhenZero : titleWhenNull;
+      return `<span style="${mutedStyle}" title="${t}">--</span>`;
+    };
 
     let html = `<div class="cap-date-note">${dateNote}</div>`;
     html += '<div class="cap-table">';
-    html += '<div class="cap-table-header"><span>周期</span><span>主力净额</span><span>方向</span></div>';
-    for (const [period, data] of Object.entries(summary.summary)) {
-      const dirClass = data.direction === '净流入' ? 'cap-pos' : 'cap-neg';
-      const periodLabel = { '5d': '近5日', '10d': '近10日', '20d': '近20日', '60d': '近60日' }[period] || period;
-      html += `<div class="cap-table-row"><span>${periodLabel}</span><span class="${dirClass}">${data.mainNet > 0 ? '+' : ''}${data.mainNet}亿</span><span class="${dirClass}">${data.direction}</span></div>`;
+    html += '<div class="cap-table-header"><span>周期</span><span>主力净额</span><span>主力方向</span></div>';
+    for (const period of ['5d', '10d', '20d', '60d']) {
+      const data = summary.summary ? summary.summary[period] : null;
+      const periodLabel = { '5d': '近5日', '10d': '近10日', '20d': '近20日', '60d': '近60日' }[period];
+      // [第27条 20261206d] hasNet 随全单净额列一并移除（本块内已无消费方）。
+      const hasMain = !!(data && typeof data.mainNet === 'number' && isFinite(data.mainNet));
+      if (!data) {
+        // [第27条 20261206d] 单列化：只保留主力方向列写「未满窗口」，不再出现两个「未满窗口」。
+        html += `<div class="cap-table-row"><span>${periodLabel}</span><span style="${mutedStyle}">--</span><span style="${mutedStyle}">未满窗口</span></div>`;
+        continue;
+      }
+      // [第27条 20261206d] netCell（全单净额）与 dirCell（全单方向）已删，只留主力两列。
+      const mainCell = hasMain
+        ? `<span class="${data.mainNet > 0 ? 'cap-pos' : 'cap-neg'}">${fmtYi(data.mainNet)}${mainBadge}</span>`
+        : `<span style="${mutedStyle}" title="该窗口主力数据不齐">--</span>`;
+      // [第25条 20261206c] 主力方向独立成列（07 §〇① 裁决：不做同格双段）。
+      // 取值走 mainDirOfRow（正式字段优先、旧结构兜底）；0 值给 `--` 并说明「为 0」而非「无数据」。
+      const mainDir = mainDirOfRow(data);
+      const mainDirCell = hasMain
+        ? (mainDir
+          ? `<span class="${mainDir === '净流入' ? 'cap-pos' : 'cap-neg'}" title="口径=外部回补（东方财富网页人工抄录），非新浪四档">${mainDir}</span>`
+          : `<span style="${mutedStyle}" title="主力净额为 0，方向无意义">--</span>`)
+        : `<span style="${mutedStyle}" title="该窗口主力数据不齐">--</span>`;
+      html += `<div class="cap-table-row"><span>${periodLabel}</span>${mainCell}${mainDirCell}</div>`;
     }
     html += '</div>';
 
     html += '<div class="cap-recent-title">最近5日明细</div>';
     html += '<div class="cap-table">';
-    html += '<div class="cap-table-header"><span>日期</span><span>主力净额</span><span>方向</span></div>';
-    for (const d of summary.recent5) {
-      const dirClass = d.direction === '流入' ? 'cap-pos' : 'cap-neg';
-      html += `<div class="cap-table-row"><span>${d.date}</span><span class="${dirClass}">${d.mainNet > 0 ? '+' : ''}${d.mainNet}亿</span><span class="${dirClass}">${d.direction}</span></div>`;
+    html += '<div class="cap-table-header"><span>日期</span><span>主力净额</span><span>主力方向</span></div>';
+    for (const d of (summary.recent5 || [])) {
+      // [第27条 20261206d] dirClass（全单方向着色）与 hasNet 随全单两列一并移除。
+      // [第24条 20261206b] 明细表主力列改真实值：后端 recent5 已补 mainNet 字段。
+      // 旧实现恒渲染 '—' + title「主力见上方周期行」，在主力有 20 天逐日值后已成废话。
+      const hasMain = typeof d.mainNet === 'number' && isFinite(d.mainNet);
+      const mainCls = hasMain ? (d.mainNet > 0 ? 'cap-pos' : 'cap-neg') : '';
+      const mainCell = hasMain
+        ? `<span class="${mainCls}" title="口径=外部回补（东方财富网页人工抄录），非新浪四档">${fmtYi(d.mainNet)}</span>`
+        : `<span style="${mutedStyle}" title="该日主力无回补数据">--</span>`;
+      // [第25条 20261206c] 主力方向独立成列（第27条起为明细表最后一列，全单方向列已裁）。
+      const mainDir = mainDirOfRow(d);
+      const mainDirCell = hasMain
+        ? (mainDir
+          ? `<span class="${mainDir === '净流入' ? 'cap-pos' : 'cap-neg'}" title="口径=外部回补（东方财富网页人工抄录），非新浪四档">${mainDir}</span>`
+          : `<span style="${mutedStyle}" title="主力净额为 0，方向无意义">--</span>`)
+        : `<span style="${mutedStyle}" title="该日主力无回补数据">--</span>`;
+      // [第27条 20261206d] 单列化：只留日期 + 主力净额 + 主力方向（全单净额 cell 与全单方向 cell 已删）。
+      html += `<div class="cap-table-row"><span>${d.date}</span>` + mainCell + mainDirCell + `</div>`;
     }
     html += '</div>';
 
@@ -831,30 +923,47 @@ const CapitalCharts = {
       rows.push({ icon: '📊', label: '今日量价关系判定（唯一结论）', text: `${vp.signal} — ${vp.description}`, wide: true, tone: VP_TONE[vp.signal] || 'neutral' });
     }
 
-    // 资金流向
-    if (mf?.summary?.summary) {
-      const isEst = mf?.source === 'estimated';
-      const estNote = isEst ? '（估算）' : '';
-      const s5 = mf.summary.summary['5d'];
-      const s20 = mf.summary.summary['20d'];
-      // 20261106d（用户截图指令）：短期/中期资金文字分析补「日均净流入/净流出」。
-      // 日均 = 窗口累计主力净额 ÷ 窗口交易日天数（5 / 20），单位亿/日，保留两位小数；
-      // 方向按 mainNet 符号独立判定（不复用 direction 字符串，防止累计与日均方向不一致时静默错标）；
-      // 数值缺失/非有限值时只显示累计额，不编造日均值（诚实降级）。
-      const dailyText = (s, days) => {
-        if (!s || typeof s.mainNet !== 'number' || !isFinite(s.mainNet) || !(days > 0)) return '';
-        const avg = Math.abs(s.mainNet) / days;
-        const d = s.mainNet > 0 ? '净流入' : s.mainNet < 0 ? '净流出' : '持平';
-        return ` · 日均${d}${avg.toFixed(2)}亿`;
+    // 资金流向（第22条 20261205d：口径改「新浪四档 + 全单净额」；东财主力 f62 已无源）
+    if (mf && mf.summary) {
+      const sm = (mf.summary.summary && typeof mf.summary.summary === 'object') ? mf.summary.summary : {};
+      const actualDays = (typeof mf.actualDays === 'number') ? mf.actualDays
+        : (typeof mf.summary.actualDays === 'number' ? mf.summary.actualDays : 0);
+      // [第27条 20261206d] caliberNote（「新浪四档·全单净额」）已删：结论只讲主力口径。
+      // actualDays 保留——下方 :1006 兜底分支（mainAvail=false 且全单/主力皆无值）仍需它指账本天数，AC-4 已明确豁免。
+      // [G2] 满位才出「近N日」；不满则显式 `--` + 已积累交易日数。
+      // 原实现只要字段在就渲染，源断后 mainNet 为 undefined 会打出「undefined亿」，把「缺」伪装成「有」。
+      // [第23条 20261206a] 主力净额走外部回补独立源：有值按形态 A 出数并带口径标注；
+      // 该窗口主力不齐时按形态 B 说清「覆盖到哪天 / 为什么没数 / 补录后会自动恢复」，
+      // 不用一句「重新进入积累期」含糊过去（那容易被读成清空或从零重算，v3 外审条件 3）。
+      const meta = (mf && mf.mainNetMeta) ? mf.mainNetMeta : null;
+      const mainAvail = !!(meta && meta.available);
+      const approxTag = (meta && meta.approx) ? '·近似' : '';
+      const covText = (meta && meta.firstDate && meta.lastDate) ? `${meta.firstDate} ~ ${meta.lastDate}` : '（覆盖区间未知）';
+      const renderPeriod = (s, days, label, icon) => {
+        // [第27条 20261206d] 只判主力：原 hasNet（全单净额/超大单/大单/日均）分支整段删除。
+        // 这是「定时炸弹」：当前 hasNet=false 看不出问题，但四档满 5 个交易日后 hasNet 转 true，全单文案会自动冒出。
+        const hasMain = !!(s && typeof s.mainNet === 'number' && isFinite(s.mainNet));
+        if (hasMain) {
+          const md = s.mainNet > 0 ? '净流入' : s.mainNet < 0 ? '净流出' : '持平';
+          rows.push({
+            icon,
+            label: `${label}（主力口径）`,
+            text: `近${days}日主力${md}${Math.abs(s.mainNet)}亿〔外部回补${approxTag}〕`,
+            tone: moneyTone(s.mainNet),
+          });
+        } else if (mainAvail) {
+          rows.push({
+            icon,
+            label,
+            text: `主力累计暂不可用：外部回补覆盖至 ${covText}，最新交易日主力数据未回补；${days} 日窗口需连续覆盖，补录后自动恢复（副：之后窗口重新进入积累期）`,
+            tone: 'neutral',
+          });
+        } else {
+          rows.push({ icon, label, text: `--（未满 ${days} 日窗口，已积累 ${actualDays} 个交易日；主力未回补）`, tone: 'neutral' });
+        }
       };
-      if (s5) {
-        const dir = s5.direction;
-        rows.push({ icon: '💰', label: `短期资金${estNote}`, text: `近5日主力${dir}${Math.abs(s5.mainNet)}亿${dailyText(s5, 5)}`, tone: moneyTone(s5.mainNet) });
-      }
-      if (s20) {
-        const dir = s20.direction;
-        rows.push({ icon: '📈', label: `中期资金${estNote}`, text: `近20日主力${dir}${Math.abs(s20.mainNet)}亿${dailyText(s20, 20)}`, tone: moneyTone(s20.mainNet) });
-      }
+      renderPeriod(sm['5d'], 5, '短期资金', '💰');
+      renderPeriod(sm['20d'], 20, '中期资金', '📈');
     }
 
     // 量能指标
@@ -1005,6 +1114,9 @@ const CapitalCharts = {
     const fmc = (typeof data.floatMarketCapYi === 'number' && data.floatMarketCapYi > 0) ? data.floatMarketCapYi : 0;
 
     // 短期资金流向（±15，按占流通市值比分级）
+    // [第22条 20261205d] 主力 f62 无源 → s5.mainNet 恒 undefined，下方 ±15 / ±10 两项自然跳过
+    // （与后端 computeCapitalConclusion 同一守卫逻辑，双端一致）。这不是漏改：既定口径就是
+    // 不用新浪四档近似冒充主力，缺则不给分；资金卡会同步显示「口径不可用」。
     const s5 = summary['5d'];
     if (s5 && typeof s5.mainNet === 'number') {
       const amt = Math.abs(s5.mainNet);

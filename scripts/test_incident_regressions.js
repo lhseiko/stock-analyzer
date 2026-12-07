@@ -66,15 +66,27 @@ function bullishData(extra) {
     console.log('  ✗ 第 12 条用例异常：' + e.message);
   }
 
-  console.log('\n=== 第 13 条 · 估算来源必须降档并披露 ===');
+  console.log('\n=== 第 13 条 · 估算兜底已停用：无源时如实置 unavailable ===');
   try {
     const CF = require('../lib/capitalFlow');
     const api = CF.computeCapitalConclusion(bullishData({}), {});
-    const est = CF.computeCapitalConclusion(bullishData({
-      moneyFlow: { summary: { summary: { '5d': { mainNet: 5.0, direction: '净流入', largeNet: 2, mediumNet: 1, smallNet: 0.5 } } }, source: 'estimated' },
+    // [R1-4 20261205d] 第 13 条原断言「source=estimated → flowSourceLabel 含『估算』」已失效：
+    // 用户三约束之二停用了 K 线量价编造兜底（estimateMoneyFlowFromHistory 不再被调用），
+    // 代码里已不再产生 estimated 态，硬测它等于测一段不存在的分支。
+    // 新语义：无源 → source='unavailable' → label 明说不可用，既不得出现「估算」，也不得静默留空。
+    const unavail = CF.computeCapitalConclusion(bullishData({
+      moneyFlow: { summary: null, source: 'unavailable' },
     }), {});
-    ok(typeof est.flowSourceLabel === 'string' && est.flowSourceLabel.includes('估算'), '估算来源在 flowSourceLabel 如实披露');
-    ok(est.label !== api.label || /方向不明|中性/.test(est.label), `估算来源结论不高于真实来源（api=${api.label} / estimated=${est.label}）`);
+    ok(typeof unavail.flowSourceLabel === 'string' && unavail.flowSourceLabel.includes('不可用'),
+      '无源时 flowSourceLabel 如实披露「不可用」');
+    ok(!/估算/.test(unavail.flowSourceLabel || ''), '不再出现「估算」字样（编造兜底已停用）');
+    ok(unavail.label !== api.label || /方向不明|中性/.test(unavail.label),
+      `无源结论不高于有源（api=${api.label} / unavailable=${unavail.label}）`);
+    // 历史遗留：调用方若仍传 source='estimated'，也不得再回吐「估算」披露，避免旧态复活
+    const legacy = CF.computeCapitalConclusion(bullishData({
+      moneyFlow: { summary: { summary: { '5d': { netAmount: 5.0, direction: '净流入' } } }, source: 'estimated' },
+    }), {});
+    ok(!/估算/.test(legacy.flowSourceLabel || ''), '遗留 source=estimated 也不再输出「估算」披露（该态已退役）');
   } catch (e) {
     fail++;
     console.log('  ✗ 第 13 条用例异常：' + e.message);

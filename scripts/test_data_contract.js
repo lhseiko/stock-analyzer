@@ -20,7 +20,7 @@ function ok(cond, name) {
 (async () => {
   console.log('== §1 登记完整性 ==');
   const names = list();
-  ok(names.length === 3, '首批登记 3 个指标（ratio20 / changePct / moneyFlowSource），实际 ' + names.length);
+  ok(names.length === 4, '登记 4 项（ratio20 / changePct / moneyFlowSource / dailyKlineChain），实际 ' + names.length);
   for (const n of names) {
     const r = REGISTRY[n];
     ok(r && typeof r.authority === 'string' && /:\d+$/.test(r.authority),
@@ -31,6 +31,7 @@ function ok(cond, name) {
 
   console.log('\n== §2 authorityOf / isForbidden API ==');
   ok(authorityOf('ratio20') === 'lib/volumeEngine.js:276', 'authorityOf(ratio20) 返回正确行号');
+  ok(authorityOf('dailyKlineChain') === 'lib/klineChain.js:7', 'authorityOf(dailyKlineChain) 指向唯一链登记');
   ok(isForbidden('ratio20', '用 60日均量 算 ratio20') === true, 'isForbidden 命中 ÷60 日均量');
   ok(isForbidden('ratio20', '20 日均量') === false, 'isForbidden 不误伤合法口径');
 

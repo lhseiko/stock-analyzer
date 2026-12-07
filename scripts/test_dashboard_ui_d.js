@@ -26,16 +26,18 @@ const ve = read('lib/volumeEngine.js');
 const sjd = read('lib/sameDayJudgment.js');
 const server = read('server.js');
 
-section('§1 短期/中期资金文字分析补日均净流入/流出');
-ok(cc.includes('const dailyText = (s, days) =>'), 'capitalCharts.js 定义日均计算 helper');
-ok(cc.includes("typeof s.mainNet !== 'number'") && cc.includes('!isFinite(s.mainNet)') && cc.includes('!(days > 0)'),
-  '数据缺失/非有限值/天数非法时诚实降级，不编造日均值');
-ok(/const avg = Math\.abs\(s\.mainNet\) \/ days/.test(cc), '日均 = 窗口累计主力净额 ÷ 窗口交易日天数');
-ok(cc.includes("s.mainNet > 0 ? '净流入' : s.mainNet < 0 ? '净流出' : '持平'"), '方向按 mainNet 符号独立判定（净流入/净流出/持平）');
-ok(cc.includes('${dailyText(s5, 5)}') && cc.includes('${dailyText(s20, 20)}'), '短期按 5 日、中期按 20 日分别计算');
-ok(cc.includes('近5日主力${dir}') && cc.includes('近20日主力${dir}'), '原累计额文案保留，日均追加在其后');
-ok(cc.includes('日均${d}${avg.toFixed(2)}亿'), '文案含「日均净流入/净流出 X.XX亿」');
-ok(/rows\.push\(\{ icon: '💰'[\s\S]{0,260}tone: moneyTone\(s5\.mainNet\)/.test(cc), '短期资金 tone 仍按累计净额着色，未因追加文字改变');
+section('§1 短期/中期资金文字分析：主力净额（第27条只留主力口径）');
+// [第27条 20261206d] 原 8 条锚在「全单净额 netAmount / 日均」上；第 27 条已裁全单口径，
+// 断言改锚到主力实现（不是放宽：主力判据、主力方向、主力 tone、5/20 日分算仍逐项钉住）。
+ok(cc.includes('const renderPeriod = (s, days, label, icon) =>'), 'capitalCharts.js 定义 renderPeriod helper（原 dailyText 已升级）');
+ok(cc.includes("typeof s.mainNet === 'number' && isFinite(s.mainNet)"),
+  '主力净额存在且有限才走数值分支，缺失/NaN 一律落 -- 分支（第27条）');
+ok(cc.includes('近${days}日主力${md}'), '累计文案为「近N日主力」，不含全单（第27条）');
+ok(cc.includes("s.mainNet > 0 ? '净流入' : s.mainNet < 0 ? '净流出' : '持平'"), '主力方向按 mainNet 符号独立判定（净流入/净流出/持平）');
+ok(cc.includes("renderPeriod(sm['5d'], 5") && cc.includes("renderPeriod(sm['20d'], 20"), '短期按 5 日、中期按 20 日分别计算');
+ok(!cc.includes('近${days}日全单') && !cc.includes('日均${d}'), '全单累计与日均文案已移除（第27条全单口径全裁）');
+ok(cc.includes('tone: moneyTone(s.mainNet)'), '短期资金 tone 恒取主力净额（第27条）');
+ok(cc.includes('--（未满 ${days} 日窗口，已积累 ${actualDays} 个交易日'), '未满窗口显式 -- 并给出已积累交易日数（G2；:1006 兜底分支豁免 actualDays）');
 
 section('§2 20日涨跌日卡：涨多红 / 跌多绿（全站红涨绿跌）');
 for (const [name, src] of [['app.js', app], ['capitalCharts.js', cc]]) {
@@ -83,7 +85,7 @@ ok(ve.includes("schema: 'volume-engine-20261109c'"), '引擎 schema = volume-eng
 ok(sjd.includes("const LAYOUT_VERSION = '20261109c'"), 'LAYOUT_VERSION 已升 20261106o（量价配合子信号输入 signal 值域与分值变化：涨跌判定与 135 格走势档同源，判断记录强制重算）');
 
 section('§6 版本戳与缓存破坏');
-ok(/const APP_VERSION = '20261203e'/.test(server), 'APP_VERSION 已是当前版本');
+ok(/const APP_VERSION = '20261206d'/.test(server), 'APP_VERSION 已是当前版本');
 ok(server.includes('[20261106e]'), 'server.js 存在 [20261106e] 独立变更日志条目');
 ok(server.includes('[20261106d]'), 'server.js 存在 [20261106d] 独立变更日志条目');
 ok(server.includes('[20261106c]') && server.includes('[20261106b]'), '功能引入版本号保留，未随全局升版误改（铁律）');

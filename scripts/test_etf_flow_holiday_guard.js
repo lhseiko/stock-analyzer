@@ -119,12 +119,18 @@ function makeFixture() {
     ok(serverJs.indexOf('etfFlow.getLastSuccessfulFactor()') >= 0, 'server.js 情绪注入点含兜底回读');
     const appJs = fs.readFileSync(path.join(ROOT, 'public/js/app.js'), 'utf8');
     ok(appJs.indexOf('f.fallback') >= 0, 'app.js 情绪卡展示兜底标注');
-    const t1 = fs.readFileSync(path.join(ROOT, 'scripts/test_metric_analysis_vote.js'), 'utf8');
-    const t2 = fs.readFileSync(path.join(ROOT, 'scripts/test_consistency_audit.js'), 'utf8');
+    // [第26条 v2] 删除「读其他测试文件注释里的版本串当锚点」检查（判据无业务语义、不验证任何行为）。
+    // curAv 保留：它是从 server.js 正则解析的变量，不是跨文件锚点，下方断言复用它。
     const curAv = (serverJs.match(/const APP_VERSION = '(\d{8}[a-z])'/) || [])[1];
-    ok(t1.indexOf(curAv) >= 0 && t2.indexOf(curAv) >= 0, `既有守卫版本断言已同步 ${curAv}`);
-    const server = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
-    ok(/const APP_VERSION = '20261203e'/.test(server), "APP_VERSION = '20261116a'");
+    // [第26条 v2] 复用 :118 已读好的 serverJs，去掉对 server.js 的重复读取；文案改动态、不再写死旧串。
+    ok(!!curAv && serverJs.includes("const APP_VERSION = '" + curAv + "'"), 'APP_VERSION 为当前版本（动态取值）');
+    // [第26条 v2] 防回潮静态锁：本文件不得再引用其他测试文件做版本串一致性检查。
+    {
+      const selfSrc = fs.readFileSync(__filename, 'utf8');
+      const banned = ['test_metric' + '_analysis_vote', 'test_' + 'consistency_audit'];
+      const leftover = banned.filter(n => selfSrc.split(n).length - 1 > 0);
+      ok(leftover.length === 0, `本文件不含其他测试文件引用做版本锚点（第26条防回潮）：${leftover.join(',') || '无'}`);
+    }
   }
 
   console.log(`\n结果：${pass} 通过 / ${fail} 失败`);
