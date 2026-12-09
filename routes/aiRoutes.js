@@ -24,6 +24,8 @@ const { findPython } = require('../lib/pyRuntime');
 // 20260913d：行业指数运行状态侧车（running/error）与僵死阈值。
 // 直接 require 子模块，不经 aiAugment 门面 —— 门面导出基线（24 键）受 scripts/export-snapshot.js 守卫，不得增删。
 const { readIndustryIndexState, STALE_RUNNING_MS } = require('../lib/ai/market');
+// 20261209：行业分析卡片改为「外部研究」内容优先（data/industry-analysis/<code>.json）
+const { loadDeskAnalysis } = require('../lib/industryDeskAnalysis');
 
 const router = express.Router();
 
@@ -420,6 +422,9 @@ router.post('/api/ai/industry-index', async (req, res) => {
     if (!symbol && !industry && !induCode) {
       return res.status(400).json({ success: false, error: 'NO_INPUT', message: '缺少行业信息' });
     }
+    // 20261209：该股已有外部研究卡片时不触发 AI 联网，避免白跑一次调用后又被外部内容盖住
+    const desk = loadDeskAnalysis(symbol);
+    if (desk) return res.json(Object.assign({}, desk, { skippedAi: true }));
     const data = await analyzeIndustryIndex({ symbol, industryName: industry, induName, induCode, force: true, background: true });
     res.json(data);
   } catch (err) {
@@ -429,6 +434,9 @@ router.post('/api/ai/industry-index', async (req, res) => {
 router.get('/api/ai/industry-index/:symbol', (req, res) => {
   const symbol = String(req.params.symbol || '').trim();
   if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL' });
+  // 20261209：先查 symbol 级「外部研究」文件；命中则直接返回，回退才走 AI 缓存
+  const desk = loadDeskAnalysis(symbol);
+  if (desk) return res.json(desk);
   const { induCode, induName, industry } = req.query;
   // 优先用东方财富行业代码定位缓存，否则退回行业名
   const cacheName = industry || induName;

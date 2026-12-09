@@ -115,6 +115,10 @@ window.IndustryCharts = {
         ytdClass = v > 0 ? 'bull' : v < 0 ? 'bear' : 'neutral';
       }
       const codeBadge = boardData.indexCode ? `<span class="ind-index-code">${this._escape(boardData.indexCode)}</span>` : '';
+      // 20261209：外部研究卡片（data/industry-analysis/<code>.json）——小标题与结构随来源切换
+      const externalBadge = boardData.external ? '<span class="ind-index-code ind-external-badge">外部研究</span>' : '';
+      const subTrend = boardData.external ? '🔎 行业近况' : '📈 近期走势';
+      const subOutlook = boardData.external ? '🔭 展望与风险' : '🔭 后市展望';
       const levelLine = boardData.currentLevel ? `<span class="ind-index-level">${this._escape(boardData.currentLevel)}</span>` : '';
       const asOfLine = boardData.asOf ? `<span class="ind-index-asof">数据截至 ${this._escape(boardData.asOf)}</span>` : '';
       const drivers = (boardData.keyDrivers || []).map(d => `<span class="ind-driver-chip">${this._escape(d)}</span>`).join('');
@@ -127,7 +131,7 @@ window.IndustryCharts = {
       html += `
         <div class="ind-overview-index">
           <div class="ind-overview-index-head">
-            <div class="ind-overview-index-title">📊 ${this._escape(boardData.indexName || '行业代表指数')} ${codeBadge}</div>
+            <div class="ind-overview-index-title">📊 ${this._escape(boardData.indexName || '行业代表指数')} ${codeBadge} ${externalBadge}</div>
             <div class="ind-overview-index-metrics">
               ${levelLine}
               ${ytd ? `<span class="ind-index-ytd ind-${ytdClass}">年初至今 ${this._escape(ytd)}</span>` : ''}
@@ -136,10 +140,11 @@ window.IndustryCharts = {
             ${refreshingBadge}
           </div>
           ${lastErrorLine}
-          ${boardData.recentTrend ? `<div class="ind-overview-section"><div class="ind-overview-sub">📈 近期走势</div><div class="ind-overview-text">${this._escape(boardData.recentTrend)}</div></div>` : ''}
+          ${boardData.recentTrend ? `<div class="ind-overview-section"><div class="ind-overview-sub">${subTrend}</div><div class="ind-overview-text">${this._escape(boardData.recentTrend)}</div></div>` : ''}
           ${drivers ? `<div class="ind-overview-section"><div class="ind-overview-sub">🧭 核心驱动</div><div class="ind-driver-chips">${drivers}</div></div>` : ''}
-          ${boardData.outlook ? `<div class="ind-overview-section"><div class="ind-overview-sub">🔭 后市展望</div><div class="ind-overview-text">${this._escape(boardData.outlook)}</div></div>` : ''}
+          ${boardData.outlook ? `<div class="ind-overview-section"><div class="ind-overview-sub">${subOutlook}</div><div class="ind-overview-text">${this._escape(boardData.outlook)}</div></div>` : ''}
           ${boardData.valuationNote ? `<div class="ind-overview-section"><div class="ind-overview-sub">💰 估值分位</div><div class="ind-overview-text">${this._escape(boardData.valuationNote)}</div></div>` : ''}
+          ${boardData.stockFit ? `<div class="ind-overview-section"><div class="ind-overview-sub">🎯 对个股的含义</div><div class="ind-overview-text">${this._escape(boardData.stockFit)}</div></div>` : ''}
           ${boardData.source ? `<div class="ind-overview-source">📎 来源：${this._escape(boardData.source)}</div>` : ''}
         </div>`;
     } else if (boardData && boardData.status === 'running') {

@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>股票投资分析工作台</title>
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261206d">
-  <link rel="icon" type="image/png" sizes="512x512" href="icon.png?v=20261206d">
-  <link rel="stylesheet" href="css/style.css?v=20261206d">
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261209c">
+  <link rel="icon" type="image/png" sizes="512x512" href="icon.png?v=20261209c">
+  <link rel="stylesheet" href="css/style.css?v=20261209c">
   <script>
     // 启动时确保 URL 带 ?v= 参数（用于破坏静态资源缓存）。
     // 重要：版本号以 server.js 的 APP_VERSION 为准，由服务端重定向统一下发，
@@ -42,7 +42,7 @@
   <!-- 顶栏：大盘行情状态栏（上证/深证/创业板/科创50/日经指数/恒生/纳斯达克/道琼斯），支持折叠 -->
   <header id="marketTopbar" class="market-topbar">
     <div class="topbar-inner">
-      <div class="topbar-brand"><img class="brand-logo" src="icon.png?v=20261206d" alt="logo">股票分析台</div>
+      <div class="topbar-brand"><img class="brand-logo" src="icon.png?v=20261209c" alt="logo">股票分析台</div>
       <div id="marketTopbarIndices" class="topbar-indices">
         <span class="tb-loading">大盘行情加载中…</span>
       </div>
@@ -116,7 +116,7 @@
           <!-- 20261107：每日复盘（Key=daily-review / 路由 /daily-review / 组件 DailyReviewPage / 排序 30）。
                工作台为原生多页面无前端路由，故用 data 属性承载规格元数据，按钮新开独立页。 -->
           <button class="home-action-btn home-action-btn-accent" data-nav-key="daily-review" data-nav-order="30"
-                  onclick="window.open('/daily-review?v=20261206d', '_blank')"
+                  onclick="window.open('/daily-review?v=20261209c', '_blank')"
                   title="每日复盘：交易日 15:35 生成正式版、20:30 补录龙虎榜，由大模型生成 Markdown 报告">每日复盘</button>
           <button class="home-action-btn" onclick="App.openAISettings()">AI 设置</button>
           <button class="home-action-btn" onclick="window.open('logic-model.html', '_blank')" title="在新标签页按页面布局查看整个工作台的逻辑框架">工作台逻辑模型</button>
@@ -619,6 +619,16 @@
                 </div>
                 <div id="deepConclusion" class="conclusion-panel"></div>
                 <div id="valuationAiBody" class="ai-holder-body" style="display:none"></div>
+
+                <!-- 第 35 条 P-2 步 A：外部观点（原文）只读展示。默认隐藏，仅有在期观点时由 JS 打开 -->
+                <div id="deepExternalClaimsCard" class="claims-panel" style="display:none">
+                  <div class="claims-panel-head">
+                    <span class="claims-panel-title">外部观点（原文）</span>
+                    <span id="deepExternalClaimsMeta" class="claims-panel-meta"></span>
+                  </div>
+                  <div class="claims-panel-note">以下为外部 AI 观点原文，<strong>仅供参考</strong>，不构成判断依据；判断与评级由本工作台代码生成。</div>
+                  <div id="deepExternalClaimsList" class="claims-panel-list"></div>
+                </div>
               </div>
 
               <!-- 最新财报解读（AI 联网，标题由 JS 根据实际报告期动态设置） -->
@@ -895,7 +905,7 @@
               <!-- 行业分析总览：行业归属 + 行业指数 + 走势（合并卡片） -->
               <div class="chart-card large" id="industryOverviewCard">
                 <div class="chart-header">
-                  <h3>🏭 行业分析总览</h3>
+                  <h3>🏭 行业分析</h3>
                   <div class="ai-head-actions">
                     <span id="industryOverviewDate" class="ai-date"></span>
                     <button class="btn-journal-add" id="industryOverviewAiBtn">AI 联网获取</button>
@@ -1138,30 +1148,33 @@
     <button class="err-close" id="errorBannerClose" title="关闭">✕</button>
   </div>
 
-  <script src="js/storage.js?v=20261206d"></script>
-    <script src="js/chartTheme.js?v=20261206d"></script>
-    <script src="js/chart3D.js?v=20261206d"></script>
-    <script src="js/charts.js?v=20261206d"></script>
-  <script src="js/deepCharts.js?v=20261206d"></script>
-  <script src="js/industryCharts.js?v=20261206d"></script>
-  <script src="js/capitalCharts.js?v=20261206d"></script>
-  <script src="js/notes.js?v=20261206d"></script>
-  <script src="js/shareholderCharts.js?v=20261206d"></script>
-  <script src="js/docStore.js?v=20261206d"></script>
-  <script src="js/export.js?v=20261206d"></script>
-  <script src="js/homeNews.js?v=20261206d"></script>
-  <script src="js/homeHotTopics.js?v=20261206d"></script>
-  <script src="js/homeMacro.js?v=20261206d"></script>
-  <script src="js/homeRank.js?v=20261206d"></script>
-  <script src="js/healthPanel.js?v=20261206d"></script>
-  <script src="js/dataStatus.js?v=20261206d"></script>
+  <script src="js/storage.js?v=20261209c"></script>
+    <script src="js/chartTheme.js?v=20261209c"></script>
+    <script src="js/chart3D.js?v=20261209c"></script>
+    <script src="js/charts.js?v=20261209c"></script>
+  <script src="js/deepCharts.js?v=20261209c"></script>
+  <script src="js/industryCharts.js?v=20261209c"></script>
+  <script src="js/capitalCharts.js?v=20261209c"></script>
+  <script src="js/notes.js?v=20261209c"></script>
+  <script src="js/shareholderCharts.js?v=20261209c"></script>
+  <script src="js/docStore.js?v=20261209c"></script>
+  <script src="js/export.js?v=20261209c"></script>
+  <script src="js/homeNews.js?v=20261209c"></script>
+  <script src="js/homeHotTopics.js?v=20261209c"></script>
+  <script src="js/homeMacro.js?v=20261209c"></script>
+  <script src="js/homeRank.js?v=20261209c"></script>
+  <script src="js/healthPanel.js?v=20261209c"></script>
+  <script src="js/dataStatus.js?v=20261209c"></script>
   <!-- logicModel.js 已移至独立页面 logic-model.html 引用（20261025c 弹窗改页面），首页不再加载 -->
 
-  <script src="js/stockLog.js?v=20261206d"></script>
-  <script src="js/markdown.js?v=20261206d"></script>
-  <script src="js/stockReviewUI.js?v=20261206d"></script>
-  <script src="js/honestyBadge.js?v=20261206d"></script>
-  <script src="js/app.js?v=20261206d"></script>
+  <script src="js/stockLog.js?v=20261209c"></script>
+  <script src="js/markdown.js?v=20261209c"></script>
+  <script src="js/stockReviewUI.js?v=20261209c"></script>
+  <!-- [第34条 个股决策试点] 试点股 688289 决策式一页纸：规则纯函数 + 渲染入口（须先于 app.js 加载） -->
+  <script src="js/stockDecisionRules.js?v=20261209c"></script>
+  <script src="js/newStockDecision.js?v=20261209c"></script>
+  <script src="js/honestyBadge.js?v=20261209c"></script>
+  <script src="js/app.js?v=20261209c"></script>
   <!-- AI 设置弹窗（20260902e：双模型 · 联网 / 本地分离） -->
   <div class="ai-modal-overlay hidden" id="aiSettingsModal">
     <div class="ai-modal ai-modal-wide">

@@ -193,7 +193,8 @@ console.log('\n§6 下游相邻模块一次性同步');
   });
   eq('8 个 HTML 无旧版本戳残留', stale, []);
   const hits = htmls.reduce((n, f) => n + (read('public/' + f).match(new RegExp(`\\?v=${currentVersion}`, 'g')) || []).length, 0);
-  eq(`全站 ?v=${currentVersion} 缓存戳总数`, hits, 57);
+  // [第34条 个股决策试点] index.html 新增 2 个脚本（stockDecisionRules / newStockDecision），全站戳 57 → 59
+  eq(`全站 ?v=${currentVersion} 缓存戳总数`, hits, 59);
 }
 
 // ============ §7 合规边界 ============

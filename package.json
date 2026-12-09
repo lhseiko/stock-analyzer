@@ -4,10 +4,11 @@
   "description": "Stock Investment Analysis Workbench",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node scripts/start_server.js",
     "dev": "node server.js",
     "test": "node scripts/run_all_tests.js",
-    "test:quick": "node scripts/run_all_tests.js --quick"
+    "test:quick": "node scripts/run_all_tests.js --quick",
+    "start:plain": "node server.js"
   },
   "dependencies": {
     "axios": "^1.6.0",

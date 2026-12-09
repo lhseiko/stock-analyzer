@@ -527,8 +527,14 @@ const CapitalCharts = {
     // 角落副标注：覆盖区间必须按 mainNetMeta 动态实算，禁止写死「20 个交易日」（第 23 条 Q3 同款纪律）；
     // 文案要能承受将来时——回补只到 lastDate，之后主力柱断档属如实呈现。
     const _meta = (mf && mf.mainNetMeta) || null;
+    // [第39条 20261209a] 主力来源二态：em-api（东财 fflow/kline 自动取数）/ 外部回补（人工抄录）。
+    // 角标必须随来源走，不能把「机器取」标成「人抄」。
+    const _auto = !!(_meta && _meta.autoFetched);
+    const _srcName = _auto ? '东财API自动取数' : '外部回补';
     const mainNote = (_meta && _meta.available)
-      ? `主力为外部回补，覆盖 ${_meta.firstDate}~${_meta.lastDate}（${_meta.days} 个交易日），此后待下一次回补${_meta.approx ? '；按亿两位小数抄录，含舍入' : ''}`
+      ? (_auto
+        ? `主力为东财API自动取数，覆盖 ${_meta.firstDate}~${_meta.lastDate}（${_meta.days} 个交易日），此后待下一次回补（fflow/kline，定稿后取）`
+        : `主力为外部回补，覆盖 ${_meta.firstDate}~${_meta.lastDate}（${_meta.days} 个交易日），此后待下一次回补${_meta.approx ? '；按亿两位小数抄录，含舍入' : ''}`)
       : '主力回补未覆盖，主力柱暂不显示';
     const unavailTitle = {
       text: isUnavailable ? '资金流向（源不可用）' : '',
@@ -613,6 +619,9 @@ const CapitalCharts = {
     const meta = (mf && mf.mainNetMeta) ? mf.mainNetMeta : null;
     const mainAvail = !!(meta && meta.available);
     const approx = !!(meta && meta.approx);
+    // [第39条 20261209a] 来源角标：em-api 与人工抄录分开，标题/角标不共用一套文案。
+    const autoFetch = !!(meta && meta.autoFetched);
+    const srcName = autoFetch ? '东财API自动取数' : '外部回补';
     const covText = (meta && meta.firstDate && meta.lastDate)
       ? `${meta.firstDate} ~ ${meta.lastDate}（${meta.days} 个交易日）` : '';
     // [第27条 20261206d] 顶部说明只说主力覆盖：原「新浪资金流四档 · 本地逐日账本」与 mf.actualDays 账本天数已移除。
@@ -620,12 +629,12 @@ const CapitalCharts = {
     // 「已积累」改取 mainNetMeta.days（与 covText 同源、不写死）；主力未回补时不显示天数。
     const daysText = (mainAvail && meta && typeof meta.days === 'number') ? `已积累 ${meta.days} 个交易日` : '主力未回补';
     let dateNote = `${lastDate ? `截止 ${lastDate} · ` : ''}${daysText}`;
-    if (mainAvail) dateNote += ` · 主力：外部回补 ${covText}${approx ? '（亿级两位小数近似）' : ''}`;
+    if (mainAvail) dateNote += ` · 主力：${srcName} ${covText}${approx ? '（亿级两位小数近似）' : ''}`;
     if (source === 'unavailable') dateNote += ' · 源不可用（东财主力源封锁）';
     const fmtYi = (v) => ((typeof v === 'number' && isFinite(v)) ? `${v > 0 ? '+' : ''}${v}亿` : '--');
     const mutedStyle = 'color:var(--text-secondary)';
     const badgeStyle = 'font-size:11px;font-weight:400;opacity:.8;margin-left:4px;border:1px solid currentColor;border-radius:3px;padding:0 3px;white-space:nowrap;';
-    const mainBadge = mainAvail ? `<span style="${badgeStyle}">外部回补${approx ? '·近似' : ''}</span>` : '';
+    const mainBadge = mainAvail ? `<span style="${badgeStyle}">${srcName}${approx ? '·近似' : ''}</span>` : '';
     // [第25条 20261206c] 主力方向取值（07 §〇③ 裁决：前端必须容错旧接口）。
     // 三值判据与后端 capitalFlow.mainDirOf 逐字同义：只认显示值（亿元两位小数），0 或非数 → null。
     // 注意：入参是 mainNet 的显示值（后端已换算），不是原始元值——否则 0.00 会配上一个方向，自相矛盾。
@@ -938,6 +947,8 @@ const CapitalCharts = {
       const meta = (mf && mf.mainNetMeta) ? mf.mainNetMeta : null;
       const mainAvail = !!(meta && meta.available);
       const approxTag = (meta && meta.approx) ? '·近似' : '';
+      // [第39条 20261209a] 主力来源角标随 mainSource 走（em-api / 人工抄录），不写死一句。
+      const srcTag = (meta && meta.autoFetched) ? '东财API自动取数' : `外部回补${approxTag}`;
       const covText = (meta && meta.firstDate && meta.lastDate) ? `${meta.firstDate} ~ ${meta.lastDate}` : '（覆盖区间未知）';
       const renderPeriod = (s, days, label, icon) => {
         // [第27条 20261206d] 只判主力：原 hasNet（全单净额/超大单/大单/日均）分支整段删除。
@@ -948,7 +959,7 @@ const CapitalCharts = {
           rows.push({
             icon,
             label: `${label}（主力口径）`,
-            text: `近${days}日主力${md}${Math.abs(s.mainNet)}亿〔外部回补${approxTag}〕`,
+            text: `近${days}日主力${md}${Math.abs(s.mainNet)}亿〔${srcTag}〕`,
             tone: moneyTone(s.mainNet),
           });
         } else if (mainAvail) {

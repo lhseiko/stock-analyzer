@@ -185,7 +185,7 @@ console.log('[AC-5/AC-6] 落盘接线（静态）');
   ok(/investigation: context\.investigation \|\| null,/.test(src), 'rec.investigation 取自 context.investigation（与 marketLinkage 同级显式落盘）');
   ok(/const investigation = \{[\s\S]*?asOf: date,[\s\S]*?barsSource:[\s\S]*?barsLastDate:[\s\S]*?limitStatus,[\s\S]*?ma: maRes\.ma,[\s\S]*?keyLevels,[\s\S]*?volumePriceDivergence,\s*\};/.test(src), 'investigation 七键齐全且 asOf 直接绑定复盘日 date');
   ok(/limitStatus: investigation\.limitStatus,/.test(src) && /ma: investigation\.ma,/.test(src) && /keyLevels: investigation\.keyLevels,/.test(src) && /volumePriceDivergence: investigation\.volumePriceDivergence,/.test(src), 'context.quote.* 四字段为 investigation 逐字段镜像（AC-6 映射同源零漂移）');
-  ok(/SCHEMA_VERSION = 'stock-review-20261206a'/.test(src), 'SCHEMA_VERSION = stock-review-20261206a（第24条 资金子项全单缺→主力兜底，按铁律再升；第20条批D 已归档）');
+  ok(/SCHEMA_VERSION = 'stock-review-20261208a'/.test(src), 'SCHEMA_VERSION = stock-review-20261208a（第28条 量能缺口并入+diag+S1，事实来源变更按铁律升版；第24条 已归档）');
 }
 
 console.log('[AC-5] 运行时落盘（mock LLM + 真实 Context；网络不可达自动跳过）');

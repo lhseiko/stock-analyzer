@@ -52,6 +52,10 @@
       '.sr-btn:disabled{opacity:.5;cursor:not-allowed;}',
       '.sr-status{font-size:12px;color:var(--text-secondary);margin-left:4px;}',
       '.sr-banner{display:none;background:var(--tint-green);border:1px solid var(--green);color:var(--green);border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:12px;line-height:1.7;}',
+      // [第29条 A3 返工 R3] caliber 固有口径折叠区（默认折叠、琥珀口径色、不抢正文注意力）
+      '.sr-gap-caliber{margin-top:6px;font-size:12px;}',
+      '.sr-gap-caliber summary{cursor:pointer;color:var(--accent);opacity:.85;user-select:none;}',
+      '.sr-gap-caliber div{color:var(--text-secondary);margin-top:4px;line-height:1.6;}',
       '.sr-meta{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;}',
       '.sr-chip{display:inline-flex;align-items:center;gap:6px;background:var(--bg-card);border:1px solid var(--border);border-radius:999px;padding:4px 12px;font-size:12px;color:var(--text-primary);}',
       '.sr-chip b{font-weight:600;}',
@@ -221,16 +225,49 @@
     const b = document.getElementById('srBanner');
     if (!b) return;
     const gaps = (rec && Array.isArray(rec.dataGaps)) ? rec.dataGaps : [];
+    // [第29条 返工 R0] 口径/来源说明独立容器：只进「数据口径」折叠区（默认折叠），永不进横幅正文行
+    const notes = (rec && Array.isArray(rec.dataNotes)) ? rec.dataNotes : [];
     const giveup = rec && rec.giveupStreak >= 3;
-    if (giveup || gaps.length) {
+    if (giveup || gaps.length || notes.length) {
       b.style.display = 'block';
       const parts = [];
       if (giveup) {
         parts.push('⚠️ 该股已连续 <b>' + esc(rec.giveupStreak) + '</b> 个复盘日触发失效条件——今日卡片末尾的「连续失效反查」一节已用历史记录反查 AI 漏看的数据与环境变化，请重点阅读。');
       }
       // [20261113d] 历史补生成 / 数据缺口如实告知（不静默）
-      if (gaps.length) {
-        parts.push('⚠️ 数据不足：' + gaps.map(function (g) { return esc(g); }).join('；'));
+      // [第29条 A3 返工 R3] 横幅分层：只报 missing（⚠️ 数据不足）与 anomaly（ℹ️ 当日数据提示），
+      // 每条压一行内；caliber（固有口径，每天一样）收进「数据口径」可展开区（默认折叠），不占横幅。
+      // [第31条 S3-ui] scope 类缺口防御性分流：结构性口径句（行业未识别/未纳入对照范围——天天一样，非当日故障）
+      // 不进 ⚠️ 横幅，改入「数据口径」折叠区。新记录由服务端 reasonKind 分流（scope 进 dataNotes），
+      // 此处兜底旧记录 dataGaps 里已落盘的 scope 句（S4 重跑前历史卡）。
+      const isScopeGap = function (t) {
+        return /未能识别该股所属行业|未纳入同业对照范围|未覆盖内置映射/.test(String(t || ''));
+      };
+      // 兼容旧记录：无 dataGapItems 时整组按 missing 处理（旧读不静默）。
+      const items = (rec && Array.isArray(rec.dataGapItems) && rec.dataGapItems.length)
+        ? rec.dataGapItems.map(function (it) {
+            return (it.class === 'missing' && isScopeGap(it.text)) ? { text: it.text, class: 'caliber' } : it;
+          })
+        : gaps.map(function (g) { return { text: g, class: isScopeGap(g) ? 'caliber' : 'missing' }; });
+      const missing = items.filter(function (it) { return it.class === 'missing'; });
+      const anomaly = items.filter(function (it) { return it.class === 'anomaly'; });
+      // [第29条 返工 R0] dataNotes 并入口径区：与 dataGaps 的 caliber 类同区展示（文本不同不重复），
+      // 旧记录无 dataNotes 时自然为空数组，行为不变
+      const caliber = items.filter(function (it) { return it.class === 'caliber'; })
+        .concat(notes.map(function (n) { return { text: n, class: 'caliber' }; }));
+      const oneLine = function (it) {
+        const t = esc(it.text || '');
+        return t.length > 90 ? t.slice(0, 90) + '…' : t;
+      };
+      if (missing.length) {
+        parts.push('⚠️ 数据不足：' + missing.map(oneLine).join('；'));
+      }
+      if (anomaly.length) {
+        parts.push('ℹ️ 当日数据提示：' + anomaly.map(oneLine).join('；'));
+      }
+      if (caliber.length) {
+        parts.push('<details class="sr-gap-caliber"><summary>数据口径说明（' + caliber.length + ' 条，默认折叠）</summary>'
+          + caliber.map(function (it) { return '<div>' + oneLine(it) + '</div>'; }).join('') + '</details>');
       }
       b.innerHTML = parts.join('<br>');
     } else {
@@ -281,7 +318,8 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // 当日缓存若是 LLM 降级快照则自动 force 重生成（20261110e 事故修复），正常缓存直接复用
-        body: JSON.stringify({ name: name, force: !!state.forceNext, date: targetDate }),
+        // [第29条 返工] force 恒为 true：按钮语义=重新生成（旧逻辑仅降级快照才 force，导致当日已有旧结构卡时点按钮永远返回旧卡——用户「重新生成也没有变化」根因）
+        body: JSON.stringify({ name: name, force: true, date: targetDate }),
       });
       if (tk !== viewToken) return; // 期间已切股/切页，丢弃本次结果
       state.forceNext = false;

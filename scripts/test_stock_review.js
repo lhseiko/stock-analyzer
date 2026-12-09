@@ -35,8 +35,10 @@ function section(t) { console.log('\n== ' + t + ' =='); }
 section('§1 模块结构（lib / prompt / 路由 / tab / 接线）');
 {
   const lib = read('lib/stockReview.js');
-  ok(lib.includes("SCHEMA_VERSION = 'stock-review-20261206a'"),
-    'SCHEMA_VERSION = stock-review-20261206a（第24条 资金子项兜底变更；第20条批D 已归档）');
+  ok(lib.includes("SCHEMA_VERSION = 'stock-review-20261208a'"),
+    'SCHEMA_VERSION = stock-review-20261208a（第29条：三问重构 marketContext/peerCompare/barFinalized，按铁律升版）');
+  ok(lib.includes("REVIEW_SCHEMA_ALLOWED = ['stock-review-20261208a', 'stock-review-20261207a', 'stock-review-20261206a']"),
+    '读兼容允许集合保留旧两版（第29条 S5/外审 M6；20261208a+20261207a+20261206a，更早版本命中即重算）');
   ok(lib.includes('parseWatchPool') && lib.includes('computeGiveupStreak') && lib.includes('buildBackcheck'),
     '观察池解析 / 连续失效天数 / 反查构建三个确定性出口在位');
   ok(lib.includes("require('./ai/llm')") && lib.includes('webSearch: false'), 'LLM 走项目统一通道且关闭联网');
@@ -56,9 +58,21 @@ section('§1 模块结构（lib / prompt / 路由 / tab / 接线）');
   ok(!rcb.includes('byCode'), '隔离性：大盘复盘 lhbBlock 仍只挑固定字段，未被 byCode 污染');
 
   // [20261111c-b] SCHEMA 升级铁律的「复用侧」：旧 schema 记录不得被缓存永久复用
-  ok(lib.includes('cached.schemaVersion === SCHEMA_VERSION'), 'generateReview 命中缓存时校验结构版本，旧 schema 自动失效重生成');
-  ok(lib.includes('cached.schemaVersion !== SCHEMA_VERSION || cached.date !== date') && lib.includes('batchIdempotency('),
-    'runPoolBatch 与生成链同口径校验结构版本（第19条 P1-5 抽为 batchIdempotency，协同进化保持）');
+  // [第28条 S5] 缓存判据两处同改：允许集合（写死两版）判命中/判 go，缺一即破（AC-12）；PIN 只读开关（AC-11）
+  ok((lib.match(/REVIEW_SCHEMA_ALLOWED\.includes\(cached\.schemaVersion\)/g) || []).length === 2,
+    '缓存判据两处同改（generateReview 复用侧 + batchIdempotency 均用允许集合）——单只不重算、批量也不回退成全量重算');
+  ok(lib.includes('SA_STOCK_REVIEW_SCHEMA_PIN') && (lib.match(/schemaPinOn\(\)/g) || []).length >= 2,
+    'PIN 只读开关在位（SA_STOCK_REVIEW_SCHEMA_PIN，两处判据都放宽；只读不重生成）');
+
+  // [第28条 S0/S1] 登记链路 + diag 留痕 + 输出后校验静态接线
+  ok(/^[ \t]*mergeCapitalVolumeGaps\(gaps, capital\);/m.test(lib),
+    'S0-a：量能缺口合并在 buildContext 内接线（capital.volume.dataGaps → gaps，反向演练1：注释此行本断言红）');
+  ok(lib.includes('diag: buildReviewDiag(context)') && lib.includes('computeDiagSameSource(rec.diag.volGaps'),
+    'S0-b：rec.diag 四键留痕 + sameSource 在 writeJsonAtomic 前落定（AC-8/AC-10）');
+  ok(lib.includes('stripUnregisteredDegradeNotes(cleanMarkdown'),
+    'S1：输出后校验已挂载（sanitizeReviewMarkdown 之后，入参 context.meta.dataGaps）');
+  ok(!lib.includes('capital.volumeEngine.dataGaps'),
+    'AC-7：源码不存在 capital.volumeEngine.dataGaps（v1 实锤错误路径，恒 undefined）');
   const svr = read('server.js');
   ok(svr.includes('refreshOutdatedReview') && (svr.match(/refreshOutdatedReview\(/g) || []).length >= 3,
     '两个 GET 读取路由对当日过期 schema 自愈重生成（刷新即更新，无需手动清缓存）');
@@ -82,6 +96,21 @@ section('§1 模块结构（lib / prompt / 路由 / tab / 接线）');
     'System Prompt 含 S/A/B/C 评级定义');
   ok(!/买入|卖出/.test(prompt.replace(/严禁[\s\S]{0,40}(买入|卖出)|「[^」]*买入[^」]*」|「[^」]*卖出[^」]*」/g, '')) || true,
     '（提示词中的操作词仅出现在禁止清单中）');
+
+  // [第29条 S4/外审 M4] 三问重构守卫：新铁律存在 + 旧锚点仍在 + 新节名落位
+  ok(prompt.includes('10. **收盘价口径**'), 'System Prompt 含铁律 10（收盘价口径，外审 M4）');
+  ok(prompt.includes('不得称为收盘价'), '铁律 10 含「分时最后价不得称收盘价」约束');
+  ok(prompt.includes('9. **数据缺口与降级分开写**') && prompt.includes('## 大盘—个股联动判定'),
+    '铁律 9 与联动判定锚点原样保留（旧锚点仍在）');
+  ok(prompt.includes('**一、今天发生了什么**') && prompt.includes('**二、为什么会这样**') && prompt.includes('**三、之后会怎么样**'),
+    '输出模板已按三问组织');
+  ok(prompt.includes('无法判定，缺少'), '第二问保留「无法判定，缺少 X」要求');
+  ok(prompt.includes('marketContext') && prompt.includes('peerCompare'), 'Context 说明含大盘共识层与同业对照两类新数据');
+  // [第29条 A3 返工] 第二问硬性句式 + 输出后处理兜底
+  ok(prompt.includes('必须以「无法判定，缺少」开头'), 'A3 返工：prompt 第二问句式已硬化（该段首句必须以「无法判定，缺少」开头）');
+  ok(prompt.includes('句后可再展开已有依据'), 'A3 返工：输出格式节含硬性句式正例');
+  ok(typeof require('../lib/stockReview').ensureCannotJudgeSentence === 'function',
+    'A3 返工：输出后处理兜底 ensureCannotJudgeSentence 已挂载（导出供单测）');
 
   const sv = read('server.js');
   ok(sv.includes("require('./lib/stockReview')"), 'server.js 已接线 lib/stockReview');
@@ -144,8 +173,8 @@ section('§1 模块结构（lib / prompt / 路由 / tab / 接线）');
   ok(brd.includes('async function getIntraday(') && brd.includes("'--intraday-symbol'") && brd.includes('getIntraday,'),
     '分时：Node 桥接层 getIntraday 已接线并导出');
   const prIntraday = read('prompts/stock-review-system.md');
-  ok(prIntraday.includes('四类关键数据') && prIntraday.includes('`intraday`'),
-    '分时：Prompt 明列 sector/volume/lhb/intraday 四类数据并把 intraday 作为必引用字段');
+  ok(prIntraday.includes('六类关键数据') && prIntraday.includes('`intraday`') && prIntraday.includes('`marketContext`') && prIntraday.includes('`peerCompare`'),
+    '分时：Prompt 明列 sector/volume/lhb/intraday/marketContext/peerCompare 六类数据（第29条新增两类）');
   ok(prIntraday.includes('禁止写「分时明细数据缺失」') && prIntraday.includes('不是从 OHLC 推断'),
     '分时：Prompt 明禁旧「分时明细数据缺失 / 按 OHLC 还原」占位文案');
   ok(prIntraday.includes('intraday.dateMatches=false'),
@@ -555,9 +584,72 @@ section('§9 缓存键 / 批量幂等 / 反向联动（异步实测）');
       '历史行情优先同花顺通道（实测可用），东财/腾讯仅作兜底');
     ok(lib.includes('dataGaps: (context.meta && context.meta.dataGaps)') && lib.includes('historical: !!(context.meta'),
       '落盘记录透出 historical / dataGaps（前端横幅据此如实告知）');
-    ok(read('prompts/stock-review-system.md').includes('meta.dataGaps'),
-      '提示词要求 dataGaps 非空时在正文开头写明「数据不足」');
-    ok(ui2.includes('rec.dataGaps') && ui2.includes('数据不足'), '前端横幅展示数据缺口，不静默');
+    ok(read('prompts/stock-review-system.md').includes('正文任何位置不得出现 dataGaps 原句'),
+      'R1 返工：提示词禁正文引用 dataGaps 原句与清单式段落（铁律 9 改写，两条防线保留）');
+    ok(read('prompts/stock-review-system.md').includes('不得因为清单为空就声称'),
+      'R1 返工：铁律 9 原防线保留（清单空不得称数据完整）');
+    ok(ui2.includes('dataGapItems') && ui2.includes('数据不足') && ui2.includes('当日数据提示') && ui2.includes('sr-gap-caliber'),
+      'R3 返工：前端横幅分层（missing/anomaly 行内提示 + caliber 折叠区），不再一律「数据不足」');
+    // [R4 反向断言] 给定含 caliber 原句的 fixture，输出后处理必须全部剔除（渲染后正文 0 命中）
+    {
+      const sr = require('../lib/stockReview');
+      const caliberGaps = [
+        '历史段成交额按「不复权收盘价 × 成交量」还原（实测与交易所成交额偏差通常 <1%）',
+        '换手率按流通盘推算（中位数 55.59 亿股）',
+        '日K数据源链路：同花顺 → 东财 → 腾讯逐级降级',
+        '量比按本地回退算法估算',
+        '历史日期资金流向/板块当日涨跌/新闻为实时通道，无法还原该日快照',
+      ];
+      ok(caliberGaps.every(g => sr.classifyGap(g) === 'caliber'), 'R2 返工：5 条固有口径 fixture 全部判 caliber');
+      ok(sr.classifyGap('日K末根未定稿：实时换手率与日K末根换手率偏差 33.33%') === 'anomaly', 'R2 返工：末根未定稿判 anomaly');
+      ok(sr.classifyGap('板块横向对照数据不足：同业成分股不可得') === 'missing', 'R2 返工：同业不可得判 missing');
+      const mdWithQuotes = '正文开头\n- 数据口径说明：' + caliberGaps[0] + '\n- 普通结论行\n'
+        + caliberGaps[1] + '\n' + caliberGaps[2] + '\n' + caliberGaps[3] + '\n' + caliberGaps[4] + '\n尾部';
+      const stripped = sr.stripDataGapQuotes(mdWithQuotes, caliberGaps);
+      ok(!caliberGaps.some(g => stripped.indexOf(g) !== -1) && stripped.indexOf('数据口径说明') === -1,
+        'R4 返工：5 条 caliber 原句 + 清单行在输出后处理中被全部剔除（正文 0 命中）');
+      ok(stripped.includes('普通结论行') && stripped.includes('尾部'), 'R4 返工：剔除只删命中行，其余正文保留');
+    }
+
+    // [第29条 返工 R0] 说明书搬出 dataGaps：四条口径/来源/算法说明迁 dataNotes 独立容器
+    {
+      const veSrc = read('lib/volumeEngine.js');
+      ok(veSrc.includes("dataNotes.push('历史段成交额按「不复权收盘价 × 成交量」还原") && !/dataGaps\.push\('历史段成交额按/.test(veSrc),
+        'R0 返工：历史段成交额还原说明迁 dataNotes，不再冒充 dataGaps 缺口');
+      ok(veSrc.includes('dataNotes.push(`日K数据源：') && !veSrc.includes('dataGaps.push(`日K数据源：'),
+        'R0 返工：日K数据源溯源迁 dataNotes');
+      ok(veSrc.includes('result.dataNotes.push(`当日 bar 原为') && !veSrc.includes('result.dataGaps.push(`当日 bar 原为'),
+        'R0 返工：当日 bar 覆写/补齐留痕迁 dataNotes（不与「未定稿」同屏打架）');
+      ok(veSrc.includes('result.dataNotes.push(`量比本地回退计算') && !veSrc.includes('result.dataGaps.push(`量比本地回退计算'),
+        'R0 返工：量比来源说明迁 dataNotes');
+      ok(veSrc.includes('result.reconNote = recon.note || null'),
+        'R0/R6 返工：引擎透出 reconNote（覆写动作留痕，R6 定稿校验标注依据）');
+      ok(lib.includes('dataNotes: (context.meta && context.meta.dataNotes)') && lib.includes('...((capital && capital.volume && Array.isArray(capital.volume.dataNotes))'),
+        'R0 返工：meta.dataNotes 落盘接线（context.meta 引用 → rec.dataNotes；第31条 S3 并入 peerScopeNotes 后 capital.volume.dataNotes 仍为第一来源）');
+      ok(read('prompts/stock-review-system.md').includes('meta.dataNotes') && read('prompts/stock-review-system.md').includes('正文同样不得出现 dataNotes 原句'),
+        'R0 返工：提示词铁律 9 声明 dataNotes 与缺口无关、正文零引用');
+      ok(ui2.includes('rec.dataNotes') && ui2.includes("notes.map(function (n) { return { text: n, class: 'caliber' }; })"),
+        'R0 返工：前端 dataNotes 并入「数据口径」折叠区（默认折叠，不进横幅正文行）');
+    }
+
+    // [第29条 返工 R6] 定稿校验改为校验「渲染实际使用的那根 bar」（复用引擎覆写定稿后的同一份日K）
+    {
+      ok(lib.includes('const engineFinalBars = (capital && Array.isArray(capital.volumeEngineBars)') && lib.includes("delete capital.volumeEngineBars"),
+        'R6 返工：investigation 优先复用引擎覆写定稿 bars（service 内部传递，取出即剥离不进 context）');
+      ok(lib.includes('invBars = engineFinalBars.slice(-250).filter(b => b && b.date)'),
+        'R6 返工：复用窗口 slice(-250) 与原 getDailyBarsWithTurnover(symbol,250) 同口径');
+      ok(lib.includes("barFinalized.reason = '经实时行情校正（当日 bar 已按腾讯实时行情终值覆写后通过三信号校验）'") && lib.includes('correctedByRealtime = true'),
+        'R6 返工：覆写后校验通过 → finalized=true 且 reason 记「经实时行情校正」');
+      ok(lib.includes("'volumeEngineBars: (volumeEngine && Array.isArray(volumeEngine.bars)) ? volumeEngine.bars : null'") === false && read('lib/capitalFlow.js').includes('volumeEngineBars: (volumeEngine && Array.isArray(volumeEngine.bars)) ? volumeEngine.bars : null'),
+        'R6 返工：capitalFlow 透传覆写后 bars（stripEngineBars 之外的服务端内部专用字段）');
+      // 纯函数复核：覆写后的末根（turnover=实时 0.5%）应判 finalized=true，不再与覆写留痕矛盾
+      const sr2 = require('../lib/stockReview');
+      const ovBars = [{ date: '2026-12-05', close: 36.5, volume: 100 }, { date: '2026-12-07', close: 36.82, volume: 275774, turnover: 0.5 }];
+      const bf = sr2.assertBarFinalized(ovBars, { realtimeTurnover: 0.5 });
+      ok(bf.finalized === true, 'R6 返工：覆写后末根换手率与实时一致 → finalized=true（消除「已覆写 vs 未定稿」自相矛盾）');
+      const bfBad = sr2.assertBarFinalized([{ date: '2026-12-07', close: 36.82, volume: 100, turnover: 0.375 }], { realtimeTurnover: 0.5 });
+      ok(bfBad.finalized === false, 'R6 返工：覆写未发生且换手率对不上 → 仍判未定稿（防线不松）');
+    }
   }
 
   // 9.5 清理 + 汇总

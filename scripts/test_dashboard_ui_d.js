@@ -27,7 +27,7 @@ const sjd = read('lib/sameDayJudgment.js');
 const server = read('server.js');
 
 section('§1 短期/中期资金文字分析：主力净额（第27条只留主力口径）');
-// [第27条 20261206d] 原 8 条锚在「全单净额 netAmount / 日均」上；第 27 条已裁全单口径，
+// [第27条 20261207b] 原 8 条锚在「全单净额 netAmount / 日均」上；第 27 条已裁全单口径，
 // 断言改锚到主力实现（不是放宽：主力判据、主力方向、主力 tone、5/20 日分算仍逐项钉住）。
 ok(cc.includes('const renderPeriod = (s, days, label, icon) =>'), 'capitalCharts.js 定义 renderPeriod helper（原 dailyText 已升级）');
 ok(cc.includes("typeof s.mainNet === 'number' && isFinite(s.mainNet)"),
@@ -85,7 +85,7 @@ ok(ve.includes("schema: 'volume-engine-20261109c'"), '引擎 schema = volume-eng
 ok(sjd.includes("const LAYOUT_VERSION = '20261109c'"), 'LAYOUT_VERSION 已升 20261106o（量价配合子信号输入 signal 值域与分值变化：涨跌判定与 135 格走势档同源，判断记录强制重算）');
 
 section('§6 版本戳与缓存破坏');
-ok(/const APP_VERSION = '20261206d'/.test(server), 'APP_VERSION 已是当前版本');
+ok(/const APP_VERSION = '20261209c'/.test(server), 'APP_VERSION 已是当前版本');
 ok(server.includes('[20261106e]'), 'server.js 存在 [20261106e] 独立变更日志条目');
 ok(server.includes('[20261106d]'), 'server.js 存在 [20261106d] 独立变更日志条目');
 ok(server.includes('[20261106c]') && server.includes('[20261106b]'), '功能引入版本号保留，未随全局升版误改（铁律）');

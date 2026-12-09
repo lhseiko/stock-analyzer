@@ -1035,7 +1035,55 @@ const DeepCharts = {
     el.style.display = '';
   },
 
-  // Render trend prediction panel
+  // [20261209][第 35 条 P-2 步 A] 外部观点（原文）只读折叠块
+  // 边界 5（验收方 §七-1）：claim_text 是外部 AI 自由文本，只按纯文本渲染——
+  // 一律走 textContent / createElement，禁止 innerHTML 直塞与 markdown 解析；text_html 仅在必须拼串时使用。
+  renderExternalClaims(block) {
+    const card = document.getElementById('deepExternalClaimsCard');
+    const list = document.getElementById('deepExternalClaimsList');
+    const metaEl = document.getElementById('deepExternalClaimsMeta');
+    if (!card || !list) return;
+    list.textContent = '';
+    if (!block || !Array.isArray(block.items) || !block.items.length) {
+      card.style.display = 'none';
+      return;
+    }
+    for (const it of block.items) {
+      const row = document.createElement('div');
+      row.className = 'claims-item';
+
+      const head = document.createElement('div');
+      head.className = 'claims-item-head';
+      const who = document.createElement('span');
+      who.className = 'claims-item-who';
+      who.textContent = [it.agent, it.model, it.promptVersion].filter(Boolean).join(' · ');
+      const when = document.createElement('span');
+      when.className = 'claims-item-when';
+      when.textContent = String(it.date || '') + (Number(it.seq) > 1 ? `（第 ${it.seq} 版）` : '');
+      head.appendChild(who);
+      head.appendChild(when);
+
+      const body = document.createElement('div');
+      body.className = 'claims-item-text';
+      body.textContent = String(it.text || '');   // 纯文本，转义交给 DOM
+
+      row.appendChild(head);
+      row.appendChild(body);
+      if (it.evidenceCount) {
+        const ev = document.createElement('div');
+        ev.className = 'claims-item-evidence';
+        ev.textContent = `证据引用：${it.evidenceCount} 条`;
+        row.appendChild(ev);
+      }
+      list.appendChild(row);
+    }
+    const m = block.meta || {};
+    if (metaEl) {
+      metaEl.textContent = `共 ${m.count || block.items.length} 条 · 时效闸 ${m.freshnessTradingDays || 5} 个交易日 · 截至 ${m.asOf || ''}`;
+    }
+    card.style.display = '';
+  },
+
   // 20260903h：深度分析页已彻底移除技术面模块（走势预判/技术指标信号/操作建议），
   // 技术分析统一保留在技术面分析页，避免跨页数据口径不一致。
 
@@ -1962,6 +2010,8 @@ const DeepCharts = {
     safe('cninfoAnnouncements', () => this.loadCninfoAnnouncements(this._symbol, this._stockName));
     safe('earningsReport', () => this.renderEarningsReport(sections.earningsReport, this._symbol, this._stockName));
     safe('conclusion', () => this.renderConclusion(sections.conclusion, sections.currentPrice));
+    // [20261209][第 35 条 P-2 步 A] 外部观点旁挂：无数据/被开关关闭时隐藏卡片，不影响任何其它卡片
+    safe('externalClaims', () => this.renderExternalClaims(sections.externalClaims));
     safe('revenueCost', () => this.renderRevenueCost(sections.revenueCostData));
     safe('roeMarginTrend', () => this.renderRoeMarginTrend(sections.roeMarginTrend));
     safe('shortTermRisk', () => this.renderShortTermRisk(sections.shortTermRisk));

@@ -3125,11 +3125,11 @@ const App = {
         const mfm = mf.mainNetMeta || null;
         const sm20 = (mf.summary && mf.summary.summary) ? mf.summary.summary['20d'] : null;
         const disc = (sm20 && typeof sm20.mainNet === 'number')
-          ? `${sm20.mainNet > 0 ? '+' : ''}${sm20.mainNet} 亿（外部回补${mfm && mfm.approx ? '·近似' : ''}）`
+          ? `${sm20.mainNet > 0 ? '+' : ''}${sm20.mainNet} 亿（${(mfm && mfm.autoFetched) ? '东财API自动取数' : `外部回补${mfm && mfm.approx ? '·近似' : ''}`}）`
           : (mfm && mfm.available ? '—（近20日主力不齐，补录后恢复）' : '—（主力未回补）');
         // [第27条 20261206d] 去掉「· 全单净额：…」段：该值恒为「—（无数据）」，是用户截图里最扎眼的一句。
         // r5/lastR/net 失去引用已一并移除；title 同步裁掉全单描述。
-        return `<div class="conclusion-dual" title="主力口径=东方财富网页人工抄录的外部回补（东方财富 fflow 源已路径级封锁）">近20日主力：${esc(disc)}</div>`;
+        return `<div class="conclusion-dual" title="主力口径=${esc((mfm && mfm.sourceLabel) || '东方财富回补')}">近20日主力：${esc(disc)}</div>`;
       })() : ''}
       ${data && data._meta ? `<div class="conclusion-meta" title="${esc(data._meta.source + ' · ' + data._meta.channelUsed + ' · ' + (data._meta.finality ? '已收盘定稿' : '盘中（未定稿）'))}">${esc(data._meta.source)} · ${esc(data._meta.channelUsed)} · ${esc(data._meta.finality ? '已收盘定稿' : '盘中（未定稿）')}</div>` : ''}
     `;
@@ -3175,6 +3175,12 @@ const App = {
 
   // ---- Overview tab ----
   renderOverview(data) {
+    // [第40条 P2] 去试点门槛：全部个股简介 tab 渲染「决策式一页纸」；
+    // [第42条 A] 改为彻底不回退：接口未就绪时先渲染决策页并后台补拉，旧简介不再自动出现（restoreOverview 仅手动/异常出口）
+    if (typeof renderStockDecision !== 'undefined' && this.currentSymbol) {
+      renderStockDecision(this.currentSymbol);
+      return;
+    }
     const { history, technical, fundamental } = data;
     // 20261012：留存 overview 数据，供信息分析卡加载完成后回填「主要产品」截图
     this._overviewData = data;
@@ -5437,12 +5443,16 @@ const App = {
   _updateIndustryOverviewHeader(data) {
     const dateEl = document.getElementById('industryOverviewDate');
     const rf = document.getElementById('industryOverviewRefresh');
+    const aiBtn = document.getElementById('industryOverviewAiBtn');
     if (dateEl && data && data.date) {
       const d = new Date(data.date);
       const pad = (n) => String(n).padStart(2, '0');
       dateEl.textContent = '更新于 ' + `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     }
-    if (rf) rf.style.display = '';
+    // 20261209：外部研究卡片不提供「AI 联网获取」入口，避免覆盖人工分析产出
+    const external = !!(data && data.external);
+    if (aiBtn) aiBtn.style.display = external ? 'none' : '';
+    if (rf) rf.style.display = external ? 'none' : '';
   },
 
   // ---- Shareholders Analysis (issue5) ----

@@ -85,7 +85,7 @@ ok(/主力净额\(近5日\)·外部回补/.test(sdj), '子项名称写明「·�
 ok(/const dirTxt = mn > 0 \? '净流入' : '净流出';/.test(sdj), '方向由 mainNet 符号判定（不依赖 mf5.direction）');
 ok(/rawShare: 0\.05/.test(sdj), '兜底子项权重仍是 0.05（归一化零改动）');
 ok(/口径=外部回补（东方财富网页人工抄录，非新浪四档）/.test(sdj), 'detail 写明口径来源');
-ok(/SCHEMA_VERSION = 'stock-review-20261206a'/.test(sr), 'SCHEMA_VERSION 已升 stock-review-20261206a');
+ok(/SCHEMA_VERSION = 'stock-review-20261208a'/.test(sr), 'SCHEMA_VERSION 已升 stock-review-20261208a（第28条 升版协同）');
 
 // ---------- AC-5 degrade 三态 ----------
 console.log('\n[24] AC-5 stockSentiment degrade 三态');

@@ -4597,6 +4597,8 @@ a.mo-tile-link:hover .mo-link-mark { opacity: 1; }
 .ind-index-head { display: flex; flex-direction: column; gap: 6px; }
 .ind-index-title { font-size: 16px; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ind-index-code { font-size: 12px; font-weight: 500; color: var(--text-secondary); background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; }
+/* 20261209：外部研究卡片标识（行业分析卡片改为技能产出内容后加） */
+.ind-external-badge { color: #d4a94a; border-color: rgba(212, 169, 74, 0.45); background: rgba(212, 169, 74, 0.10); }
 .ind-index-metrics { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
 .ind-index-level { font-size: 22px; font-weight: 700; color: var(--text-primary); }
 .ind-index-ytd { font-size: 14px; font-weight: 600; }

@@ -108,7 +108,7 @@ ok(postLaunch.length === 0 || snapLive > 0, `上线后 ${postLaunch.length} 份�
 
 section('§9 不替换原因子 / 历史零回填 / #059 落盘 + 升 SCHEMA（静态断言）');
 const src = read('lib/stockReview.js');
-ok(/const SCHEMA_VERSION = 'stock-review-20261206a'/.test(src), 'SCHEMA_VERSION 升至 stock-review-20261206a（第24条 资金子项兜底变更；第20条批D 已归档）');
+ok(/const SCHEMA_VERSION = 'stock-review-20261208a'/.test(src), 'SCHEMA_VERSION 升至 stock-review-20261208a（第28条 升版协同；第24条 已归档）');
 // [任务卡 #059] 落盘守卫：rec 必须写入 marketLinkage，否则前端 GET 读不到、全站归因失效。
 ok(/marketLinkage: context\.marketLinkage \|\| null/.test(src), 'rec 落盘含 marketLinkage 字段（#059 根因修复）');
 ok(!/marketLinkage: context\.marketLinkage \|\| null[\s\S]{0,80}backfill/.test(src), '落盘字段不参与历史回填');

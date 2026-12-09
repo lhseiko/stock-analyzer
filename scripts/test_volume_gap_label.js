@@ -47,13 +47,15 @@ function mkBars(n, basis) {
 console.log('\n[1] 引擎 gap 文案：raw_close vs qfq_close');
 {
   const pcRaw = ve._precompute(mkBars(260, 'raw_close'));
-  const gapsRaw = pcRaw.dataGaps || [];
-  ok(gapsRaw.some(g => /不复权收盘价/.test(g)), 'raw_close → 出现「不复权收盘价还原」说明');
+  // [第29条 返工 R0] 说明类文案迁 dataNotes 容器：断言改「在 dataNotes 中 + 不再冒充 dataGaps 缺口」
+  const gapsRaw = (pcRaw.dataGaps || []).concat(pcRaw.dataNotes || []);
+  ok((pcRaw.dataNotes || []).some(g => /不复权收盘价/.test(g)), 'raw_close → 「不复权收盘价还原」说明在 dataNotes（R0 分容器）');
+  ok(!(pcRaw.dataGaps || []).some(g => /不复权收盘价/.test(g)), 'raw_close → dataGaps 不再含历史段成交额说明（R0：不冒充数据不足）');
   ok(!gapsRaw.some(g => /推算值/.test(g)), 'raw_close → 不再出现「推算值」字样');
   ok(gapsRaw.some(g => /不影响结论/.test(g)), 'raw_close → 明示「不影响结论」');
 
   const pcQfq = ve._precompute(mkBars(260, 'qfq_close'));
-  const gapsQfq = pcQfq.dataGaps || [];
+  const gapsQfq = (pcQfq.dataGaps || []).concat(pcQfq.dataNotes || []);
   ok(gapsQfq.some(g => /推算值/.test(g)), 'qfq_close（回退）→ 保留「推算值」提示');
 }
 
