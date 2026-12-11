@@ -288,9 +288,22 @@ const DeepCharts = {
       }, true);
       return;
     }
-    const years = valid.map(d => d.year);
+    const years = valid.map(d => d.year + (d.isCurrent && d.ttm ? '(TTM)' : ''));
+    const proxyPoints = valid.filter(d => d.isProxy);
+    const ttmPoints = valid.filter(d => d.ttm);
     chart.setOption({
-      tooltip: { trigger: 'axis' },
+      tooltip: {
+        trigger: 'axis',
+        formatter: (params) => {
+          if (!params || !params.length) return '';
+          const d = valid[params[0].dataIndex];
+          if (!d) return '';
+          let l1 = label1 + '：' + d[key1] + ' 亿' + (d.ttm ? '（TTM）' : '');
+          if (key1 === 'netAssets' && d.netAssetsDate) l1 += '（' + d.netAssetsDate + '）';
+          if (d.isProxy) l1 += ' ⚠ 近似' + (d.proxyFrom ? '（' + d.proxyFrom + '）' : '');
+          return d.year + '<br/>' + l1 + '<br/>' + label2 + '：' + d.marketCap + ' 亿';
+        },
+      },
       legend: { data: [label1, label2], top: 0 },
       grid: { left: '10%', right: '10%', bottom: '8%', top: '15%' },
       xAxis: { type: 'category', data: years },
@@ -303,18 +316,25 @@ const DeepCharts = {
         { name: label2, type: 'line', yAxisIndex: 1, data: valid.map(d => d.marketCap), smooth: true, itemStyle: { color: this.colors.marketCap }, label: { show: true, formatter: '{c}' } },
       ],
     });
-    // 市值对比数据说明（幂等）
+    // 市值对比数据说明（幂等，且可随切股更新）
     const el = document.getElementById(id);
     if (el && el.parentElement) {
       const noteId = id + '-mcap-note';
-      if (!el.parentElement.querySelector('#' + noteId)) {
-        const note = document.createElement('div');
+      let note = el.parentElement.querySelector('#' + noteId);
+      if (!note) {
+        note = document.createElement('div');
         note.id = noteId;
         note.className = 'segment-note';
-        note.innerHTML = '<b>口径说明：</b>左轴为' + label1 + '，右轴为市值，双轴刻度不同便于观察收入/利润/净资产与市值的相对走势。' +
-          (valid.some(d => d.year >= 2026) ? '2026 年及以后若无年报，财务指标取最近可用年报作为近似参考。' : '');
         el.parentElement.appendChild(note);
       }
+      let noteText = '<b>口径说明：</b>左轴为' + label1 + '，右轴为市值，双轴刻度不同便于观察收入/利润/净资产与市值的相对走势。';
+      if (ttmPoints.length) {
+        noteText += '当年点为最新报告期 TTM 滚动值（营收/归母净利），净资产取最新报告期' + (ttmPoints[0].netAssetsDate ? '（' + ttmPoints[0].netAssetsDate + '）' : '') + '。';
+      } else if (valid.some(d => Number(d.year) >= 2026)) {
+        noteText += '当年点无季报时，财务指标取最近可用年报作为近似参考。';
+      }
+      if (proxyPoints.length) noteText += '标 ⚠ 的当年点为年报近似（缺季报数据），非当期口径。';
+      note.innerHTML = noteText;
     }
   },
 

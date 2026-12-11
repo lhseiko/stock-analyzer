@@ -617,6 +617,9 @@ const CapitalCharts = {
     // 主力列带「外部回补」角标，601318 这类亿级近似值再加「近似」。
     const lastDate = summary.recent5?.length ? summary.recent5[summary.recent5.length - 1].date : '';
     const meta = (mf && mf.mainNetMeta) ? mf.mainNetMeta : null;
+    // [第45条 S2 20261211d] 窗口锚点＝最近已定稿交易日（后端 asOf），今日未定稿行不进累计。
+    const intraday = (mf && mf.intraday) ? mf.intraday : null;
+    const asOfShown = (summary && summary.asOf) ? summary.asOf : lastDate;
     const mainAvail = !!(meta && meta.available);
     const approx = !!(meta && meta.approx);
     // [第39条 20261209a] 来源角标：em-api 与人工抄录分开，标题/角标不共用一套文案。
@@ -628,9 +631,11 @@ const CapitalCharts = {
     // 理由：去全单后若仍显示四档积累天数，用户会把「四档攒了 N 天」误读成「主力覆盖 N 天」。
     // 「已积累」改取 mainNetMeta.days（与 covText 同源、不写死）；主力未回补时不显示天数。
     const daysText = (mainAvail && meta && typeof meta.days === 'number') ? `已积累 ${meta.days} 个交易日` : '主力未回补';
-    let dateNote = `${lastDate ? `截止 ${lastDate} · ` : ''}${daysText}`;
+    let dateNote = `${asOfShown ? `截止 ${asOfShown} · ` : ''}${daysText}`;
     if (mainAvail) dateNote += ` · 主力：${srcName} ${covText}${approx ? '（亿级两位小数近似）' : ''}`;
     if (source === 'unavailable') dateNote += ' · 源不可用（东财主力源封锁）';
+    // [第45条 S2] 止血文案：今日未到 15:40 定稿线时，明确告知「今日这一格稍后自己会补」，别让人以为断源
+    if (intraday && intraday.date) dateNote += ` · 今日（${intraday.date}）主力数据 15:40 自动取数后更新`;
     const fmtYi = (v) => ((typeof v === 'number' && isFinite(v)) ? `${v > 0 ? '+' : ''}${v}亿` : '--');
     const mutedStyle = 'color:var(--text-secondary)';
     const badgeStyle = 'font-size:11px;font-weight:400;opacity:.8;margin-left:4px;border:1px solid currentColor;border-radius:3px;padding:0 3px;white-space:nowrap;';
@@ -1107,6 +1112,10 @@ const CapitalCharts = {
     const mf = data.moneyFlow || {};
     const margin = data.marginTrading || {};
     const summary = mf.summary?.summary || {};
+    // [第45条 S2 20261211d] 资金窗口末端＝接口 asOf（已定稿交易日）；评分理由必须写清截止日，
+    // 否则盘中「近5日」与收盘后「近5日」字面相同、含义不同，事后无法复核。
+    const flowAsOf = mf.summary?.asOf || null;
+    const asOfTag = flowAsOf ? `（截至 ${flowAsOf}）` : '';
 
     let score = 50; // 中性起点
     const reasons = [];
@@ -1133,12 +1142,12 @@ const CapitalCharts = {
       const amt = Math.abs(s5.mainNet);
       const ratio = fmc > 0 ? (s5.mainNet / fmc) * 100 : null;
       if (ratio === null) {
-        if (s5.mainNet > 0) { score += 15; reasons.push(`近5日主力净流入${amt.toFixed(2)}亿，+15`); }
-        else { score -= 15; reasons.push(`近5日主力净流出${amt.toFixed(2)}亿，-15`); }
+        if (s5.mainNet > 0) { score += 15; reasons.push(`近5日主力净流入${amt.toFixed(2)}亿${asOfTag}，+15`); }
+        else { score -= 15; reasons.push(`近5日主力净流出${amt.toFixed(2)}亿${asOfTag}，-15`); }
       } else {
         const sc = this.flowScoreByRatio(ratio, 15);
         score += sc;
-        reasons.push(`近5日主力${s5.mainNet > 0 ? '净流入' : '净流出'}${amt.toFixed(2)}亿(占流通市值${ratio.toFixed(2)}%)${sc > 0 ? '，+' : '，'}${sc}`);
+        reasons.push(`近5日主力${s5.mainNet > 0 ? '净流入' : '净流出'}${amt.toFixed(2)}亿(占流通市值${ratio.toFixed(2)}%)${asOfTag}${sc > 0 ? '，+' : '，'}${sc}`);
       }
     }
 
@@ -1148,12 +1157,12 @@ const CapitalCharts = {
       const amt = Math.abs(s20.mainNet);
       const ratio = fmc > 0 ? (s20.mainNet / fmc) * 100 : null;
       if (ratio === null) {
-        if (s20.mainNet > 0) { score += 10; reasons.push(`近20日主力净流入${amt.toFixed(2)}亿，+10`); }
-        else { score -= 10; reasons.push(`近20日主力净流出${amt.toFixed(2)}亿，-10`); }
+        if (s20.mainNet > 0) { score += 10; reasons.push(`近20日主力净流入${amt.toFixed(2)}亿${asOfTag}，+10`); }
+        else { score -= 10; reasons.push(`近20日主力净流出${amt.toFixed(2)}亿${asOfTag}，-10`); }
       } else {
         const sc = this.flowScoreByRatio(ratio, 10);
         score += sc;
-        reasons.push(`近20日主力${s20.mainNet > 0 ? '净流入' : '净流出'}${amt.toFixed(2)}亿(占流通市值${ratio.toFixed(2)}%)${sc > 0 ? '，+' : '，'}${sc}`);
+        reasons.push(`近20日主力${s20.mainNet > 0 ? '净流入' : '净流出'}${amt.toFixed(2)}亿(占流通市值${ratio.toFixed(2)}%)${asOfTag}${sc > 0 ? '，+' : '，'}${sc}`);
       }
     }
 

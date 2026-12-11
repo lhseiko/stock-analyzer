@@ -63,11 +63,11 @@ console.log('===== 3. run 集成（零网络注入 2026H1 锚点 + 现价 24.18�
   const r = await m.run('600460', { price: 24.18, statements: mockS });
   ok('3.1 正常输出（非终止）', r.ok && !r.terminated && r.dedicated && r.silan);
   ok('3.2 锚点自动识别 = 2026-06-30 半年报', r.anchor && r.anchor.asOf === '2026-06-30' && r.anchor.stageLabel === '半年报');
-  ok('3.3 完整度 80/100（A40+B20+C0+H20）', r.completeness === 80);
+  ok('3.3 完整度 100/100（A40+B20+C20+H20，第43条C级补全）', r.completeness === 100);
   ok('3.4 完整度≥70 → 无可靠性提示', !r.reliabilityHint);
-  ok('3.5 身份证台账 25 项', r.dataLedgerRows && r.dataLedgerRows.length === 25);
+  ok('3.5 身份证台账 28 项（C级由1条拆4条，第43条）', r.dataLedgerRows && r.dataLedgerRows.length === 28);
   ok('3.6 台账全带三要素（报告期/级别/获取方式）', r.dataLedgerRows.every(x => x.value.includes('报告期') && x.label.includes('级]') && x.value.includes('获取方式')));
-  ok('3.7 级别矩阵 4 行且 A 同步 / B 同步（半年报锚）/ C 滞后', r.levelMatrixRows.length === 4 && r.levelMatrixRows[0].synced === true && r.levelMatrixRows[1].synced === true && r.levelMatrixRows[2].synced === false);
+  ok('3.7 级别矩阵 4 行且 A 同步 / B 同步（半年报锚）/ C 已补充同步（第43条）', r.levelMatrixRows.length === 4 && r.levelMatrixRows[0].synced === true && r.levelMatrixRows[1].synced === true && r.levelMatrixRows[2].synced === true);
   ok('3.8 口径锁定 PE(TTM) = 24.18×16.63÷6.50 = 61.86 倍', r.caliberRows[0].value.includes('61.86'));
   ok('3.9 口径锁定 PB(LF) = 402.32÷123.50 = 3.26 倍', r.caliberRows[1].value.includes('3.26'));
   ok('3.10 口径锁定 PS(TTM) = 402.32÷139.78 = 2.88 倍', r.caliberRows[2].value.includes('2.88'));
@@ -82,7 +82,7 @@ console.log('===== 3. run 集成（零网络注入 2026H1 锚点 + 现价 24.18�
   ok('3.19 现价 24.18 在区间内 → 合理', r.rating === '合理' && r.fairValueRange[0] < 24.18 && 24.18 < r.fairValueRange[1]);
   ok('3.20 DCF 基数 TTM 化生效（确定性：两次运行中枢一致）', r.fairValueCenter != null && near(r.fairValueCenter, 27.57, 0.01));
   ok('3.21 兼容字段保留（assumpRows 7 项/scenRows/matrixRows/freshnessRows）', r.assumpRows.length === 7 && r.scenRows.length === 3 && r.matrixRows.length === 5 && r.freshnessRows.length > 0);
-  ok('3.22 summaryNote 含锚点+TTM+完整度', /锚点 2026-06-30/.test(r.summaryNote) && /139\.78/.test(r.summaryNote) && /80\/100/.test(r.summaryNote));
+  ok('3.22 summaryNote 含锚点+TTM+完整度100（第43条）', /锚点 2026-06-30/.test(r.summaryNote) && /139\.78/.test(r.summaryNote) && /100\/100/.test(r.summaryNote));
 
   console.log('===== 4. 治理边界与诚实中止 =====');
   const rAnn = await m.run('600460', { price: 24.18, statements: { ...mockS, prevSameRev: null, prevSameNp: null } });

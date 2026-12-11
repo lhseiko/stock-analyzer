@@ -8,10 +8,12 @@ const { getDb } = require('../lib/db');
 let pass = 0, fail = 0;
 function expect(name, cond, extra) { if (cond) pass += 1; else { fail += 1; console.log('FAIL', name, JSON.stringify(extra || '')); } }
 
-expect('单源清单播种（第十七次裁定 1-a：24 行）', feedIngest.seedSingleSource() === 24, feedIngest.SINGLE_SOURCE.length);
+// [第48条 2026-12-10] 24 → 25：新增 macro_event 族 GLOB 条目 `macro_event.*`（slug 变体键算单源，
+// 非 keyRe 占位），行数为真实常量变化，非放宽判据。
+expect('单源清单播种（第十七次裁定 1-a：24 行 + 第48条 GLOB 1 行 = 25）', feedIngest.seedSingleSource() === 25, feedIngest.SINGLE_SOURCE.length);
 const db = getDb();
-expect('清单落库 24 行', db.prepare('SELECT COUNT(*) AS n FROM feed_single_source').get().n === 24);
-expect('播种幂等', feedIngest.seedSingleSource() === 24 && db.prepare('SELECT COUNT(*) AS n FROM feed_single_source').get().n === 24);
+expect('清单落库 25 行', db.prepare('SELECT COUNT(*) AS n FROM feed_single_source').get().n === 25);
+expect('播种幂等', feedIngest.seedSingleSource() === 25 && db.prepare('SELECT COUNT(*) AS n FROM feed_single_source').get().n === 25);
 
 const ASOF = '2026-12-08T02:00:00.000Z';
 const st = (dt, kp, sym) => db.prepare(`SELECT effective_status FROM feed_data_arbitrated WHERE symbol=? AND data_type=? AND key_path=?`).get(sym, dt, kp);

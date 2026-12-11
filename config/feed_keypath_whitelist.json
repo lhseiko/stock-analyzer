@@ -173,7 +173,12 @@
       "macro_event.date",
       "macro_event.actual",
       "macro_event.forecast",
-      "macro_event.previous"
+      "macro_event.previous",
+      "macro_event.<slug>.name",
+      "macro_event.<slug>.date",
+      "macro_event.<slug>.actual",
+      "macro_event.<slug>.forecast",
+      "macro_event.<slug>.previous"
     ],
     "company_profile": [
       "company_profile.main_business",
@@ -247,6 +252,9 @@
     "macro_event.actual",
     "macro_event.forecast",
     "macro_event.previous",
+    "macro_event.<slug>.actual",
+    "macro_event.<slug>.forecast",
+    "macro_event.<slug>.previous",
     "fund_holding.shares",
     "fund_holding.weight",
     "sector_hot.<code>.E.seen",
@@ -268,6 +276,8 @@
     "kline_daily.date",
     "macro_event.name",
     "macro_event.date",
+    "macro_event.<slug>.name",
+    "macro_event.<slug>.date",
     "fund_holding.fund_name",
     "fund_holding.report_period",
     "valuation_input.report_period",

@@ -55,10 +55,10 @@ ok(/state\.token/.test(nsd) && /token !== state\.token/.test(nsd), 'token 防过
 ok(!/sd-na-box[\s\S]{0,40}buildHtml/.test(nsd), 'buildHtml 三态兜底未被改成骨架逻辑（无侵入）');
 
 console.log('\n[P4 版本锚点]');
-ok(/const APP_VERSION = '20261209c'/.test(server), 'server.js APP_VERSION = 20261209c');
-ok(/const APP_VERSION = '20261209c'/.test(health), 'routes/healthRoutes.js APP_VERSION 同步');
-ok(idx.includes('app.js?v=20261209c'), 'index.html app.js 版本戳已升');
-ok(idx.includes('newStockDecision.js?v=20261209c'), 'index.html newStockDecision.js 版本戳已升');
+ok(/const APP_VERSION = '20261211d'/.test(server), 'server.js APP_VERSION = 20261211d');
+ok(/const APP_VERSION = '20261211d'/.test(health), 'routes/healthRoutes.js APP_VERSION 同步');
+ok(idx.includes('app.js?v=20261211d'), 'index.html app.js 版本戳已升');
+ok(idx.includes('newStockDecision.js?v=20261211d'), 'index.html newStockDecision.js 版本戳已升');
 const htmls = fs.readdirSync(path.join(ROOT, 'public')).filter(f => f.endsWith('.html'));
 let stale = 0;
 for (const f of htmls) { if (/20261207b/.test(read('public/' + f))) { stale++; } }

@@ -3124,9 +3124,11 @@ const App = {
         // 该窗口主力不齐时不再笼统写「待回填」，而是说清是窗口不齐还是整体没回补。
         const mfm = mf.mainNetMeta || null;
         const sm20 = (mf.summary && mf.summary.summary) ? mf.summary.summary['20d'] : null;
+        // [第45条 S2 20261211d] 窗口末端＝接口 asOf（已定稿交易日），今日未定稿行不进累计
+        const asOf20 = (mf.summary && mf.summary.asOf) ? mf.summary.asOf : null;
         const disc = (sm20 && typeof sm20.mainNet === 'number')
-          ? `${sm20.mainNet > 0 ? '+' : ''}${sm20.mainNet} 亿（${(mfm && mfm.autoFetched) ? '东财API自动取数' : `外部回补${mfm && mfm.approx ? '·近似' : ''}`}）`
-          : (mfm && mfm.available ? '—（近20日主力不齐，补录后恢复）' : '—（主力未回补）');
+          ? `${sm20.mainNet > 0 ? '+' : ''}${sm20.mainNet} 亿（${(mfm && mfm.autoFetched) ? '东财API自动取数' : `外部回补${mfm && mfm.approx ? '·近似' : ''}`}${asOf20 ? `，截至 ${asOf20}` : ''}）`
+          : (mfm && mfm.available ? `—（近20日主力不齐，补录后恢复${asOf20 ? `；窗口截至 ${asOf20}` : ''}）` : '—（主力未回补）');
         // [第27条 20261206d] 去掉「· 全单净额：…」段：该值恒为「—（无数据）」，是用户截图里最扎眼的一句。
         // r5/lastR/net 失去引用已一并移除；title 同步裁掉全单描述。
         return `<div class="conclusion-dual" title="主力口径=${esc((mfm && mfm.sourceLabel) || '东方财富回补')}">近20日主力：${esc(disc)}</div>`;
@@ -8641,6 +8643,8 @@ const App = {
       ? `覆盖 ${mmeta.firstDate}~${mmeta.lastDate}，共 ${mmeta.days} 个交易日`
       : '当前无回补数据';
     const detailRows = [
+      // [第45条 S2 20261211d] 先交代窗口末端，再给数字：今日未定稿时总和天然不含今日，必须先说清
+      ['资金窗口截止', (raw.moneyFlow && raw.moneyFlow.asOf) ? `${raw.moneyFlow.asOf}（最近已定稿交易日）` : '--（未定稿）'],
       // [第22条 20261205d] 主力 f62 无源，原样显示 `--` 并注明原因（不把 undefined 打成一串数字，也不填空了事）；
       // 同时在下面单列「全单净额」作为当前可用口径，避免读的人以为「资金面什么都没测」。
       ['近5日主力净流', (mf5 && typeof mf5.mainNet === 'number') ? `${mf5.mainNet > 0 ? '+' : ''}${mf5.mainNet.toFixed(2)}亿` : '--（口径不可用）'],

@@ -111,7 +111,11 @@ async function main() {
   ok(again.length === 1, `同键幂等，不重复插行（实际 ${again.length}）`);
 
   console.log('\n[22] G1 满位校验与结论层口径');
-  const analysis = await CF.analyzeCapitalFlow('601318', '中国平安', quote, history);
+  // [第45条 S2 20261211d] 口径变更后本用例必须钉死「已定稿时刻」，否则会随真实时钟红绿摆动：
+  // 盘前/盘中跑 → 当日行未过 15:40 定稿线 → 被裁出累计窗口 → actualDays=0（这是新口径的正确行为，
+  // 不是缺陷）。此处注入 now = 当日 16:00（已定稿），断言口径不变：账本 1 天、未满 5 日不出 5d。
+  // 注：注入点 opts.now 仅供测试确定性，生产调用方一律不传。
+  const analysis = await CF.analyzeCapitalFlow('601318', '中国平安', quote, history, { now: rows[0].date + 'T16:00:00+08:00' });
   ok(analysis.moneyFlow.source === 'sina-ledger', `source=sina-ledger（实际 ${analysis.moneyFlow.source}）`);
   ok(analysis.moneyFlow.truthNetInflow === null, 'truthNetInflow 恒 null（主力无源）');
   const sm = analysis.moneyFlow.summary && analysis.moneyFlow.summary.summary;

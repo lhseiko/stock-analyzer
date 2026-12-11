@@ -25,6 +25,9 @@ const path = require('path');
 const fs = require('fs');
 const { DatabaseSync } = require('node:sqlite');
 const { fetchFlowKline, ledgerKeyOf, loadWatchlist } = require('../lib/emMainnetFetch');
+// [第49条 S1] 与 r39_mainnet_fetch.js 同一落点：ipv4first 只在 CLI 进程生效（本脚本直接 require fetchFlowKline，
+// 是第二个会走东财 push2his 的出网入口；不设则对表这一路仍走被 RST 的 IPv6）。禁止移到模块顶层。
+require('../lib/emMainnetFetch').setEmFetchDnsOrder();
 const { isTradingDay, previousTradingDay } = require('../lib/cnTradingCalendar');
 const { localDate } = require('../lib/localDate');
 
