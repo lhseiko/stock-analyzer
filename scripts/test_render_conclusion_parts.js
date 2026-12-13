@@ -31,11 +31,15 @@ function renderOld(conclusion, isEstimated, esc) {
       }).join('')}${v.gateNote ? `<span class="ve-bd-gate">${esc(v.gateNote)}</span>` : ''}</div>` : '';
     const srcNoteHtml = v.flowSourceLabel ? `
       <div class="ve-src-note">${esc(v.flowSourceLabel)}</div>` : '';
+    // [20261212f 第 56 条 S2 同步] 标准答案基准随方案更新：MFI 说明小字为 srcNoteHtml 的兄弟块。
+    const mfiNoteHtml = `
+      <div class="ve-src-note">${esc('MFI 不参与多空打分：与 OBV、VR 同属量价资金族，且是震荡指标、带反转属性——MFI>80 为超买，提示短线见顶风险；MFI<20 为超卖，提示见底机会。仅作提示，不加分也不扣分。')}</div>
+      <div class="ve-src-note">${esc('注：超买判绿、超卖判红——反转指标，绿不是利空信号。')}</div>`;
     const verdictHtml = v.label ? `
       <div class="ve-verdict ve-verdict-${esc(v.tone || 'neutral')}">
         <span class="ve-verdict-label">🎯 ${esc(v.label)}${isEstimated ? '（资金流为估算）' : ''}</span>
         <span class="ve-verdict-score"><span class="ve-score-chip ve-chip-bull">看多计分 ${v.bull}</span><span class="ve-score-chip ve-chip-bear">看空计分 ${v.bear}</span></span>
-      </div>${breakdownHtml}${srcNoteHtml}` : '';
+      </div>${breakdownHtml}${srcNoteHtml}${mfiNoteHtml}` : '';
     const ccHtml = (r) => `
         <div class="ve-cc">
           <span class="ve-cc-label">${esc(r.icon || '')} ${esc(r.label || '')}</span>

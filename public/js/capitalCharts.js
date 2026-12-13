@@ -279,6 +279,23 @@ function buildBreakdownItems(conclusion) {
   });
 }
 
+// 20261212f（第 56 条 S1）：MFI 着色的唯一真值源。
+// 反转语义（用户 2026-12-12 裁定）：超买（MFI>80）→bear 绿、超卖（MFI<20）→bull 红；
+// 资金流入/流出/中性沿用原正则口径。80/50/40/20 只在 lib/capitalFlow.js:652-657 判定，前端不得再判一遍。
+// 结论卡 rows（buildConclusionParts）与指标网格卡（renderVolIndicators）都必须调这里，禁止出现第二份实现。
+function mfiTone(signal) {
+  const s = String(signal == null ? '' : signal);
+  if (s === '超卖') return 'bull';
+  if (s === '超买') return 'bear';
+  if (/流入|多/.test(s)) return 'bull';
+  if (/流出|空/.test(s)) return 'bear';
+  return 'neutral';
+}
+function mfiSignalClass(signal) {
+  const tone = mfiTone(signal);
+  return tone === 'bull' ? 'cap-pos' : tone === 'bear' ? 'cap-neg' : '';
+}
+
 const CapitalCharts = {
   instances: {},
 
@@ -727,7 +744,7 @@ const CapitalCharts = {
     const items = [
       { label: 'OBV能量潮', value: this.formatVol(ind.obv), trend: ind.obvTrend, trendClass: ind.obvTrend === '上升趋势' ? 'cap-pos' : ind.obvTrend === '下降趋势' ? 'cap-neg' : '' },
       { label: 'VR容量比率', value: ind.vr || '--', signal: ind.vrSignal, signalClass: ind.vrSignal.includes('多') ? 'cap-pos' : ind.vrSignal.includes('空') ? 'cap-neg' : '' },
-      { label: 'MFI资金指数', value: ind.mfi || '--', signal: ind.mfiSignal, signalClass: ind.mfiSignal.includes('流入') || ind.mfiSignal === '超卖' ? 'cap-pos' : ind.mfiSignal.includes('流出') || ind.mfiSignal === '超买' ? 'cap-neg' : '' },
+      { label: 'MFI资金指数', value: ind.mfi || '--', signal: ind.mfiSignal, signalClass: mfiSignalClass(ind.mfiSignal) },
       { label: '5日均量', value: this.formatVol(ind.volMA5) },
       { label: '10日均量', value: this.formatVol(ind.volMA10) },
       { label: '20日均量', value: this.formatVol(ind.volMA20) },
@@ -988,7 +1005,11 @@ const CapitalCharts = {
       const obvTone = ind.obvTrend === '上升趋势' ? 'bull' : ind.obvTrend === '下降趋势' ? 'bear' : 'neutral';
       if (ind.obvTrend !== '中性') rows.push({ icon: '📐', label: 'OBV趋势', text: ind.obvTrend, tone: obvTone });
       if (ind.vrSignal !== '中性') rows.push({ icon: '🔍', label: 'VR信号', text: `${ind.vrSignal}（VR=${ind.vr}）`, tone: ind.vrSignal.includes('多') ? 'bull' : ind.vrSignal.includes('空') ? 'bear' : 'neutral' });
-      if (ind.mfiSignal !== '中性') rows.push({ icon: '💸', label: 'MFI信号', text: `${ind.mfiSignal}（MFI=${ind.mfi}）`, tone: /流入|多/.test(ind.mfiSignal) ? 'bull' : /流出|空/.test(ind.mfiSignal) ? 'bear' : 'neutral' });
+      if (ind.mfiSignal !== '中性') {
+        // 20261212f（第 56 条 S3）：超买/超卖行加方向后缀，防止反转配色被误读；档位仍由后端给，前端不新增阈值判断。
+        const mfiSuffix = ind.mfiSignal === '超买' ? ' · 短线见顶风险' : ind.mfiSignal === '超卖' ? ' · 留意见底机会' : '';
+        rows.push({ icon: '💸', label: 'MFI信号', text: `${ind.mfiSignal}（MFI=${ind.mfi}）${mfiSuffix}`, tone: mfiTone(ind.mfiSignal) });
+      }
       // 20261101o（用户截图指令）：「换手率」条目不输出——换手率已移至个股标题卡信息行
       // （20261101n），本区块不再重复展示。
     }
@@ -1244,5 +1265,5 @@ const CapitalCharts = {
 // 20261106f：Node 守卫可 require 本文件做纯函数实测（浏览器顶层 const 仍是全局词法绑定，
 // app.js 在同页可直接访问 CapitalCharts 与 VpRatioInterpret，无需额外 script 标签）。
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { CapitalCharts, VpRatioInterpret };
+  module.exports = { CapitalCharts, VpRatioInterpret, mfiTone, mfiSignalClass };
 }

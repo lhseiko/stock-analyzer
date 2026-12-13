@@ -91,8 +91,8 @@ console.log('\n[用例4 页面接线：合成 note / 展开区 / ⑤ 三态都�
   ok(/analysis=1/.test(NSD) && /PROSPERITY_ANALYSIS_TIMEOUT_MS/.test(NSD), '补齐请求带 analysis=1 且用 30s 超时');
 
   const html = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
-  ok(/stockDecisionG2\.js\?v=20261211e/.test(html), 'index.html：G2 脚本 ?v=20261211e');
-  ok(/newStockDecision\.js\?v=20261211e/.test(html), 'index.html：决策页脚本 ?v=20261211e');
+  ok(/stockDecisionG2\.js\?v=20261211g/.test(html), 'index.html：G2 脚本 ?v=20261211g');
+  ok(/newStockDecision\.js\?v=20261211g/.test(html), 'index.html：决策页脚本 ?v=20261211g');
 }
 
 const fail = results.filter(r => !r.pass);
