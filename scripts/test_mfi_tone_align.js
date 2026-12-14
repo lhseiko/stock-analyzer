@@ -77,12 +77,16 @@ ok((ccSrc.match(/function mfiTone\(/g) || []).length === 1, 'mfiTone 只有一�
 ok((ccSrc.match(/function mfiSignalClass\(/g) || []).length === 1, 'mfiSignalClass 只有一处定义');
 
 section('§5 小字落点：ve-src-note 兄弟块，不进 ve-verdict flex，不拼 flowSourceLabel');
-const NOTE1 = 'MFI 不参与多空打分：与 OBV、VR 同属量价资金族，且是震荡指标、带反转属性——MFI>80 为超买，提示短线见顶风险；MFI<20 为超卖，提示见底机会。仅作提示，不加分也不扣分。';
-const NOTE2 = '注：超买判绿、超卖判红——反转指标，绿不是利空信号。';
-ok(appSrc.includes(NOTE1), '定稿小字第 1 句逐字存在（与 11-拍板 一致）');
-ok(appSrc.includes(NOTE2), '反转说明第 2 句逐字存在（与 11-拍板 一致）');
-ok(/\$\{breakdownHtml\}\$\{srcNoteHtml\}\$\{mfiNoteHtml\}/.test(appSrc), 'mfiNoteHtml 紧跟 srcNoteHtml，且 .ve-verdict 已闭合（兄弟块）');
-ok(!/ve-mfi|mfi-note/.test(appSrc), '未新增自定义 class（复用 .ve-src-note，零新增 CSS）');
+const NOTE1 = 'MFI 不纳入打分：与 OBV、VR 同属量价资金族，是震荡指标、带反转属性——MFI>80 是超买，往往意味着短线见顶（该扣分而不是加分）；MFI<20 是超卖，可能是见底（该加分）。';
+const NOTE2 = '注：「该扣分/该加分」说的是反转属性的应然方向，本卡不据此实际加减分。颜色：MFI 在 50-80 为「资金流入」档显红，按 A 股涨红跌绿标示资金流入方向，不代表判定为利好；只有超买（>80）按反转语义判绿、超卖（<20）判红。';
+// [第63条 S4 20261214c] 用户原话「MFI 两段长文直接做成 mfi 卡片的悬停提醒就好」：
+// 这两句从结论卡底部（.ve-src-note）整体迁到 MFI 瓦片的 title，**文本零改写**，只换承载位置。
+// 故断言改为：文本仍在且逐字一致（在 capitalCharts.MFI_HINT），结论卡内已不再出现。
+ok(ccSrc.includes(NOTE1), '定稿小字第 1 句逐字存在（已迁至 capitalCharts.MFI_HINT，与 11-拍板 一致）');
+ok(ccSrc.includes(NOTE2), '反转说明第 2 句逐字存在（已迁至 capitalCharts.MFI_HINT，与 11-拍板 一致）');
+ok(!appSrc.includes(NOTE1) && !appSrc.includes(NOTE2), '结论卡内已不含这两句长文（避免灰字淹没结论）');
+ok(/hint: MFI_HINT/.test(ccSrc) && /title="\$\{i\.hint/.test(ccSrc), 'MFI_HINT 已挂到 MFI 瓦片 title（悬停提醒生效）');
+ok(!/ve-mfi|mfi-note/.test(appSrc), '未新增自定义 class');
 ok(!/flowSourceLabel[^;]{0,40}\+[^;]{0,40}MFI/.test(appSrc), '未把 MFI 说明拼进 flowSourceLabel');
 
 console.log(`\n结果：${pass}/${pass + fail} 通过${fail ? '，失败 ' + fail + ' 项' : ''}`);

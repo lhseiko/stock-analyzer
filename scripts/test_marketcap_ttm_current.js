@@ -113,8 +113,8 @@ console.log('\n[A5] S0/S3/S4/哈希/版本接线');
   ok('isProxy 点显示 ⚠', charts.includes('⚠ 近似'));
   const hashSrc = fs.readFileSync(path.join(ROOT, 'lib/valuationModelHash.js'), 'utf8');
   ok('哈希扫描已纳入 lib/deep/*.js', hashSrc.includes("'lib', 'deep'"));
-  ok('APP_VERSION = 20261211g', fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8').includes("const APP_VERSION = '20261211g'"));
-  ok('healthRoutes 版本同步', fs.readFileSync(path.join(ROOT, 'routes/healthRoutes.js'), 'utf8').includes("20261211g"));
+  ok('APP_VERSION = 20261214c', fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8').includes("const APP_VERSION = '20261214c'"));
+  ok('healthRoutes 版本同步', fs.readFileSync(path.join(ROOT, 'routes/healthRoutes.js'), 'utf8').includes("20261214c"));
   ok('无 20261209c 残留（server/routes/public/scripts）', !['server.js', 'routes/healthRoutes.js', 'public/index.html', 'scripts/r40_verify.js'].some(p => fs.readFileSync(path.join(ROOT, p), 'utf8').includes('20261209c')));
 }
 

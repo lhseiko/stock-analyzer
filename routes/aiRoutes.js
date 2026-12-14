@@ -361,6 +361,27 @@ router.get('/api/ai/deep-summary/:symbol', (req, res) => {
   res.json({ success: true, cached: true, ...cached });
 });
 
+// [20261214c 第66条] 资金量能页「本卡总结」：两阶段（逐卡解读 → 整页整合）。
+// 只有用户打开资金量能页且无新鲜缓存时才 POST 生成；GET 只读缓存，不耗额度。
+const { analyzeCapitalCardSummary, _readCache: readCapitalCardSummaryCache } = require('../lib/ai/capitalCardSummary');
+router.post('/api/ai/capital-card-summary', async (req, res) => {
+  try {
+    const { symbol, stockName, cards, context, force } = req.body || {};
+    if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL', message: '缺少股票代码' });
+    const data = await analyzeCapitalCardSummary({ symbol, stockName, cards, context, force: !!force });
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+router.get('/api/ai/capital-card-summary/:symbol', (req, res) => {
+  const symbol = String(req.params.symbol || '').trim();
+  if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL' });
+  const cached = readCapitalCardSummaryCache(symbol);
+  if (!cached || !cached.overall) return res.json({ success: false, cached: false });
+  res.json({ success: true, cached: true, ...cached });
+});
+
 // ========== 东方财富「妙想」数据（股东户数 / 机构评级 / 业绩预告 / 龙虎榜 / 资讯）==========
 // 开始授权：返回 authUrl 供用户扫码/打开授权；已授权则直接 authed
 router.get('/api/miaoxiang/auth', async (req, res) => {

@@ -19,33 +19,83 @@ function volTierCls(s) {
 // 逐字复刻 app.js 原 renderViewEngine 内联逻辑（conclusion.rows + conclusion.verdict → HTML 字符串），
 // 抽离目的：使「同 fixture 输入 → 新旧渲染输出逐字相等」可被行为测试证明。
 // 输入：conclusion={rows:[{icon,label,text,tone,wide}], verdict:{label,tone,bull,bear,breakdown,flowSourceLabel,gateNote}} / isEstimated:boolean / esc:转义函数。
-function renderCapitalConclusionHtml(conclusion, isEstimated, esc) {
+function renderCapitalConclusionHtml(conclusion, isEstimated, esc, summaryState) {
   if (!(conclusion && Array.isArray(conclusion.rows) && conclusion.rows.length)) return '';
   const v = conclusion.verdict || {};
-  // [第13条 重开第2轮·S3] 拆解行/来源行做成 .ve-verdict 的兄弟块（它的 flex 无 wrap，塞第三个子项窄屏必溢出）。
-  // 三层降级：无 conclusion → 占位（旧逻辑）；无 breakdown → 只出计分；有 breakdown → 出拆解。
-  // 每 60s 静默刷新会吞异常，这里全程按类型取值，不依赖缺键存在。
+  // [第66条 20261214c] 绿框（结论横幅）支持三态：
+  //   idle/fail → 原样显示「🎯 资金面中性偏空」；loading → 附「正在逐卡解读…」；
+  //   ok → 换成两阶段生成的整页总结正文，档位降为左上角小徽标（不让 AI 改写档位）。
+  const ss = summaryState || null;
+  const ssOk = !!(ss && ss.status === 'ok' && ss.overall);
+  const ssLoading = !!(ss && ss.status === 'loading');
+  // [第63条 S4] 卡片重排为五段：结论行（含三段账）→ 前置否决小字条 → 加权计分网格 → 提炼句 → 来源。
+  // 旧的两枚多空票数胶囊已删：它们并列在结论旁，是「结论偏空、票数看多」的观感根因。
+  // 两块均为 .ve-verdict 的兄弟块——该容器 flex 无 wrap，塞第三个子项窄屏必溢出（第13条实测教训）。
+  const fmtSigned = (n, d) => (typeof n === 'number' && isFinite(n))
+    ? `${n > 0 ? '+' : ''}${n.toFixed(typeof d === 'number' ? d : 1)}`
+    : '—';
+
+  // ---- ③ 结论行 + 三段账（证据 → 前置约束 → 结论；结论分由 finalRank 反查，永远同向）----
+  const ts = v.threeStage;
+  const threeStageHtml = (ts && ts.evidence && ts.constraint && ts.conclusion) ? `
+      <div class="ve-three-stage">
+        <span class="ve-ts-step"><b>证据</b> 净率 ${fmtSigned(ts.evidence.netRate, 3)}（可计 ${ts.evidence.avail} 分权重）→ 计分档 ${ts.evidence.scoreRank}（${fmtSigned(ts.evidence.score, 1)}）</span>
+        <span class="ve-ts-arrow">→</span>
+        <span class="ve-ts-step ve-ts-constraint"><b>前置约束</b> ${esc((ts.constraint.hitLabels || []).join('、') || '未命中')} → 折损 ${fmtSigned(ts.constraint.loss, 1)}</span>
+        <span class="ve-ts-arrow">→</span>
+        <span class="ve-ts-step ve-ts-conclusion"><b>结论</b> 档 ${ts.conclusion.finalRank}（${fmtSigned(ts.conclusion.score, 1)}）</span>
+      </div>` : '';
+  const verdictHtml = v.label ? `
+      <div class="ve-verdict ve-verdict-${esc(v.tone || 'neutral')}${ssOk ? ' is-summarized' : ''}">
+        ${ssOk ? `
+        <div class="ve-summary-head">
+          <span class="ve-summary-badge">🎯 ${esc(v.label)}${isEstimated ? '（资金流为估算）' : ''}</span>
+          <span class="ve-summary-tag">逐卡解读 ${Array.isArray(ss.cards) ? ss.cards.length : 0} 张 → 整页总结${ss.cached ? ' · 缓存' : ''}</span>
+        </div>
+        <div class="ve-summary-text">${esc(ss.overall)}</div>` : `
+        <span class="ve-verdict-label">🎯 ${esc(v.label)}${isEstimated ? '（资金流为估算）' : ''}</span>${ssLoading
+          ? '<span class="ve-summary-loading">正在逐卡解读…</span>'
+          : (ss && ss.status === 'fail'
+            ? `<span class="ve-summary-loading is-fail" title="${esc(ss.message || '')}">整页总结未生成（保留原判定）</span>`
+            : '')}`}
+      </div>${threeStageHtml}` : '';
+
+  // ---- ① 前置否决小字条：4 个观测位常驻，命中项上色，悬停给判定线 ----
+  const obs = (v.digest && Array.isArray(v.digest.observations)) ? v.digest.observations : null;
+  const vetoHtml = obs ? `
+      <div class="ve-veto-note">前置否决：${obs.map(o => `<span class="ve-veto-item${o.hit ? ' is-hit' : ''}" title="${esc(o.hint || '')}">${esc(o.label)} ${esc(o.value)}</span>`).join('<span class="ve-veto-sep">·</span>')}</div>` : '';
+
+  // ---- ② 加权计分网格：11 格（MFI 占格但不计分）----
+  const dgItems = Array.isArray(v.digestItems) ? v.digestItems : null;
+  const gridHtml = dgItems ? `
+      <div class="ve-digest-grid">${dgItems.map(it => `<span class="ve-dg-item${it.missing ? ' is-missing' : ''}${it.counted ? '' : ' is-uncounted'}"${it.note ? ` title="${esc(it.note)}"` : ''}><span class="ve-dg-label">${esc(it.label)}</span><span class="ve-dg-raw">${esc(it.raw)}</span><span class="ve-dg-weight">×${it.weight}</span><span class="ve-dg-points ve-tone-${esc(it.tone || 'neutral')}">${esc(it.display)}</span></span>`).join('')}</div>` : '';
+
+  // ---- ④′ 单卡解读：两阶段的第一阶段产物，默认收起，供核对「总总结是不是从每张卡长出来的」----
+  const cardReadsHtml = (ssOk && Array.isArray(ss.cards) && ss.cards.length) ? `
+      <details class="ve-card-reads">
+        <summary>展开 ${ss.cards.length} 张卡的单卡解读</summary>
+        <div class="ve-card-reads-body">${ss.cards.map(c => `<div class="ve-card-read"><span class="ve-cr-label">${esc(c.label)}</span><span class="ve-cr-text">${esc(c.summary)}</span></div>`).join('')}</div>
+      </details>` : '';
+
+  // ---- 旧 payload 回落：无 digest 时保留第 13 条那套拆解行 ----
   const bd = Array.isArray(v.breakdown) && v.breakdown.length ? v.breakdown : null;
-  const breakdownHtml = bd ? `
+  const breakdownHtml = (!gridHtml && bd) ? `
       <div class="ve-breakdown">${bd.map(b => {
         const label = esc(b && b.label || '');
         const display = esc(b && b.display || '—');
         const capped = b && b.display && String(b.display).indexOf('已封顶') >= 0;
         return `<span class="ve-bd-item${capped ? ' is-capped' : ''}">${label} ${display}</span>`;
       }).join('')}${v.gateNote ? `<span class="ve-bd-gate">${esc(v.gateNote)}</span>` : ''}</div>` : '';
+
+  // ---- ④ 提炼句（后端拼好，前端不二次推导）----
+  const digestLineHtml = (v.digest && typeof v.digest.digestLine === 'string' && v.digest.digestLine) ? `
+      <div class="ve-src-note">${esc(v.digest.digestLine)}</div>` : '';
   const srcNoteHtml = v.flowSourceLabel ? `
       <div class="ve-src-note">${esc(v.flowSourceLabel)}</div>` : '';
-  // 20261212f（第 56 条 S2）：MFI 不参与打分的说明小字。与 srcNoteHtml 同级兄弟块，
-  // 复用 .ve-src-note（style.css:2875，11px/三级灰），零新增 CSS；不进 .ve-verdict 的 flex，不拼进 flowSourceLabel。
-  // 文案逐字来自 11-拍板.md「小字定稿文案」/ 07 v1，禁止改写或缩写。
-  const mfiNoteHtml = `
-      <div class="ve-src-note">${esc('MFI 不参与多空打分：与 OBV、VR 同属量价资金族，且是震荡指标、带反转属性——MFI>80 为超买，提示短线见顶风险；MFI<20 为超卖，提示见底机会。仅作提示，不加分也不扣分。')}</div>
-      <div class="ve-src-note">${esc('注：超买判绿、超卖判红——反转指标，绿不是利空信号。')}</div>`;
-  const verdictHtml = v.label ? `
-      <div class="ve-verdict ve-verdict-${esc(v.tone || 'neutral')}">
-        <span class="ve-verdict-label">🎯 ${esc(v.label)}${isEstimated ? '（资金流为估算）' : ''}</span>
-        <span class="ve-verdict-score"><span class="ve-score-chip ve-chip-bull">看多计分 ${v.bull}</span><span class="ve-score-chip ve-chip-bear">看空计分 ${v.bear}</span></span>
-      </div>${breakdownHtml}${srcNoteHtml}${mfiNoteHtml}` : '';
+
+  // 20261212f（第 56 条 S2）的 MFI 两句长文已整体移出本卡（第63条 S4）：
+  // 内容改挂 MFI 指标卡的悬停提醒，本卡下方不再出现，避免灰字淹没结论。
+
   const ccHtml = (r) => `
         <div class="ve-cc">
           <span class="ve-cc-label">${esc(r.icon || '')} ${esc(r.label || '')}</span>
@@ -61,6 +111,12 @@ function renderCapitalConclusionHtml(conclusion, isEstimated, esc) {
   return `
       <div class="ve-section-title">资金量能综合判断</div>
       ${verdictHtml}
+      ${vetoHtml}
+      ${gridHtml}
+      ${cardReadsHtml}
+      ${breakdownHtml}
+      ${digestLineHtml}
+      ${srcNoteHtml}
       ${wideHtml}
       ${flowHtml}`;
 }
@@ -1928,6 +1984,7 @@ const App = {
           </div>
           <div class="sd-sub-value ${signCls}">${this._dirColorize(String(sf.value || '—'))}</div>
           <div class="sd-sub-detail">${this._dirColorize(sf.detail || '')}</div>
+          ${sf.note ? `<div class="ve-src-note">${this._escapeHtml(sf.note)}</div>` : ''}
         </div>`;
       }).join('');
       // 20260914i：移除顶部「汇总取值」白字行（用户要求）——
@@ -2809,6 +2866,109 @@ const App = {
   // 数据不足/样本不足如实展示，不伪造；引擎失败不影响其他资金量能维度。
   // 20261017f 新增：三个强制归集总结卡片（位置量价/常见矛盾信号/量比实战口诀），
   // 无论是否命中逐条完整输出，未命中=灰、数据不足=琥珀、命中按多空语义配色。
+  // [第66条 20261214c] 资金量能页「整页总结」：物理两阶段（逐卡解读 → 整合），前端只搬原料、不判方向。
+  // 位置按用户拍板 B：结论横幅（绿框）里那句「资金面中性偏空」换成整页总结正文。
+  _collectCapitalCards(data) {
+    const parts = (typeof CapitalCharts !== 'undefined' && typeof CapitalCharts.buildConclusionParts === 'function')
+      ? CapitalCharts.buildConclusionParts(data) : null;
+    const v = (parts && parts.verdict) || {};
+    const items = Array.isArray(v.digestItems) ? v.digestItems : [];
+    const ts = v.threeStage || {};
+    const dg = v.digest || {};
+    const cards = items.map(it => ({
+      label: it.label,
+      raw: it.raw,
+      weight: it.weight,
+      points: it.points,
+      display: it.display,
+      counted: it.counted !== false,
+      missing: !!it.missing,
+      note: it.note || '',
+    }));
+    const context = {
+      symbol: data && data.symbol,
+      name: data && data.name,
+      label: v.label || '',
+      finalRank: v.finalRank,
+      scoreRank: v.scoreRank,
+      rankDropped: v.rankDropped,
+      netRate: dg.netRate,
+      avail: dg.avail,
+      evidence: ts.evidence ? `净率 ${ts.evidence.netRate}（可计 ${ts.evidence.avail}/15 分权重）→ 计分档 ${ts.evidence.scoreRank}` : '',
+      constraint: ts.constraint ? `命中「${(ts.constraint.hitLabels || []).join('、') || '无'}」→ 折损 ${ts.constraint.loss}` : '',
+      stageConclusion: ts.conclusion ? `结论档 ${ts.conclusion.finalRank}` : '',
+      vetoHits: Array.isArray(v.veto) ? v.veto.filter(x => x && x.hit).map(x => x.label) : [],
+      gateNote: v.gateNote || '',
+      flowSourceLabel: v.flowSourceLabel || '',
+      extraNotes: [],
+    };
+    return { cards, context };
+  },
+
+  _paintCapitalConclusionBlock() {
+    const block = document.getElementById('capConclusionBlock');
+    const parts = this._capitalConclusionParts;
+    if (!block || !parts) return;
+    const esc = (s) => this._veEsc(s);
+    block.innerHTML = this.renderCapitalConclusionHtml(parts, this._capitalConclusionIsEstimated, esc, this._capitalSummaryState);
+  },
+
+  async loadCapitalCardSummary(data) {
+    const symbol = (data && data.symbol) ? String(data.symbol) : '';
+    if (!symbol) return;
+    if (this._capitalSummarySymbol !== symbol) {
+      this._capitalSummarySymbol = symbol;
+      this._capitalSummaryState = null;
+      this._capitalSummaryInFlight = false;
+    }
+    if (this._capitalSummaryState && this._capitalSummaryState.status === 'ok') return;
+    if (this._capitalSummaryInFlight) return;
+
+    const packed = this._collectCapitalCards(data);
+    if (!packed.cards.length) return;
+
+    // ① 先读缓存：打开页面不耗额度
+    try {
+      const r = await fetch('/api/ai/capital-card-summary/' + encodeURIComponent(symbol));
+      const j = await r.json();
+      if (this._capitalSummarySymbol !== symbol) return;
+      if (j && j.success && j.overall) {
+        this._capitalSummaryState = { status: 'ok', overall: j.overall, cards: j.cards || [], cached: true };
+        this._paintCapitalConclusionBlock();
+        return;
+      }
+    } catch (e) {
+      console.warn('[资金量能总结] 读缓存失败，转生成：', e && e.message);
+    }
+
+    // ② 无缓存：两阶段生成（一次额度）
+    if (this._capitalSummarySymbol !== symbol) return;
+    this._capitalSummaryState = { status: 'loading' };
+    this._paintCapitalConclusionBlock();
+    this._capitalSummaryInFlight = true;
+    try {
+      const r = await fetch('/api/ai/capital-card-summary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ symbol, stockName: packed.context.name, cards: packed.cards, context: packed.context }),
+      });
+      const j = await r.json();
+      if (this._capitalSummarySymbol !== symbol) return;
+      if (j && j.success && j.overall) {
+        this._capitalSummaryState = { status: 'ok', overall: j.overall, cards: j.cards || [], cached: !!j.cached };
+      } else {
+        this._capitalSummaryState = { status: 'fail', message: (j && (j.message || j.error)) || '总结生成失败' };
+        console.warn('[资金量能总结] 生成失败：', this._capitalSummaryState.message);
+      }
+    } catch (e) {
+      this._capitalSummaryState = { status: 'fail', message: e && e.message };
+      console.warn('[资金量能总结] 生成异常：', e && e.message);
+    } finally {
+      this._capitalSummaryInFlight = false;
+      this._paintCapitalConclusionBlock();
+    }
+  },
+
   renderVolumeEngine(data) {
     const el = document.getElementById('capVolumeEngine');
     if (!el) return;
@@ -3093,7 +3253,12 @@ const App = {
     // E2：只看根部 moneyFlow.source（不引入并行来源字段）；api/unknown 不加后缀。
     const isEstimated = !!(data && data.moneyFlow && data.moneyFlow.source === 'estimated');
     // [D2-a] 抽离为纯函数 renderCapitalConclusionHtml，行为测试 test_render_conclusion_parts.js 证明逐字相等。
-    let conclusionHtml = this.renderCapitalConclusionHtml(conclusion, isEstimated, esc);
+    // [第66条 20261214c] 结论横幅支持「整页总结」三态：把本次渲染用的原料与状态挂在实例上，
+    // 供 loadCapitalCardSummary 异步回填后局部重绘（不整卡重画，避免丢滚动位置与折叠状态）。
+    this._capitalConclusionParts = conclusion;
+    this._capitalConclusionIsEstimated = isEstimated;
+    const summaryState = this._capitalSummaryState;
+    let conclusionHtml = this.renderCapitalConclusionHtml(conclusion, isEstimated, esc, summaryState);
 
     // 20261023f：把「真·数据不足（影响置信度）」与「数据来源/口径说明（不影响结论）」分开。
     // 原实现把日K降级、当日bar覆写、量比直采、分时未收盘等来源说明全塞进红色「数据不足」框，
@@ -3111,7 +3276,7 @@ const App = {
     // 是页首固定指标条与个股标题卡，与本函数无关）。
 
     el.innerHTML = `
-      ${conclusionHtml}
+      <div id="capConclusionBlock">${conclusionHtml}</div>
       <div class="ve-tile-row ve-cols-10">${metricsHtml}</div>
       ${vpHtml}
       ${posHtml}
@@ -5038,6 +5203,9 @@ const App = {
       this.capitalDataLoaded = true;
       this.capitalLoadedSymbol = symbol; // issue2：标记已为当前股票加载
       this._capitalRetryOnce = false;
+      // [第66条 20261214c] 资金量能页整页总结：数据就绪后异步补齐（先读缓存，无则两阶段生成）。
+      // 不阻塞卡片渲染；失败只降级为原「资金面中性偏空」横幅，不弹错。
+      try { this.loadCapitalCardSummary(data); } catch (e) { console.warn('[资金量能总结] 启动失败：', e && e.message); }
 
       if (loadingEl) loadingEl.classList.add('hidden');
       if (contentEl) contentEl.style.opacity = '1';
@@ -9544,6 +9712,80 @@ const App = {
     if (el) el.classList.remove('show');
   },
 };
+
+// === 第62条 S5：数据到位橙条（首页独立逻辑，不属于 Analyzer）===
+// 为什么独立：showErrorBanner 是 Analyzer 实例方法（绑着「重试分析」业务、控制 #errorBanner），
+// 首页没有該实例；且橙条要能在 60s 轮询里自行消失，不能挂在错误横幅的生命周期上。
+// 显隐判据用后端 arrivals.alert（已含「15:40 前不亮」「停牌候选抑制」），前端不重算一遍。
+(function initDataAlertBanner() {
+  var CLOSED_KEY = 'dataAlertClosedDueDate';
+  var POLL_MS = 60000;
+  var shownFor = null;
+
+  function fmtList(list, lastDates) {
+    if (!list || !list.length) return '无';
+    return list.map(function (s) {
+      var d = (lastDates && lastDates[s]) || '无记录';
+      return s + '（最后 ' + d + '）';
+    }).join('、');
+  }
+
+  function render(arrivals) {
+    var box = document.getElementById('dataAlertBanner');
+    var text = document.getElementById('dataAlertText');
+    var detail = document.getElementById('dataAlertDetailBox');
+    if (!box || !text) return;
+    if (!arrivals || arrivals.stale || !arrivals.alert) {
+      box.style.display = 'none';
+      if (detail) detail.style.display = 'none';
+      return;
+    }
+    // 同一应到位日关过就不再弹（本次会话内）
+    try {
+      if (sessionStorage.getItem(CLOSED_KEY) === arrivals.dueDate) { box.style.display = 'none'; return; }
+    } catch (e) { void e; }
+
+    var bars = arrivals.dailyBars || {};
+    var flow = arrivals.capitalFlow || {};
+    var nb = bars.missingTotal || 0;
+    var nf = flow.missingTotal || 0;
+    text.textContent = '数据到位告警（应到位日 ' + (arrivals.dueDate || '—') + '）：'
+      + (nb ? '日K 缺 ' + nb + ' 只' : '')
+      + (nb && nf ? '，' : '')
+      + (nf ? '主力资金缺 ' + nf + ' 只' : '');
+    if (detail) {
+      detail.innerHTML = '<b>日K</b>：' + fmtList(bars.missing, bars.lastDates)
+        + '<br><b>主力资金</b>：' + fmtList(flow.missing, flow.lastDates)
+        + '<br><span style="opacity:.75">系统会自动尝试补数；补齐后本提示自动消失。</span>';
+    }
+    box.style.display = 'block';
+    shownFor = arrivals.dueDate;
+  }
+
+  function poll() {
+    fetch('/api/health', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (j && j.arrivals) render(j.arrivals); })
+      .catch(function () { /* 探活失败静默，不打扰用户 */ });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var box = document.getElementById('dataAlertBanner');
+    var detail = document.getElementById('dataAlertDetailBox');
+    var closeBtn = document.getElementById('dataAlertCloseBtn');
+    var detailBtn = document.getElementById('dataAlertDetailBtn');
+    if (closeBtn) closeBtn.addEventListener('click', function () {
+      if (box) box.style.display = 'none';
+      if (detail) detail.style.display = 'none';
+      try { if (shownFor) sessionStorage.setItem(CLOSED_KEY, shownFor); } catch (e) { void e; }
+    });
+    if (detailBtn && detail) detailBtn.addEventListener('click', function () {
+      detail.style.display = (detail.style.display === 'none' || !detail.style.display) ? 'block' : 'none';
+    });
+    poll();
+    setInterval(poll, POLL_MS);
+  });
+})();
 
 // Initialize
 document.addEventListener('DOMContentLoaded', () => App.init());

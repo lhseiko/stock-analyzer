@@ -279,6 +279,37 @@ function buildBreakdownItems(conclusion) {
   });
 }
 
+// [第63条 S3] 加权计分网格：11 格展示数据，由后端 digest.items 直接映射，前端不做任何判定。
+// 三态必须分清：缺数据「—（未取到）」、有值但不计分（MFI）「不计分」、计分项出分数。
+function buildDigestItems(digest) {
+  if (!digest || !Array.isArray(digest.items)) return null;
+  return digest.items.map((it) => {
+    const missing = it.missing === true;
+    const counted = typeof it.weight === 'number' && it.weight > 0 && !missing;
+    let display;
+    if (missing) display = '—（未取到）';
+    else if (!counted) display = '不计分';
+    else {
+      const p = (typeof it.points === 'number' && isFinite(it.points)) ? it.points : 0;
+      display = (p > 0 ? '+' : '') + (Number.isInteger(p) ? String(p) : p.toFixed(1));
+    }
+    const tone = (missing || !counted) ? 'neutral'
+      : (it.points > 0 ? 'bull' : it.points < 0 ? 'bear' : 'neutral');
+    return {
+      key: it.key,
+      label: it.label || it.key,
+      raw: it.raw || '—',
+      weight: it.weight,
+      points: it.points,
+      display,
+      missing,
+      counted,
+      tone,
+      note: it.note || null,
+    };
+  });
+}
+
 // 20261212f（第 56 条 S1）：MFI 着色的唯一真值源。
 // 反转语义（用户 2026-12-12 裁定）：超买（MFI>80）→bear 绿、超卖（MFI<20）→bull 红；
 // 资金流入/流出/中性沿用原正则口径。80/50/40/20 只在 lib/capitalFlow.js:652-657 判定，前端不得再判一遍。
@@ -295,6 +326,11 @@ function mfiSignalClass(signal) {
   const tone = mfiTone(signal);
   return tone === 'bull' ? 'cap-pos' : tone === 'bear' ? 'cap-neg' : '';
 }
+
+// [第63条 S4] 第 56 条写在结论卡底部的两句 MFI 长文，整体迁到 MFI 瓦片的悬停提醒。
+// 用户原话：「MFI 两段长文直接做成 mfi 卡片的悬停提醒就好」。文本零改写，只换承载位置。
+const MFI_HINT = 'MFI 不纳入打分：与 OBV、VR 同属量价资金族，是震荡指标、带反转属性——MFI>80 是超买，往往意味着短线见顶（该扣分而不是加分）；MFI<20 是超卖，可能是见底（该加分）。\n'
+  + '注：「该扣分/该加分」说的是反转属性的应然方向，本卡不据此实际加减分。颜色：MFI 在 50-80 为「资金流入」档显红，按 A 股涨红跌绿标示资金流入方向，不代表判定为利好；只有超买（>80）按反转语义判绿、超卖（<20）判红。';
 
 const CapitalCharts = {
   instances: {},
@@ -744,7 +780,7 @@ const CapitalCharts = {
     const items = [
       { label: 'OBV能量潮', value: this.formatVol(ind.obv), trend: ind.obvTrend, trendClass: ind.obvTrend === '上升趋势' ? 'cap-pos' : ind.obvTrend === '下降趋势' ? 'cap-neg' : '' },
       { label: 'VR容量比率', value: ind.vr || '--', signal: ind.vrSignal, signalClass: ind.vrSignal.includes('多') ? 'cap-pos' : ind.vrSignal.includes('空') ? 'cap-neg' : '' },
-      { label: 'MFI资金指数', value: ind.mfi || '--', signal: ind.mfiSignal, signalClass: mfiSignalClass(ind.mfiSignal) },
+      { label: 'MFI资金指数', value: ind.mfi || '--', signal: ind.mfiSignal, signalClass: mfiSignalClass(ind.mfiSignal), hint: MFI_HINT },
       { label: '5日均量', value: this.formatVol(ind.volMA5) },
       { label: '10日均量', value: this.formatVol(ind.volMA10) },
       { label: '20日均量', value: this.formatVol(ind.volMA20) },
@@ -753,7 +789,7 @@ const CapitalCharts = {
     ];
 
     el.innerHTML = `<div class="cap-date-note">${dateNote}</div>` + items.map(i => `
-      <div class="cap-indicator-item">
+      <div class="cap-indicator-item"${i.hint ? ` title="${i.hint.replace(/"/g, '&quot;')}"` : ''}>
         <span class="ci-label">${i.label}</span>
         <span class="ci-value ${i.trendClass || i.signalClass || ''}">${i.value}</span>
         ${i.trend ? `<span class="ci-signal ${i.trendClass}">${i.trend}</span>` : ''}
@@ -1083,7 +1119,23 @@ const CapitalCharts = {
       ? data.conclusion.gateNote : null;
     const flowSourceLabel = (data.conclusion && typeof data.conclusion.flowSourceLabel === 'string' && data.conclusion.flowSourceLabel)
       ? data.conclusion.flowSourceLabel : null;
-    return { rows, verdict: { label: overall, tone, bull: bs, bear: br, breakdown, gateNote, flowSourceLabel } };
+    // [第63条 S3] 加权聚合层透传：digest 供网格与提炼句，threeStage 供三段账，veto 供前置否决小字条。
+    const c = data.conclusion || {};
+    const digest = c.digest || null;
+    const digestItems = buildDigestItems(digest);
+    return {
+      rows,
+      verdict: {
+        label: overall, tone, bull: bs, bear: br, breakdown, gateNote, flowSourceLabel,
+        digest,
+        digestItems,
+        threeStage: c.threeStage || null,
+        scoreRank: (typeof c.scoreRank === 'number') ? c.scoreRank : null,
+        finalRank: (typeof c.finalRank === 'number') ? c.finalRank : null,
+        rankDropped: (typeof c.rankDropped === 'number') ? c.rankDropped : null,
+        veto: Array.isArray(c.veto) ? c.veto : null,
+      },
+    };
   },
 
   formatVol(v) {

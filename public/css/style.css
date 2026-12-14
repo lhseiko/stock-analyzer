@@ -2864,6 +2864,31 @@ body {
 .ve-verdict-neutral { border-left-color: var(--border-strong); background: var(--bg-primary); }
 .ve-verdict-label { font-size: 14px; font-weight: 600; }
 .ve-verdict-score { display: inline-flex; gap: 6px; }
+
+/* [第66条 20261214c] 结论横幅承载「整页总结」时的纵向布局：
+   左上角保留档位徽标（AI 不得改写档位），右侧一行来源小字，正文整段铺满。
+   只在 .is-summarized 上生效，未生成/生成中/失败仍走上面的单行原样式。 */
+.ve-verdict.is-summarized {
+  flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 8px;
+  padding: 12px 14px 13px 15px;
+}
+.ve-summary-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ve-summary-badge { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border); color: var(--text-secondary); }
+.ve-summary-tag { font-size: 11px; color: var(--text-tertiary); }
+.ve-summary-text { font-size: 13.5px; line-height: 1.85; color: var(--text-primary); text-indent: 2em; }
+.ve-summary-loading { font-size: 11px; color: var(--text-tertiary); margin-left: 10px; }
+.ve-summary-loading.is-fail { color: var(--text-tertiary); border-bottom: 1px dotted var(--border); cursor: help; }
+
+/* 单卡解读：两阶段的第一阶段产物，默认收起（不占版面，但可核对） */
+.ve-card-reads { margin: 6px 0 2px; }
+.ve-card-reads > summary { font-size: 12px; color: var(--text-tertiary); cursor: pointer; list-style: none; user-select: none; }
+.ve-card-reads > summary::-webkit-details-marker { display: none; }
+.ve-card-reads > summary::before { content: '▸ '; }
+.ve-card-reads[open] > summary::before { content: '▾ '; }
+.ve-card-reads-body { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px dashed var(--border); border-radius: 6px; }
+.ve-card-read { display: flex; gap: 8px; font-size: 12px; line-height: 1.7; }
+.ve-cr-label { flex: 0 0 96px; color: var(--text-secondary); }
+.ve-cr-text { flex: 1; color: var(--text-primary); }
 .ve-score-chip { font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
 .ve-score-chip.ve-chip-bull { background: rgba(246, 70, 93, 0.14); color: var(--red); }
 .ve-score-chip.ve-chip-bear { background: rgba(14, 203, 129, 0.14); color: var(--green); }
@@ -2873,6 +2898,39 @@ body {
 .ve-bd-item.is-capped { color: var(--text-tertiary); text-decoration: line-through; }
 .ve-bd-gate { flex-basis: 100%; color: var(--accent); }
 .ve-src-note { font-size: 11px; color: var(--text-tertiary); padding: 2px 2px 6px; }
+/* [第63条 S4] 三段账 / 前置否决小字条 / 加权计分网格。新增类，不改上面任何既有选择器。 */
+.ve-three-stage {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+  padding: 6px 12px 7px 15px; font-size: 11px; color: var(--text-secondary);
+  border-left: 4px solid transparent; margin-bottom: 4px;
+}
+.ve-ts-step { white-space: nowrap; }
+.ve-ts-step b { color: var(--text-primary); font-weight: 600; }
+.ve-ts-constraint { color: var(--accent); }
+.ve-ts-conclusion { color: var(--text-primary); font-weight: 600; }
+.ve-ts-arrow { color: var(--text-tertiary); }
+.ve-veto-note {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
+  padding: 2px 2px 6px; font-size: 11px; color: var(--text-tertiary);
+}
+.ve-veto-item { white-space: nowrap; border-bottom: 1px dotted var(--border-strong); cursor: help; }
+.ve-veto-item.is-hit { color: var(--accent); border-bottom-color: var(--accent); }
+.ve-veto-sep { color: var(--border-strong); }
+.ve-digest-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px; margin: 2px 0 8px;
+}
+.ve-dg-item {
+  display: flex; flex-direction: column; gap: 1px;
+  padding: 5px 8px; border-radius: 6px; background: var(--bg-secondary);
+  border: 1px solid var(--border); font-size: 10px; line-height: 1.35;
+}
+.ve-dg-item.is-missing { opacity: 0.55; }
+.ve-dg-item.is-uncounted { background: transparent; border-style: dashed; }
+.ve-dg-label { color: var(--text-secondary); }
+.ve-dg-raw { color: var(--text-primary); font-weight: 600; }
+.ve-dg-weight { color: var(--text-tertiary); }
+.ve-dg-points { font-weight: 700; }
 /* 20261101r：指标瓦片行——统一网格容器（替代原 flex 均分 cap-metrics-row，
    cap-metrics-row 类保留给 capitalCharts 资金概要卡，量能引擎卡内不再使用） */
 .ve-tile-row { display: grid; gap: 10px; margin-top: 10px; }
