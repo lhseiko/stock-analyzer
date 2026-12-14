@@ -469,6 +469,54 @@
     //   它缺失时才回退到 analysis 的实时 quote.price。
     var valPrice = concl ? num(concl.currentPrice) : null;
     if (valPrice == null) valPrice = price;
+    // [第69条 S3] 解释点原料外挂：把 deep / analysis / price-action 已取到的字段塞进 G2 的 ext。
+    //   **只读现有字段**，不新增任何请求、不新增任何计算；缺即 null → G2 写「等外部供料 / 未取到」。
+    //   peStats/pbStats 只取低/高/均值（区间带描述用，不在前端发明分位百分数）。
+    var fm = (fund && fund.metrics) ? fund.metrics : {};
+    var valSec = (deep && deep.sections && deep.sections.valuation) ? deep.sections.valuation : null;
+    var dcfSec = (deep && deep.sections && deep.sections.dcf) ? deep.sections.dcf : null;
+    var paLT = (pa && pa.data && pa.data.longTerm) ? pa.data.longTerm : ((pa && pa.longTerm) ? pa.longTerm : null);
+    var paST = (pa && pa.shortTerm) ? pa.shortTerm : null;
+    // 资产负债率一句：优先用基本面页 health 维度里那条现成文字（避免前端自己算行业区间）
+    var debtLine = null;
+    var dlHealth = (fund && fund.dimensionLogic && fund.dimensionLogic.health && Array.isArray(fund.dimensionLogic.health.metrics))
+      ? fund.dimensionLogic.health.metrics : null;
+    if (dlHealth) {
+      for (var hi = 0; hi < dlHealth.length; hi++) {
+        if (/资产负债率/.test(String(dlHealth[hi]))) { debtLine = String(dlHealth[hi]); break; }
+      }
+    }
+    // 技术止损位取「现价下方最近的关键支撑带」；没有就在下方取强度最高的一条；再没有交给 G2 写未取到
+    var supPick = null;
+    var supList = (paST && Array.isArray(paST.supports)) ? paST.supports : [];
+    supList.forEach(function (s) {
+      var c = num(s && s.center);
+      if (c == null) return;
+      var below = (valPrice == null) ? true : (c < valPrice);
+      if (below) {
+        if (!supPick || c > num(supPick.center)) supPick = s;
+      } else if (!supPick) {
+        supPick = s;
+      }
+    });
+    var g2Ext = {
+      pe: fm.pe, pb: fm.pb, peg: fm.peg, roe: fm.roe,
+      debtToEquity: fm.debtToEquity, ocfPerShare: fm.operatingCashFlowPerShare, netMargin: fm.netMargin,
+      peStats: valSec ? valSec.peStats : null,
+      pbStats: valSec ? valSec.pbStats : null,
+      dcfPerShare: dcfSec ? dcfSec.perShareValue : null,
+      dcfPremium: dcfSec ? dcfSec.premium : null,
+      companyType: concl ? concl.companyType : null,
+      companyTypeName: concl ? concl.companyTypeName : null,
+      debtLine: debtLine,
+      ma250: paLT ? paLT.ma250 : null,
+      ma120: paLT ? paLT.ma120 : null,
+      volRatio: paST ? paST.volRatio : null,
+      bias5: paST ? paST.bias5 : null,
+      support: supPick,
+      prosperityDrivers: (prosperityDetail && Array.isArray(prosperityDetail.drivers)) ? prosperityDetail.drivers : null,
+      entryAnchor: null   // 段③ 算好后回填，⑥ 块只读不算
+    };
     var g2Input = {
       rating: rating,
       // [第55条] ① 位置法（区间与现价都来自 deep-analysis 原始字段）
@@ -484,7 +532,9 @@
       prosperityDetail: prosperityDetail,
       longTermVerdict: ltjVerdict,
       // [第52条 S6-c] ⑤ 三态：pending（计算中）/ failed（未取到）/ ready
-      longTermState: ex.ltjState || null
+      longTermState: ex.ltjState || null,
+      // [第69条 S3] 解释点原料（只读现有字段；全可缺）
+      ext: g2Ext
     };
     var g2 = g2Api ? g2Api.judge(g2Input) : null;
     var verdictText = g2
@@ -495,6 +545,8 @@
     // ③ 进场锚：合理区间下沿 × 安全边际（系数来自规则文件，不在本文件设值）
     var margin = ruleApi ? ruleApi.SAFETY_MARGIN : null;
     var entryAnchor = (range && margin != null) ? round2(num(range[0]) * margin) : null;
+    // [第69条 S4] ⑥ 锚点块只读这个已算好的进场价，不重算（同页只出现一处进场价数值来源）
+    g2Ext.entryAnchor = entryAnchor;
 
     // ④ 离场锚：三锚点取最低（fairValueCenter / 阻力中线 / 箱体上沿）
     var anchors = [];
@@ -574,6 +626,9 @@
     if (g2) {
       html.push('<section class="sd-sec"><h3 class="sd-h">② 为什么：五标准逐条核对</h3>'
         + g2Api.buildChecklistHtml(g2)
+        // [第69条 S5] 口径长行**文本一字未改**，只把整段收进默认收起的折叠（用户 69 条起因：
+        //   「② 一整段判定口径长文全展开」），点开才看全文。
+        + '<details class="sd-g2-meth"><summary class="sd-g2-meth-s">判定口径说明 · 点开看计分与不可判规则</summary>'
         // [第53条 S2] 口径长行改计分制（第51条六档直映与「高估前置否决、五标准不计分」两段作废：
         //   用户 16:33:46 裁决高估只记 -1 分、照常打分按总分出档）
         + '<div class="sd-rule">判定口径（G2，代码级）：正面 +1 分、中性 0 分、负面 -1 分，总分 -5~+5；'
@@ -581,7 +636,7 @@
         + '<b>高估</b>只记 -1 分（不再一票否决）；无申万二级/接口未就绪的项记「不可判」，不进总分。'
         // [第55条 S2] ① 估值改位置法（不再只认三档评级词），口径长行同步说明，避免与综合估值卡评级打架
         + '估值按「现价 vs 合理区间」位置判定：低于下沿=低估、区间内=合理、高于上沿=高估；无可用区间时回退评级词。'
-        + '本判定为经验计分表，非模型输出，仅供参考。</div></section>');
+        + '本判定为经验计分表，非模型输出，仅供参考。</div></details></section>');
     } else {
       html.push('<section class="sd-sec"><h3 class="sd-h">② 为什么：四维理由（G2 未加载降级）</h3>' + dims.join('') + '</section>');
     }
@@ -610,6 +665,8 @@
       html.push('<div class="sd-note">算法：合理区间下沿 ' + esc(fmtMoney(range ? range[0] : null)) + ' × 安全边际 ' + esc(margin)
         + ' ＝ ' + esc(fmtMoney(entryAnchor)) + '（经验系数，非模型输出，仅供参考）</div>');
     }
+    // [第69条 S4] ⑥ 参考锚点折叠块：落在段③ 内部（不打分、不进总分，避免同页两个进场价）
+    if (g2) html.push(g2Api.buildAnchorBlock(g2Input));
     html.push('</section>');
 
     // 段④

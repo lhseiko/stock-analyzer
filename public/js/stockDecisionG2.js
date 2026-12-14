@@ -11,15 +11,19 @@
  *            总分 -5~+5，按总分出三档：3~5 建议买入 / 0~2 审慎买入 / -5~-1 不建议买入；
  *            **高估前置否决删除**——「高估」只记 -1 分，五标准照常打分、按总分出档（用户 16:33:46 裁决）。
  *   [第55条] ① 估值 → **位置法**：`fairValueRange` + `currentPrice` 比位置（与 deepCharts.js:963 同式算分位）。
- *            原因：600460 专属估值引擎在「预期涨幅 ≥20%」时把评级覆盖成「买入」，不是三档位置词，
- *            旧字典匹配直接把 ① 判成不可判，而同一张综合估值卡上明明有区间和 6% 分位。
- *            位置法**不做同义词映射**（不把「买入」翻译成低估），只换用另一组原始字段；
- *            这一步是固定公式的一步派生（原始字段：区间上下沿、现价），无外部输入。
+ *   [第69条] **判定逻辑内化（批次一）**：
+ *            - 每项由「一个计分点 + 若干解释点/供料点」组成，项分由计分点聚合而来（`aggregatePoints`）；
+ *            - v1 每项**只有 1 个计分点**，规则③ 单点等价性保证**分数与今日逐股完全一致**；
+ *            - 每项渲染为 `<details>` 折叠：标题行只留「项名 + 项分 + 一句结论 + 可判 X/Y 点」，
+ *              判定解释收进展开区（用户 69 条第 1 轮原话：长解释做成隐藏展示）；
+ *            - 折叠正文由固定模板填现有字段值产出，**不出现方法论原文、不调 AI 生成解释**（第 2 轮两行明令）；
+ *            - ⑥ 参考锚点块：不打分、不进总分，落在段③（见 `buildAnchorBlock`）。
+ *            口径版本号：`G2_DECISION_SCHEMA_VERSION = '20261215-a'`（07 §四 S1）。
  *
  * 与 G1 的关系（13 卡 H6，不得越线）：
  *   - G1 模块（stockDecisionRules.js）**不删、不改**，SAFETY_MARGIN / FUNDAMENTAL_SCORE_THRESHOLD 常量**不迁移**；
  *   - G2 仅在 window.StockDecisionG2 加载成功时接管段① 主判定；未加载时 newStockDecision.js 回落到 G1.decide()（降级展示）；
- *   - 段③ 进场锚仍用 G1 的 SAFETY_MARGIN（常量留在 G1），G2 不碰价位计算。
+ *   - 段③ 进场锚仍用 G1 的 SAFETY_MARGIN（常量留在 G1），G2 不碰价位计算（⑥ 块只读它算好的值）。
  *
  * 五标准（每一项三值打分或不可判，不可判的**不进总分也不进分母**，绝不默认给 0 分）：
  *   ① 估值      **位置法优先**（第55条）：现价 vs 合理区间 → 低于下沿 +1 / 区间内 0 / 高于上沿 -1
@@ -38,12 +42,17 @@
  *   技术面长期（priceAction.js）        上行 / 下行 / 震荡
  *   长期判断（longTermJudgment.js）     看多 / 看空 / 中性
  *
- * 导出：window.StockDecisionG2 = { judge, summaryText, buildVerdictBlock, buildChecklistHtml, css, ENUMS, SCORE_TABLE, VERSION }
+ * 导出：window.StockDecisionG2 = { judge, summaryText, buildVerdictBlock, buildChecklistHtml,
+ *                                  buildAnchorBlock, aggregatePoints, css, ENUMS, SCORE_TABLE,
+ *                                  VERSION, G2_DECISION_SCHEMA_VERSION }
  */
 (function () {
   'use strict';
 
   var VERSION = 'r55-v1';
+  // [第69条 S1] 判定口径版本号：改「计分点身份 / 聚合规则 / 折叠模板」= 改口径，必须升这里。
+  //   与 APP_VERSION（服务+页面缓存戳）、DECISION_SCHEMA_VERSION（决策链）三个版本号互不同步。
+  var G2_DECISION_SCHEMA_VERSION = '20261215-a';
 
   // 三套枚举：逐字锚定既有模块，改这里=改口径，必须同步升 DECISION_SCHEMA_VERSION
   // [第53条] sameday 仅保留导出（其它模块口径），G2 判定不再读取
@@ -67,6 +76,11 @@
   var VALUATION_SCORE = { '低估': 1, '合理': 0, '高估': -1 };
   var TECH_SCORE = { '上行': 1, '震荡': 0, '下行': -1 };
   var LONGTERM_SCORE = { '看多': 1, '中性': 0, '看空': -1 };
+
+  // [第69条] 「等外部供料」统一文案：一个字都不许改成 0 / 「未取数」/ 估算
+  var FEED_TEXT = '等外部供料，未取到';
+  // [第69条] 逻辑止损与退出条件：静态清单（纯文本方框，不渲染 input，物理上无法联动）
+  var LOGIC_STOP_LIST = ['业绩证伪', '行业逻辑逆转', '护城河实质性侵蚀', '估值透支需减仓', '盈利达标分批兑现', '行业集中度超限'];
 
   /**
    * [第55条] 估值位置法：现价 vs 合理区间。
@@ -106,6 +120,11 @@
     return (n > 0 ? '+' : '') + n;
   }
 
+  function fmt2(n) {
+    var v = numOf(n);
+    return v == null ? null : String(Math.round(v * 100) / 100);
+  }
+
   function inEnum(list, v) {
     return typeof v === 'string' && list.indexOf(v) >= 0;
   }
@@ -116,34 +135,107 @@
     return isFinite(n) ? n : null;
   }
 
+  // ---------------------------------------------------------------- 考察点模型（第69条）
+
   /**
-   * 一条标准。score ∈ {1, 0, -1, null}（null=不可判，不进总分也不进分母）。
-   * hit 为兼容字段（其它模块/旧守卫可能读它）：+1→true、-1→false、0 与不可判→null，
-   *   **渲染一律按 score 走**（0 分既不是命中也不是未命中，见 buildChecklistHtml）。
+   * 一个考察点。
+   *   role = 'score'   → 参与项内聚合（v1 每项最多 1 个）
+   *   role = 'explain' → 只展示，不参与判定
+   *   role = 'feed'    → 需外部供料，批次二才接；本版只渲染缺口文案
+   * verdict ∈ {1, 0, -1, null}；explain / feed 的 verdict 恒为 null，**不代表不可判**。
    */
-  function mkItem(no, key, label, score, note, source) {
+  function mkPoint(key, label, role, verdict, note, source) {
     return {
-      no: no, key: key, label: label,
-      score: score,
-      hit: score === 1 ? true : (score === -1 ? false : null),
-      note: note, source: source
+      key: key, label: label, role: role,
+      verdict: (verdict === 1 || verdict === 0 || verdict === -1) ? verdict : null,
+      note: note == null ? '' : String(note),
+      source: source == null ? '' : String(source)
     };
   }
 
   /**
-   * 输入约定（第55条起 ① 为位置法；除 ① 那一步固定公式派生外，其余各条直接用接口原始字段）：
+   * [第69条 S2] 项内聚合，四条规则钉死（07 §四 S2）：
+   *   ① 不可判计分点 / 计分点总数 >= 1/2 → 项分 = null（整项不可判，不进总分分母）
+   *   ② 否则 项分 = sign(Σ verdict)
+   *   ③ 单点等价性：计分点仅 1 个时，项分 == 该点 verdict（= 今日口径）
+   *   ④ 不加权重、不加一票否决、不加置信度系数
+   *
+   * 【分母口径·必须看清】规则① 的分母取**计分点数**，不取全部考察点数：
+   *   07 §三 给每项挂了 5–7 个解释/供料点，若按全部考察点算「不可判过半」，六项会全被判 null，
+   *   与 07 §二第 1 条、§四 S2③（v1 分数零变动）直接冲突。按「不产生分数变动」的一侧解读。
+   */
+  function aggregatePoints(points) {
+    var list = Array.isArray(points) ? points : [];
+    var scoring = [];
+    for (var k = 0; k < list.length; k++) {
+      if (list[k] && list[k].role === 'score') scoring.push(list[k]);
+    }
+    if (!scoring.length) return null;
+    var nullCount = 0;
+    var sum = 0;
+    var avail = 0;
+    for (var j = 0; j < scoring.length; j++) {
+      var v = scoring[j].verdict;
+      if (v === null || v === undefined) { nullCount += 1; continue; }
+      sum += v;
+      avail += 1;
+    }
+    if (nullCount / scoring.length >= 0.5) return null;   // 规则①
+    if (avail === 0) return null;
+    return sum > 0 ? 1 : (sum < 0 ? -1 : 0);              // 规则②
+  }
+
+  /**
+   * 一条标准。score 由聚合规则算出（不再直接传入），hit 为兼容字段：
+   *   +1→true、-1→false、0 与不可判→null；**渲染一律按 score 走**。
+   */
+  function mkItem(no, key, label, points, note, source) {
+    var score = aggregatePoints(points);
+    return {
+      no: no, key: key, label: label,
+      score: score,
+      hit: score === 1 ? true : (score === -1 ? false : null),
+      note: note, source: source,
+      points: points || []
+    };
+  }
+
+  /** 区间带描述：低于下沿 / 区间内 / 高于上沿（与位置法同族，不发明分位数字） */
+  function bandOf(value, stats) {
+    var v = numOf(value);
+    if (v == null || !stats) return null;
+    var lo = numOf(stats.low);
+    var hi = numOf(stats.high);
+    if (lo == null || hi == null || !(hi > lo)) return null;
+    var tag = lo + '–' + hi + (numOf(stats.mean) != null ? '，均值 ' + stats.mean : '');
+    if (v < lo) return v + '，低于历史区间下沿（' + tag + '）';
+    if (v > hi) return v + '，高于历史区间上沿（' + tag + '）';
+    return v + '，处于历史区间内（' + tag + '）';
+  }
+
+  /**
+   * 输入约定（第55条起 ① 为位置法；第69条起新增 ext 解释点原料，全部**只读现有接口字段**）：
    *   fairValueLow/High  : deep-analysis sections.conclusion.fairValueRange[0]/[1]（① 位置法主依据）
    *   currentPrice       : deep-analysis sections.conclusion.currentPrice（缺则用 analysis quote.price 兜底）
    *   rating             : deep-analysis sections.conclusion.overallRating（① 无区间时的词表兜底）
    *   fundamentalScore   : analysis fundamental.score
-   *   techVerdict        : price-action data.longTerm.verdict（第53条起只用这一项）
+   *   techVerdict        : price-action longTerm.verdict（第53条起只用这一项）
    *   prosperityTone     : industry-prosperity verdict.tone（bull/neutral/bear）
    *   prosperityError    : industry-prosperity 的 error（如 NO_SW2_SECTOR → 不可判）
    *   longTermVerdict    : long-term-judgment judgment.verdict
+   *   ext                : [第69条] 解释点原料，字段全可选，缺即「等外部供料 / 未取到」
+   *     .pe .pb .peg .roe .debtToEquity .ocfPerShare .netMargin
+   *     .peStats{low,high,mean} .pbStats{low,high,mean}
+   *     .dcfPerShare .dcfPremium .companyType .companyTypeName .debtLine
+   *     .ma250{value,positionPct,slopeState} .ma120{value,position}
+   *     .volRatio .bias5 .support{low,high,center}
+   *     .prosperityDrivers[]（② 的驱动文本，原样透传）
+   *     .entryAnchor（段③ 已算好的进场价，⑥ 块只读它，不重算）
    * 注：samedayVerdict 入参已按第53条 16:32:56 修订**退出本模型**，传了也不读。
    */
   function judge(input) {
     var i = input || {};
+    var ext = i.ext || {};
     var rating = i.rating == null ? null : String(i.rating);
     var tech = i.techVerdict == null ? null : String(i.techVerdict);
     var lt = i.longTermVerdict == null ? null : String(i.longTermVerdict);
@@ -152,61 +244,230 @@
 
     var items = [];
 
-    // ① 估值：位置法优先（第55条）→ 词表兜底 → 不可判。
-    //    位置法解决「评级词被覆盖成买入/卖出导致整项作废」，不做同义词映射。
+    // ① 估值：位置法优先（第55条）→ 词表兜底 → 不可判。位置法解决「评级词被覆盖成买入/卖出导致整项作废」。
     var vpos = valuationByPosition(i.fairValueLow, i.fairValueHigh, i.currentPrice);
+    var vPoints = [];
+    var vScoreVerdict = null;
+    var vNote;
+    var vSource;
     if (vpos) {
-      items.push(mkItem('①', 'valuation', '估值', vpos.score, vpos.note,
-        'deep-analysis · fairValueRange/currentPrice（位置法）'));
+      vScoreVerdict = vpos.score;
+      vNote = vpos.note;
+      vSource = 'deep-analysis · fairValueRange/currentPrice（位置法）';
     } else if (!rating) {
-      items.push(mkItem('①', 'valuation', '估值', null, '深度分析未就绪', 'deep-analysis · overallRating'));
+      vNote = '深度分析未就绪';
+      vSource = 'deep-analysis · overallRating';
     } else if (rating in VALUATION_SCORE) {
-      items.push(mkItem('①', 'valuation', '估值', VALUATION_SCORE[rating], rating, 'deep-analysis · overallRating'));
+      vScoreVerdict = VALUATION_SCORE[rating];
+      vNote = rating;
+      vSource = 'deep-analysis · overallRating';
     } else {
-      items.push(mkItem('①', 'valuation', '估值', null, '取值不在枚举内：' + rating, 'deep-analysis · overallRating'));
+      vNote = '取值不在枚举内：' + rating;
+      vSource = 'deep-analysis · overallRating';
     }
+    vPoints.push(mkPoint('val.pos', '现价 vs 合理区间（位置法）', 'score', vScoreVerdict, vNote, vSource));
+    // 解释点：PE 历史区间带（区间带描述，不发明分位百分数）
+    if (numOf(ext.pe) != null) {
+      var peBand = bandOf(ext.pe, ext.peStats);
+      vPoints.push(mkPoint('val.pe', 'PE 历史区间位置', 'explain', null,
+        peBand ? ('PE ' + peBand) : ('PE ' + ext.pe + '（历史区间未取到，只列现值）'),
+        'deep-analysis · sections.valuation.peStats + fundamental.metrics.pe'));
+    } else {
+      vPoints.push(mkPoint('val.pe', 'PE 历史区间位置', 'feed', null, 'PE：' + FEED_TEXT, 'fundamental.metrics.pe'));
+    }
+    // 解释点：PEG（只作初筛提示，不硬判分）
+    if (numOf(ext.peg) != null) {
+      var pegV = numOf(ext.peg);
+      vPoints.push(mkPoint('val.peg', 'PEG 初筛', 'explain', null,
+        'PEG ' + pegV + (pegV < 1 ? ' < 1，初筛偏便宜；按口径只作提示，不作硬判分' : ' ≥ 1，初筛不占优；只作提示，不作硬判分'),
+        'analysis · fundamental.metrics.peg'));
+    } else {
+      vPoints.push(mkPoint('val.peg', 'PEG 初筛', 'explain', null, 'PEG 未取到', 'fundamental.metrics.peg'));
+    }
+    // 解释点：PB 与行业类型
+    if (numOf(ext.pb) != null) {
+      var pbBand = bandOf(ext.pb, ext.pbStats);
+      vPoints.push(mkPoint('val.pb', 'PB 与行业类型', 'explain', null,
+        'PB ' + (pbBand || ext.pb) + '；行业类型 ' + (ext.companyTypeName || '未标注')
+          + '（PB 主要服务重资产 / 周期低谷，其余类型只作参考）',
+        'deep-analysis · pbStats + conclusion.companyTypeName'));
+    } else {
+      vPoints.push(mkPoint('val.pb', 'PB 与行业类型', 'explain', null, 'PB 未取到', 'fundamental.metrics.pb'));
+    }
+    // 解释点：DCF 保守锚（理论锚，不作硬判分）
+    if (numOf(ext.dcfPerShare) != null) {
+      vPoints.push(mkPoint('val.dcf', 'DCF 保守锚', 'explain', null,
+        'DCF 每股 ' + fmt2(ext.dcfPerShare) + ' 元'
+          + (numOf(ext.dcfPremium) != null ? '（现价相对其溢价 ' + fmt2(ext.dcfPremium) + '%）' : '')
+          + '；DCF 高度依赖假设，只作理论锚',
+        'deep-analysis · sections.dcf.perShareValue/premium'));
+    } else {
+      vPoints.push(mkPoint('val.dcf', 'DCF 保守锚', 'explain', null, 'DCF 明细未取到', 'deep-analysis · sections.dcf'));
+    }
+    // 供料点：同行比较、增速修正（无数据源，批次二）
+    vPoints.push(mkPoint('val.peers', 'PE 同行比较', 'feed', null, 'PE 同行比较：' + FEED_TEXT, '需外部供料'));
+    vPoints.push(mkPoint('val.revise', '增速修正 / PEG 陷阱', 'feed', null, '增速修正 / PEG 陷阱：' + FEED_TEXT, '需外部供料'));
+    items.push(mkItem('①', 'valuation', '估值', vPoints, vNote, vSource));
 
-    // ② 行业景气（[第52条 S3] 双层判定：note 由后端合成表给出，前端不再二次判断；
-    //    prosperityNote 为空时回退到三词文案，保证老调用零变化）
+    // ② 行业景气（[第52条 S3] 双层判定：note 由后端合成表给出，前端不再二次判断）
+    var pPoints = [];
+    var pVerdict = null;
+    var pNote;
     if (tone && (tone === 'bull' || tone === 'neutral' || tone === 'bear')) {
-      items.push(mkItem('②', 'prosperity', '行业景气',
-        tone === 'bull' ? 1 : (tone === 'bear' ? -1 : 0),
-        (i.prosperityNote ? String(i.prosperityNote) : (tone === 'bull' ? '景气上行' : (tone === 'bear' ? '景气下行' : '景气中性'))),
-        'industry-prosperity · verdict.tone（合成档）'));
+      pVerdict = tone === 'bull' ? 1 : (tone === 'bear' ? -1 : 0);
+      pNote = i.prosperityNote ? String(i.prosperityNote)
+        : (tone === 'bull' ? '景气上行' : (tone === 'bear' ? '景气下行' : '景气中性'));
     } else {
-      items.push(mkItem('②', 'prosperity', '行业景气', null,
-        i.prosperityError === 'NO_SW2_SECTOR' ? '无申万二级归属，不可判'
-          : (i.prosperityError === 'PROSPERITY_ANALYSIS_UNKNOWN' ? '外部证据不足，景气不可判' : '景气度未取到，不可判'),
-        'industry-prosperity · verdict.tone'));
+      pNote = i.prosperityError === 'NO_SW2_SECTOR' ? '无申万二级归属，不可判'
+        : (i.prosperityError === 'PROSPERITY_ANALYSIS_UNKNOWN' ? '外部证据不足，景气不可判' : '景气度未取到，不可判');
     }
+    pPoints.push(mkPoint('pro.tone', '景气方向（研报 tone）', 'score', pVerdict, pNote,
+      'industry-prosperity · verdict.tone（合成档）'));
+    // 解释点：供需与产能（取后端给出的驱动文本原文；不给就不编）
+    var pDrivers = Array.isArray(ext.prosperityDrivers) ? ext.prosperityDrivers.filter(function (s) { return s; }) : [];
+    if (pDrivers.length) {
+      pPoints.push(mkPoint('pro.supply', '供需格局与产能', 'explain', null,
+        '驱动原文：' + pDrivers.slice(0, 3).join('；'),
+        'industry-prosperity · analysis.drivers'));
+    } else {
+      pPoints.push(mkPoint('pro.supply', '供需格局与产能', 'explain', null,
+        '本条景气结论未附驱动原文（研报未取到结构化驱动）',
+        'industry-prosperity · analysis.drivers'));
+    }
+    pPoints.push(mkPoint('pro.stage', '渗透率阶段', 'feed', null, '渗透率阶段：' + FEED_TEXT, '需外部供料'));
+    pPoints.push(mkPoint('pro.capex', '资本开支周期', 'feed', null, '资本开支周期：' + FEED_TEXT, '需外部供料'));
+    pPoints.push(mkPoint('pro.tech', '技术路线替代风险', 'feed', null, '技术路线替代风险：' + FEED_TEXT, '需外部供料'));
+    pPoints.push(mkPoint('pro.chain', '产业链位置与利润分配', 'feed', null, '产业链位置与利润分配：' + FEED_TEXT, '需外部供料'));
+    pPoints.push(mkPoint('pro.trend', '真趋势 vs 一次性主题', 'feed', null, '真趋势 vs 一次性主题：' + FEED_TEXT, '需外部供料'));
+    items.push(mkItem('②', 'prosperity', '行业景气', pPoints, pNote,
+      'industry-prosperity · verdict.tone（合成档）'));
 
     // ③ 基本面：≥60 记 +1，<60 记 -1（第53条保留「低于 60 记 -1」）
+    var fPoints = [];
+    var fVerdict = null;
+    var fNote;
     if (fscore == null) {
-      items.push(mkItem('③', 'fundamental', '基本面', null, '评分未取到', 'analysis · fundamental.score'));
+      fNote = '评分未取到';
     } else {
-      items.push(mkItem('③', 'fundamental', '基本面', fscore >= FUNDAMENTAL_MIN ? 1 : -1,
-        fscore + ' 分（阈值 ' + FUNDAMENTAL_MIN + '）', 'analysis · fundamental.score'));
+      fVerdict = fscore >= FUNDAMENTAL_MIN ? 1 : -1;
+      fNote = fscore + ' 分（阈值 ' + FUNDAMENTAL_MIN + '）';
     }
+    fPoints.push(mkPoint('fun.score', '基本面评分', 'score', fVerdict, fNote, 'analysis · fundamental.score'));
+    if (numOf(ext.roe) != null) {
+      var roe = numOf(ext.roe);
+      fPoints.push(mkPoint('fun.roe', 'ROE 水平', 'explain', null,
+        'ROE ' + fmt2(roe) + '%，' + (roe >= 10 ? '长期不低于 10% 的门槛之上' : '低于 10% 门槛，盈利质量需打折'),
+        'analysis · fundamental.metrics.roe'));
+    } else {
+      fPoints.push(mkPoint('fun.roe', 'ROE 水平', 'explain', null, 'ROE 未取到', 'fundamental.metrics.roe'));
+    }
+    if (numOf(ext.ocfPerShare) != null) {
+      fPoints.push(mkPoint('fun.cash', '经营现金流', 'explain', null,
+        '每股经营现金流 ' + fmt2(ext.ocfPerShare) + ' 元（为正）；现金流与净利润的匹配度需 CFO 总额与净利润比值，'
+          + '本页只取到每股口径，不据此判「匹配」',
+        'analysis · fundamental.metrics.operatingCashFlowPerShare'));
+    } else {
+      fPoints.push(mkPoint('fun.cash', '经营现金流', 'explain', null, '经营现金流未取到', 'fundamental.metrics.operatingCashFlowPerShare'));
+    }
+    if (ext.debtLine) {
+      fPoints.push(mkPoint('fun.debt', '资产负债率与行业相称', 'explain', null,
+        String(ext.debtLine), 'analysis · fundamental.dimensionLogic.health'));
+    } else if (numOf(ext.debtToEquity) != null) {
+      fPoints.push(mkPoint('fun.debt', '资产负债率与行业相称', 'explain', null,
+        '资产负债率 ' + fmt2(ext.debtToEquity) + '%（未取到该行业合理区间，只列现值）',
+        'analysis · fundamental.metrics.debtToEquity'));
+    } else {
+      fPoints.push(mkPoint('fun.debt', '资产负债率与行业相称', 'explain', null, '资产负债率未取到', 'fundamental.metrics.debtToEquity'));
+    }
+    fPoints.push(mkPoint('fun.m4', '商业模式 / 护城河 / 管理层', 'feed', null,
+      '商业模式 / 护城河 / 管理层（4M）：' + FEED_TEXT, '需外部供料'));
+    items.push(mkItem('③', 'fundamental', '基本面', fPoints, fNote, 'analysis · fundamental.score'));
 
     // ④ 技术面：只看技术面长期（上行 +1 / 震荡 0 / 下行 -1）；当日方向不进判定/note/source
+    var tPoints = [];
+    var tVerdict = null;
+    var tNote;
     if (inEnum(ENUMS.tech, tech)) {
-      items.push(mkItem('④', 'tech', '技术面', TECH_SCORE[tech], '长期' + tech, 'price-action · data.longTerm.verdict'));
+      tVerdict = TECH_SCORE[tech];
+      tNote = '长期' + tech;
     } else {
-      items.push(mkItem('④', 'tech', '技术面', null,
-        tech ? ('取值不在枚举内：' + tech) : '技术面长期未取到',
-        'price-action · data.longTerm.verdict'));
+      tNote = tech ? ('取值不在枚举内：' + tech) : '技术面长期未取到';
     }
+    tPoints.push(mkPoint('tech.verdict', '技术面长期趋势', 'score', tVerdict, tNote,
+      'price-action · data.longTerm.verdict'));
+    var ma250 = ext.ma250 || null;
+    var ma120 = ext.ma120 || null;
+    if (ma250 && numOf(ma250.value) != null) {
+      tPoints.push(mkPoint('tech.ma', '长期均线结构', 'explain', null,
+        '年线 ' + fmt2(ma250.value) + (ma250.slopeState ? '（' + ma250.slopeState + '）' : '')
+          + (numOf(ma250.positionPct) != null ? '，价格偏离 ' + fmt2(ma250.positionPct) + '%' : '')
+          + (ma120 && numOf(ma120.value) != null ? '；半年线 ' + fmt2(ma120.value) + (ma120.position ? '（价格在其' + ma120.position + '）' : '') : ''),
+        'price-action · longTerm.ma250/ma120'));
+    } else {
+      tPoints.push(mkPoint('tech.ma', '长期均线结构', 'explain', null, '长期均线未取到', 'price-action · longTerm.ma250'));
+    }
+    var volRatio = numOf(ext.volRatio);
+    if (volRatio != null) {
+      tPoints.push(mkPoint('tech.vol', '量价配合', 'explain', null,
+        '量比 ' + volRatio + (volRatio < 1 ? '（缩量）' : '（放量）')
+          + (volRatio >= 1.5 ? '，放量但需与价格方向同向才算确认' : '，未出现放量突破'),
+        'price-action · shortTerm.volRatio'));
+    } else {
+      tPoints.push(mkPoint('tech.vol', '量价配合', 'explain', null, '量比未取到', 'price-action · shortTerm.volRatio'));
+    }
+    var bias5 = numOf(ext.bias5);
+    if (bias5 != null) {
+      tPoints.push(mkPoint('tech.chase', '追高陷阱', 'explain', null,
+        '5 日乖离 ' + fmt2(bias5) + '%' + (Math.abs(bias5) >= 8 ? '，已明显远离短期均线，属追高区' : '，未远离均线，未触发追高'),
+        'price-action · shortTerm.bias5'));
+    } else {
+      tPoints.push(mkPoint('tech.chase', '追高陷阱', 'explain', null, '乖离率未取到', 'price-action · shortTerm.bias5'));
+    }
+    if (volRatio != null) {
+      tPoints.push(mkPoint('tech.break', '放量跌破支撑', 'explain', null,
+        volRatio < 1.5 ? '当前缩量（量比 ' + volRatio + '），未构成放量跌破' : '当前放量，需盯关键支撑是否失守',
+        'price-action · shortTerm.volRatio + supports'));
+    } else {
+      tPoints.push(mkPoint('tech.break', '放量跌破支撑', 'explain', null, '量比未取到，无法判', 'price-action · shortTerm'));
+    }
+    tPoints.push(mkPoint('tech.pattern', '形态识别与多指标金叉对拍', 'feed', null,
+      '形态识别与多指标金叉对拍：' + FEED_TEXT, '需外部供料'));
+    items.push(mkItem('④', 'tech', '技术面', tPoints, tNote, 'price-action · data.longTerm.verdict'));
 
     // ⑤ 长期走势（[第52条 S6-c] 三态分开说：计算中 / 未取到（数据不足）/ 未就绪）
+    var lPoints = [];
+    var lVerdict = null;
+    var lNote;
     if (!inEnum(ENUMS.longTerm, lt)) {
-      var ltNote = '长期判断未就绪';
-      if (i.longTermNote) ltNote = String(i.longTermNote);
-      else if (i.longTermState === 'pending') ltNote = '长期判断计算中（最长约 60s，算完自动刷新）';
-      else if (i.longTermState === 'failed') ltNote = '长期判断未取到（数据不足）';
-      items.push(mkItem('⑤', 'longTerm', '长期走势', null, lt ? ('取值不在枚举内：' + lt) : ltNote, 'long-term-judgment · judgment.verdict'));
+      lNote = '长期判断未就绪';
+      if (i.longTermNote) lNote = String(i.longTermNote);
+      else if (i.longTermState === 'pending') lNote = '长期判断计算中（最长约 60s，算完自动刷新）';
+      else if (i.longTermState === 'failed') lNote = '长期判断未取到（数据不足）';
+      if (lt) lNote = '取值不在枚举内：' + lt;
     } else {
-      items.push(mkItem('⑤', 'longTerm', '长期走势', LONGTERM_SCORE[lt], lt, 'long-term-judgment · judgment.verdict'));
+      lVerdict = LONGTERM_SCORE[lt];
+      lNote = lt;
     }
+    lPoints.push(mkPoint('lt.verdict', '长期走势判断', 'score', lVerdict, lNote,
+      'long-term-judgment · judgment.verdict'));
+    // 解释点：与 ①–④ 的互证/反证一句话（只解释不重判，本地分值拼句）
+    var prev = items.slice(0, 4);
+    var agree = 0;
+    var clash = 0;
+    var parts = [];
+    for (var q = 0; q < prev.length; q++) {
+      var sPrev = prev[q].score;
+      parts.push(prev[q].no + (sPrev == null ? '—' : fmtScore(sPrev)));
+      if (lVerdict != null && sPrev != null) {
+        if (sPrev === lVerdict || (sPrev >= 0 && lVerdict >= 0)) agree += 1;
+        else clash += 1;
+      }
+    }
+    lPoints.push(mkPoint('lt.cross', '与前四项的互证', 'explain', null,
+      '前四项分值 ' + parts.join(' / ') + '；同向 ' + agree + ' 项、反向 ' + clash + ' 项（只做互证说明，不重判分值）',
+      '本页 ①–④ 项分（本地拼句）'));
+    items.push(mkItem('⑤', 'longTerm', '长期走势', lPoints, lNote,
+      'long-term-judgment · judgment.verdict'));
 
     var judged = 0;
     var score = 0;
@@ -238,6 +499,7 @@
 
     return {
       version: VERSION,
+      schemaVersion: G2_DECISION_SCHEMA_VERSION,
       verdictText: verdictText,
       tone: tone_,
       score: score,          // [第53条] 总分（可判项之和）
@@ -288,7 +550,7 @@
   }
 
   /** [第52条 S3] ② 展开区：3 条驱动 + 2 条证伪信号 + 来源链接 + asOf。
-   *  「不新增第 6 行、不改表结构」——它插在 ② 行下方，仍是同一个 sd-g2-box 内的附注块。
+   *  「不新增第 6 行、不改表结构」——它插在 ② 项展开区内，仍属同一个 sd-g2-box。
    *  无证据时只说「未取到外部证据」，绝不出空壳（不渲染空 <ul>）。 */
   function buildExtBlock(det) {
     if (!det) return '';
@@ -317,26 +579,122 @@
     return '<div class="sd-g2-ext">' + parts.join('') + '</div>';
   }
 
-  /** 段② 五标准逐条核对表（[第53条] 三态渲染：✓ +1 / · 0 分 / ✗ -1 / — 不可判） */
+  /** 点值渲染：+1 / 0 / −1 / 缺口 */
+  function pointMark(p) {
+    if (p.role === 'feed') return { cls: 'sd-g2-pt-na', text: '缺口' };
+    if (p.role === 'explain') return { cls: 'sd-g2-pt-na', text: '说明' };
+    if (p.verdict === null) return { cls: 'sd-g2-pt-na', text: '—' };
+    if (p.verdict > 0) return { cls: 'sd-g2-pt-ok', text: '+1' };
+    if (p.verdict < 0) return { cls: 'sd-g2-pt-no', text: '-1' };
+    return { cls: 'sd-g2-pt-mid', text: '0' };
+  }
+
+  /** 展开区：考察点逐条（点值 + 一句解释 + 来源字段名）；extHtml = ② 的外部证据块（可为空） */
+  function buildPointsHtml(it, extHtml) {
+    var pts = Array.isArray(it.points) ? it.points : [];
+    var rows = pts.map(function (p) {
+      var m = pointMark(p);
+      return '<div class="sd-g2-ptline">'
+        + '<span class="sd-g2-ptv ' + m.cls + '">' + esc(m.text) + '</span>'
+        + '<span class="sd-g2-ptl">' + esc(p.label) + '：</span>'
+        + '<span class="sd-g2-ptn">' + esc(p.note) + '</span>'
+        + (p.source ? '<span class="sd-g2-ptsrc">' + esc(p.source) + '</span>' : '')
+        + '</div>';
+    }).join('');
+    var cov = '可判 ' + pts.filter(function (p) { return p.role === 'score' && p.verdict !== null; }).length
+      + '/' + pts.filter(function (p) { return p.role === 'score'; }).length + ' 计分点 · 共 ' + pts.length + ' 个考察点';
+    return '<div class="sd-g2-body">'
+      + '<div class="sd-g2-bh">' + esc(it.label) + ' · ' + esc(cov) + '</div>'
+      + rows
+      + '<div class="sd-g2-psrc">判定来源：' + esc(it.source) + '</div>'
+      + (it.no === '②' ? (extHtml || '') : '')
+      + '</div>';
+  }
+
+  /** 段② 五标准逐条核对（[第69条] 每项一个折叠：标题行常显、解释收进展开区）
+   *  标题行四要素：项名 + 项分 + 一句结论 + 可判 X/Y 点（07 §四 S5 / S7-3）。
+   *  保留 `<div class="sd-g2-row">` 字面结构（5 行，既有守卫按它计数）。 */
   function buildChecklistHtml(input) {
     var g = (input && input.items && input.score != null) ? input : judge(input);
-    var ext = buildExtBlock(g.prosperityDetail);
+    var extHolder = buildExtBlock(g.prosperityDetail);
     var rows = g.items.map(function (it) {
       var s = (it.score === undefined) ? null : it.score;
       var mark = s === null ? '—' : (s > 0 ? '✓' : (s < 0 ? '✗' : '·'));
       var cls = s === null ? 'sd-g2-na' : (s > 0 ? 'sd-g2-ok' : (s < 0 ? 'sd-g2-no' : 'sd-g2-mid'));
-      return '<div class="sd-g2-row"><span class="sd-g2-mark ' + cls + '">' + mark + '</span>'
+      var pts = Array.isArray(it.points) ? it.points : [];
+      var scoring = pts.filter(function (p) { return p.role === 'score'; });
+      var okScoring = scoring.filter(function (p) { return p.verdict !== null; });
+      var sum = fmtScore(s == null ? 0 : s);
+      return '<details class="sd-g2-fold" data-no="' + esc(it.no) + '">'
+        + '<summary class="sd-g2-sum">'
+        + '<div class="sd-g2-row">'
+        + '<span class="sd-g2-mark ' + cls + '">' + mark + '</span>'
         + '<span class="sd-g2-no">' + esc(it.no) + '</span>'
         + '<span class="sd-g2-label">' + esc(it.label) + '</span>'
         + '<span class="sd-g2-note">' + esc(it.note) + '</span>'
-        + '<span class="sd-g2-src">' + esc(it.source) + '</span></div>'
-        + (it.no === '②' ? ext : '');
+        + '<span class="sd-g2-pt">' + (s === null ? '不可判' : sum) + '</span>'
+        + '<span class="sd-g2-cov">可判 ' + okScoring.length + '/' + scoring.length + ' 点</span>'
+        + '<span class="sd-g2-src">' + esc(it.source) + '</span>'
+        + '</div></summary>'
+        + buildPointsHtml(it, extHolder)
+        + '</details>';
     }).join('');
     var meta = ['可判 ' + g.judged + '/共 ' + g.total];
     if (g.neutral) meta.push('中性 ' + g.neutral + ' 项');
     if (g.total - g.judged) meta.push((g.total - g.judged) + ' 项不可判');
-    var foot = '<div class="sd-g2-foot">得分 ' + fmtScore(g.score) + ' / ' + SCORE_MAX + '（' + meta.join('，') + '）</div>';
+    var foot = '<div class="sd-g2-foot">得分 ' + fmtScore(g.score) + ' / ' + SCORE_MAX + '（' + meta.join('，') + '）'
+      + '<span class="sd-g2-ver">口径 ' + esc(G2_DECISION_SCHEMA_VERSION) + '</span></div>';
     return '<div class="sd-g2-box"><div class="sd-g2-h">五标准逐条核对</div>' + rows + foot + '</div>';
+  }
+
+  /**
+   * [第69条 S4] ⑥ 参考锚点块：不打分、不进总分，落在段③ 内部（不是段② 的第六行），
+   *   因为段③ 已有「进场参考锚」常显行，再挂一个含进场价的块会让同页出现两个进场价。
+   * 三行静态展示 + 仓位上限：①技术止损位 ②逻辑止损与退出条件（静态清单）③仓位上限；
+   *   进场价参考由段③ 既有行承担，这里只标注去重。
+   * 按 11-拍板 §三 第 3 项：**不实现「逻辑止损已触发」结论区灰字提示**，勾选不产生任何跨区联动。
+   */
+  function buildAnchorBlock(input) {
+    var i = input || {};
+    var ext = i.ext || {};
+    var sup = ext.support || null;
+    var supC = sup ? numOf(sup.center) : null;
+    if (supC == null && sup) {
+      var sl = numOf(sup.low), sh = numOf(sup.high);
+      if (sl != null && sh != null) supC = Math.round((sl + sh) / 2 * 1000) / 1000;
+    }
+    var rows = [];
+    rows.push('<div class="sd-g2-ptline"><span class="sd-g2-ptv sd-g2-pt-na">1</span>'
+      + '<span class="sd-g2-ptl">进场价参考：</span><span class="sd-g2-ptn">'
+      + (numOf(ext.entryAnchor) != null
+        ? ('¥' + fmt2(ext.entryAnchor) + '（合理区间下沿 × 安全边际，已在上方「进场参考锚」行给出）')
+        : '等估值区间（上方进场参考锚未取到）')
+      + '</span><span class="sd-g2-ptsrc">段③·进场参考锚</span></div>');
+    rows.push('<div class="sd-g2-ptline"><span class="sd-g2-ptv sd-g2-pt-na">2</span>'
+      + '<span class="sd-g2-ptl">技术止损位：</span><span class="sd-g2-ptn">'
+      + (supC != null
+        ? ('¥' + fmt2(supC) + '（关键支撑带' + (sup.low != null && sup.high != null ? ' ' + fmt2(sup.low) + '~' + fmt2(sup.high) : '') + '中线），跌破即技术止损；MA20 未取到，未参与取低')
+        : '未取到关键支撑位')
+      + '</span><span class="sd-g2-ptsrc">price-action · shortTerm.supports</span></div>');
+    rows.push('<div class="sd-g2-ptline"><span class="sd-g2-ptv sd-g2-pt-na">3</span>'
+      + '<span class="sd-g2-ptl">逻辑止损与退出条件：</span><span class="sd-g2-ptn">'
+      + LOGIC_STOP_LIST.map(function (x) { return '□ ' + x; }).join('　')
+      + '（静态清单，勾选不产生任何联动、不改档、不改分）'
+      + '</span><span class="sd-g2-ptsrc">用户在买入前自行确认</span></div>');
+    rows.push('<div class="sd-g2-ptline"><span class="sd-g2-ptv sd-g2-pt-na">4</span>'
+      + '<span class="sd-g2-ptl">仓位上限：</span><span class="sd-g2-ptn">需手工填写（未配置）——工作台没有总资金与风险偏好数据，不推算、不默认</span>'
+      + '<span class="sd-g2-ptsrc">未接入</span></div>');
+    return '<details class="sd-g2-fold sd-g2-anchor" data-no="⑥">'
+      + '<summary class="sd-g2-sum"><div class="sd-g2-arow">'
+      + '<span class="sd-g2-mark sd-g2-na">·</span>'
+      + '<span class="sd-g2-no">⑥</span>'
+      + '<span class="sd-g2-label">参考锚点</span>'
+      + '<span class="sd-g2-note">进场价 / 技术止损 / 逻辑止损清单 / 仓位上限</span>'
+      + '<span class="sd-g2-pt">不计分</span>'
+      + '<span class="sd-g2-cov">执行层</span>'
+      + '</div></summary>'
+      + '<div class="sd-g2-body"><div class="sd-g2-bh">参考锚点 · 不打分、不进总分</div>' + rows.join('') + '</div>'
+      + '</details>';
   }
 
   function css() {
@@ -351,32 +709,74 @@
       + '#sdRoot .sd-g2-ok{color:#7ad0a2}'
       + '#sdRoot .sd-g2-no{color:#e08b8b}'
       + '#sdRoot .sd-g2-na{color:#6f7c8c}'
-      + '#sdRoot .sd-g2-mid{color:#d9c07a}'   // [第53条] 中性 0 分：黄点，不打勾不打叉
+      + '#sdRoot .sd-g2-mid{color:#d9c07a}'
       + '#sdRoot .sd-g2-no2{color:#8b98a8}'
       + '#sdRoot .sd-g2-label{min-width:64px;color:#cfd9e4}'
-      + '#sdRoot .sd-g2-note{color:#9aa7b6}'
+      + '#sdRoot .sd-g2-note{color:#9aa7b6;flex:1 1 140px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
       + '#sdRoot .sd-g2-src{color:#6f7c8c;margin-left:auto;font-size:11px}'
       + '#sdRoot .sd-g2-foot{margin-top:6px;font-size:11px;color:#7f8b9a}'
-      // [第52条 S3] ② 展开区（外部证据），插在 ② 行下方、同属 sd-g2-box
-      + '#sdRoot .sd-g2-ext{margin:4px 0 6px 22px;padding:6px 8px;border-left:2px solid #26313f;background:rgba(255,255,255,.02);font-size:11px;color:#9aa7b6;line-height:1.6}'
+      + '#sdRoot .sd-g2-ver{color:#5d6a79;margin-left:8px}'
+      // [第69条 S5] 折叠：原生 details/summary，默认收起，窄屏纵向流
+      + '#sdRoot .sd-g2-fold{border-bottom:1px dashed #1d2430}'
+      + '#sdRoot .sd-g2-fold:last-of-type{border-bottom:none}'
+      + '#sdRoot .sd-g2-sum{display:block;cursor:pointer;list-style:none;padding:2px 0}'
+      + '#sdRoot .sd-g2-sum::-webkit-details-marker{display:none}'
+      + '#sdRoot .sd-g2-sum::marker{display:none;content:""}'
+      + '#sdRoot .sd-g2-sum .sd-g2-row{border-bottom:none;padding:2px 0}'
+      + '#sdRoot .sd-g2-sum:hover .sd-g2-label{color:#e6edf5}'
+      + '#sdRoot .sd-g2-pt{color:#cfd9e4;font-weight:700;font-variant-numeric:tabular-nums}'
+      + '#sdRoot .sd-g2-cov{color:#6f7c8c;font-size:11px;white-space:nowrap}'
+      + '#sdRoot .sd-g2-fold[open] > .sd-g2-sum .sd-g2-label{color:#e6edf5}'
+      + '#sdRoot .sd-g2-body{margin:2px 0 8px 22px;padding:6px 8px;border-left:2px solid #26313f;background:rgba(255,255,255,.02);font-size:11px;color:#9aa7b6;line-height:1.65}'
+      + '#sdRoot .sd-g2-bh{color:#cfd9e4;margin-bottom:3px}'
+      + '#sdRoot .sd-g2-ptline{display:flex;flex-wrap:wrap;gap:4px;align-items:baseline;margin-top:3px}'
+      + '#sdRoot .sd-g2-ptv{min-width:34px;font-weight:700;flex:0 0 auto}'
+      + '#sdRoot .sd-g2-pt-ok{color:#7ad0a2}'
+      + '#sdRoot .sd-g2-pt-no{color:#e08b8b}'
+      + '#sdRoot .sd-g2-pt-mid{color:#d9c07a}'
+      + '#sdRoot .sd-g2-pt-na{color:#6f7c8c}'
+      + '#sdRoot .sd-g2-ptl{color:#cfd9e4;flex:0 0 auto}'
+      + '#sdRoot .sd-g2-ptn{color:#9aa7b6;flex:1 1 160px;min-width:0;word-break:break-word}'
+      + '#sdRoot .sd-g2-ptsrc{color:#5d6a79;font-size:10px;flex:0 0 auto;margin-left:auto}'
+      + '#sdRoot .sd-g2-psrc{color:#5d6a79;margin-top:4px}'
+      + '#sdRoot .sd-g2-anchor .sd-g2-mark{color:#6f7c8c}'
+      // ⑥ 锚点标题行：与五标准行同观感，但独立类名（避免与段② 的 5 行计数混杂）
+      + '#sdRoot .sd-g2-arow{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:12px;padding:2px 0}'
+      // 段② 口径长行折叠（默认收起，文本一字未改）
+      + '#sdRoot .sd-g2-meth{margin-top:6px}'
+      + '#sdRoot .sd-g2-meth-s{cursor:pointer;font-size:11px;color:#8b98a8;list-style:none}'
+      + '#sdRoot .sd-g2-meth-s::-webkit-details-marker{display:none}'
+      + '#sdRoot .sd-g2-meth[open] > .sd-g2-meth-s{color:#cfd9e4}'
+      // [第52条 S3] ② 展开区（外部证据），落在 ② 项展开区内
+      + '#sdRoot .sd-g2-ext{margin:6px 0 2px;padding:6px 8px;border-left:2px solid #26313f;background:rgba(255,255,255,.03);font-size:11px;color:#9aa7b6;line-height:1.6}'
       + '#sdRoot .sd-g2-ext-h{color:#cfd9e4;margin-bottom:2px}'
       + '#sdRoot .sd-g2-ext-line{margin-top:2px}'
-      + '#sdRoot .sd-g2-ext-a{color:#5b8fb9;text-decoration:none}';
+      + '#sdRoot .sd-g2-ext-a{color:#5b8fb9;text-decoration:none}'
+      // 375px 窄屏：标题行不溢出、展开区纵向流
+      + '@media(max-width:420px){#sdRoot .sd-g2-row{gap:6px}#sdRoot .sd-g2-label{min-width:52px}'
+      + '#sdRoot .sd-g2-note{flex:1 1 80px}#sdRoot .sd-g2-body{margin-left:8px}}';
   }
 
   var API = {
     VERSION: VERSION,
+    G2_DECISION_SCHEMA_VERSION: G2_DECISION_SCHEMA_VERSION,
     ENUMS: ENUMS,
     SCORE_TABLE: SCORE_TABLE,
     FUNDAMENTAL_MIN: FUNDAMENTAL_MIN,
     SCORE_MIN: SCORE_MIN,
     SCORE_MAX: SCORE_MAX,
+    FEED_TEXT: FEED_TEXT,
+    LOGIC_STOP_LIST: LOGIC_STOP_LIST,
     // [第55条] ① 位置法（导出供守卫与其它模块复用，避免第二处实现漂移）
     valuationByPosition: valuationByPosition,
+    // [第69条] 聚合规则（导出供等价性 / 四分支守卫直接测）
+    aggregatePoints: aggregatePoints,
+    mkPoint: mkPoint,
     judge: judge,
     summaryText: summaryText,
     buildVerdictBlock: buildVerdictBlock,
     buildChecklistHtml: buildChecklistHtml,
+    buildAnchorBlock: buildAnchorBlock,
     css: css
   };
 

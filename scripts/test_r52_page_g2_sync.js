@@ -91,8 +91,14 @@ console.log('\n[用例4 页面接线：合成 note / 展开区 / ⑤ 三态都�
   ok(/analysis=1/.test(NSD) && /PROSPERITY_ANALYSIS_TIMEOUT_MS/.test(NSD), '补齐请求带 analysis=1 且用 30s 超时');
 
   const html = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
-  ok(/stockDecisionG2\.js\?v=20261211k/.test(html), 'index.html：G2 脚本 ?v=20261211k');
-  ok(/newStockDecision\.js\?v=20261211k/.test(html), 'index.html：决策页脚本 ?v=20261211k');
+  // [第69条 S2-5 修既有红] 原断言写死 `?v=20261211k`，全站已升到 20261214d 后长期红；
+  //   改读 server.js 的 APP_VERSION 单一来源，此后升版不再需要改这条守卫。
+  const serverSrc = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  const avm = serverSrc.match(/APP_VERSION = '([^']+)'/);
+  const APP_VERSION = avm ? avm[1] : null;
+  ok(!!APP_VERSION, 'server.js 的 APP_VERSION 可读（守卫取单一来源）', '当前 ' + APP_VERSION);
+  ok(html.indexOf('stockDecisionG2.js?v=' + APP_VERSION) >= 0, 'index.html：G2 脚本 ?v=' + APP_VERSION);
+  ok(html.indexOf('newStockDecision.js?v=' + APP_VERSION) >= 0, 'index.html：决策页脚本 ?v=' + APP_VERSION);
 }
 
 const fail = results.filter(r => !r.pass);

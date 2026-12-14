@@ -150,6 +150,34 @@ function ok(cond, name) { results.push({ name, pass: !!cond }); if (!cond) conso
   ok(/五标准逐条核对/.test(html2), '重算后页面仍由 G2 渲染');
   ok(/手动重算中：已跳过快照/.test(html2) || /首次生成：本次实拉 6 源/.test(html2), '重算后来源态文案已切到「手动重算/首次生成」，不再停留在读取中');
 
+  // ---------------------------------------------------------------------------------
+  // [第69条 S7-3] 展示断言：6 折叠默认全收起 / 标题行四要素 / 供料文案 / 默认态无框架词
+  //   为什么钉在这里：本条唯一的用户可见目标是「长解释默认隐藏、标题行只留结论」，
+  //   纯函数层测不到，必须在真实渲染出的 html 上核。
+  console.log('\n[A10 折叠展示（第69条）]');
+  const folds = html.match(/<details class="sd-g2-fold[^>]*>/g) || [];
+  ok(folds.length === 6, '6 个折叠块（五标准 5 + ⑥参考锚点 1，实测 ' + folds.length + '）');
+  ok(!/<details[^>]*\sopen[\s>]/.test(html), '全部默认收起（无任何 details 带 open 属性）');
+  ok((html.match(/<summary class="sd-g2-sum">/g) || []).length === 6, '6 个折叠都有标题行 summary');
+  ok(/可判 1\/1 点/.test(html), '标题行含「可判 X/Y 点」（Y 取计分点数，不是全部考察点数）');
+  ok(/<span class="sd-g2-pt">\+1<\/span>|<span class="sd-g2-pt">-1<\/span>|<span class="sd-g2-pt">0<\/span>|<span class="sd-g2-pt">不可判<\/span>/.test(html),
+    '标题行含项分（+1 / -1 / 0 / 不可判 四态之一）');
+  ok(/等外部供料，未取到/.test(html), '供料点显式写「等外部供料，未取到」（不写 0、不估算）');
+  const summaries = (html.match(/<summary class="sd-g2-sum">[\s\S]*?<\/summary>/g) || []).join('');
+  ok(summaries.length > 0 && !/渗透率|护城河|商业模式|资本开支/.test(summaries),
+    '折叠默认态（标题行）不含方法论框架词：渗透率 / 护城河 / 商业模式 / 资本开支');
+  ok(!/<div class="sd-g2-row">[\s\S]{0,80}(低廉|深度分析页)/.test(html), '标题行不塞长解释（80 字内无额外长句）');
+  ok(/sd-g2-meth/.test(html) && /判定口径（G2，代码级）/.test(html), '段② 口径长行仍在，且已收进默认收起的 sd-g2-meth 折叠');
+  ok(/口径 20261215-a/.test(html), '页面脚注带口径角标「口径 20261215-a」');
+
+  console.log('\n[A11 ⑥ 参考锚点块（AC6）]');
+  ok(/sd-g2-anchor/.test(html), '段③ 内有 ⑥ 参考锚点折叠块');
+  ok(/技术止损位/.test(html) && (/¥/.test(html) || /未取到关键支撑位/.test(html)), '技术止损位有值或如实写未取到');
+  ok(/需手工填写（未配置）/.test(html), '仓位上限写「需手工填写（未配置）」，不推算');
+  ok((html.match(/□ /g) || []).length === 6, '逻辑止损清单 6 条静态「□」文本');
+  ok(!/<input/i.test(html), '逻辑止损不渲染任何 input（物理上无法联动）');
+  ok(!/逻辑止损已触发/.test(html), '不实现「逻辑止损已触发」灰字提示（11-拍板 §三 第 3 项）');
+  ok(/不打分、不进总分/.test(html), '锚点块明写「不打分、不进总分」');
   const bad = results.filter(r => !r.pass);
   console.log('\n结果：' + (results.length - bad.length) + '/' + results.length + ' 通过');
   process.exit(bad.length ? 1 : 0);

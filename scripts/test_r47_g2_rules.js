@@ -163,6 +163,71 @@ console.log('\n[用例9 渲染块：三态符号 + 得分脚注 + 无前置否�
   ok(/✗/.test(G2.buildChecklistHtml(G2.judge({ rating: '高估' }))), '高估（-1）渲染为 ✗（负面才打叉）');
 }
 
+// =====================================================================================
+// [第69条 S7-1/S7-2] 判定逻辑内化：单点等价性 + 聚合四分支（13 卡 S2 规则①②③④）
+//   为什么单列：本条的硬要求是「v1 上线分数与今日逐股完全一致」，所以先用「仅该计分点可判」的
+//   五条夹具钉住「项分 == 旧口径该点值」，再用聚合四分支钉住规则本身；两处任一漂移都必须红。
+console.log('\n[用例10 单点等价性：仅某一条可判时，项分必须等于旧口径该点的值]');
+{
+  // ① 位置法：区间 + 现价 → 与第55条 valuationByPosition 同值
+  const a1 = G2.judge({ fairValueLow: 6.96, fairValueHigh: 8.57, currentPrice: 6.62 });
+  ok(a1.items[0].score === 1 && a1.judged === 1, '① 现价低于下沿 → +1（实测 ' + a1.items[0].score + '）');
+  // ② 景气 tone
+  const a2 = G2.judge({ prosperityTone: 'bear' });
+  ok(a2.items[1].score === -1 && a2.judged === 1, '② bear → -1');
+  // ③ 基本面阈值
+  const a3 = G2.judge({ fundamentalScore: 59.9 });
+  ok(a3.items[2].score === -1 && a3.judged === 1, '③ 59.9 < 60 → -1（边界不模糊）');
+  const a3b = G2.judge({ fundamentalScore: 60 });
+  ok(a3b.items[2].score === 1, '③ 恰好 60 → +1（阈值含等号，与旧口径一致）');
+  // ④ 技术面长期
+  const a4 = G2.judge({ techVerdict: '震荡' });
+  ok(a4.items[3].score === 0 && a4.judged === 1, '④ 震荡 → 0（可判，不是不可判）');
+  // ⑤ 长期判断
+  const a5 = G2.judge({ longTermVerdict: '看空' });
+  ok(a5.items[4].score === -1 && a5.judged === 1, '⑤ 看空 → -1');
+  // 五项全可判：总分 == 逐点直接相加（−1+1−1+0+1 = 0）
+  const all = G2.judge({ rating: '高估', fundamentalScore: 70, techVerdict: '上行', prosperityTone: 'bull', longTermVerdict: '看多' });
+  ok(all.score === 3 && all.judged === 5 && all.total === 5, '五项全可判：总分 = -1+1+1+1+1 = +3');
+  const mix = G2.judge({ fairValueLow: 10, fairValueHigh: 20, currentPrice: 30, fundamentalScore: 10, techVerdict: '震荡', prosperityTone: 'neutral', longTermVerdict: '中性' });
+  ok(mix.score === -2 && mix.judged === 5, '混合：(-1)+0+(-1)+0+0 = -2');
+}
+
+console.log('\n[用例10b 口径版本号（第69条 S1 / AC7）]');
+{
+  ok(G2.G2_DECISION_SCHEMA_VERSION === '20261215-a', 'G2 导出口径版本号 20261215-a');
+  ok(G2.VERSION === 'r55-v1', 'G2.VERSION 仍 r55-v1（4 支守卫硬断言；本条不动它，只新增口径版本号）');
+  ok(typeof G2.aggregatePoints === 'function' && typeof G2.buildAnchorBlock === 'function', '新增函数已导出（聚合 / 锚点块）');
+  ok(G2.FEED_TEXT === '等外部供料，未取到', '缺口文案常量逐字一致（不许改成 0 / 估算）');
+  ok(Array.isArray(G2.LOGIC_STOP_LIST) && G2.LOGIC_STOP_LIST.length === 6, '逻辑止损静态清单 6 条');
+}
+
+console.log('\n[用例11 聚合四分支（直接测导出的 aggregatePoints）]');
+{
+  const P = G2.mkPoint;
+  const sc = (k, v) => P(k, k, 'score', v, 'x', 'test');
+  // ① 不可判过半 → null
+  ok(G2.aggregatePoints([sc('a', 1), sc('b', null)]) === null, '① 1/2 不可判（>=1/2）→ 项分 null');
+  ok(G2.aggregatePoints([sc('a', 1), sc('b', 1), sc('c', null)]) === 1, '① 1/3 不可判（<1/2）→ 按剩余求和');
+  ok(G2.aggregatePoints([sc('a', null)]) === null, '① 唯一计分点不可判 → null（= 今日「整项不可判」）');
+  ok(G2.aggregatePoints([]) === null && G2.aggregatePoints(null) === null, '① 无计分点 → null（不臆造 0 分）');
+  // ② 净票符号
+  ok(G2.aggregatePoints([sc('a', 1), sc('b', 1)]) === 1, '② 净票 +2 → +1');
+  ok(G2.aggregatePoints([sc('a', -1), sc('b', -1)]) === -1, '② 净票 -2 → -1');
+  ok(G2.aggregatePoints([sc('a', 1), sc('b', -1)]) === 0, '② 净票 0 → 0（不是不可判）');
+  ok(G2.aggregatePoints([sc('a', 0), sc('b', 0)]) === 0, '② 全中性 → 0');
+  // ③ 单点等价性
+  ok(G2.aggregatePoints([sc('a', 1)]) === 1 && G2.aggregatePoints([sc('a', 0)]) === 0 && G2.aggregatePoints([sc('a', -1)]) === -1,
+    '③ 单点等价：项分 == 该点 verdict');
+  // ④ 解释点/供料点不参与
+  ok(G2.aggregatePoints([sc('a', 1), P('b', 'b', 'explain', -1, 'x', 't'), P('c', 'c', 'feed', -1, 'x', 't')]) === 1,
+    '④ explain / feed 点即使带 verdict 也不参与聚合（不加权、不加否决）');
+  ok(G2.aggregatePoints([P('b', 'b', 'explain', -1, 'x', 't')]) === null, '④ 只有解释点 → null');
+  // judge 出来的五项在 v1 都恰好 1 个计分点（身份钉死，防有人偷偷加点改口径）
+  const g = G2.judge(FULL_HIT);
+  ok(g.items.every(it => it.points.filter(p => p.role === 'score').length === 1), 'v1 每项恰好 1 个计分点（5 项全核）');
+  ok(g.items.every(it => it.points.length >= 2), 'v1 每项至少 1 个解释点（折叠区不空壳）');
+}
 const bad = results.filter(r => !r.pass);
 console.log('\n结果：' + (results.length - bad.length) + '/' + results.length + ' 通过');
 process.exit(bad.length ? 1 : 0);
