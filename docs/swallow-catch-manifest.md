@@ -2,7 +2,7 @@
 
 自动生成，勿手改。
 
-_总计 149 处空 catch；其中路由处理内 🔴 3 处（最高优先级）。_
+_总计 221 处空 catch；其中路由处理内 🔴 3 处（最高优先级）。_
 
 
 ### server.js（空 catch 19 处）
@@ -23,8 +23,92 @@ _总计 149 处空 catch；其中路由处理内 🔴 3 处（最高优先级）
 - L3689  🟡 其他
 - L3702  🟡 其他
 - L3738  🟡 其他
-- L3823  🟡 其他
-- L3826  🟡 其他
+- L3830  🟡 其他
+- L3833  🟡 其他
+
+### routes\aiRoutes.js（空 catch 2 处）
+- L196  🟡 其他
+- L236  🟡 其他
+
+### routes\docsRoutes.js（空 catch 3 处）
+- L106  🟡 其他
+- L148  🔴 路由处理内
+- L190  🟡 其他
+
+### lib\ai\augmentStock.js（空 catch 8 处）
+- L211  🟡 其他
+- L225  🟡 其他
+- L275  🟡 其他
+- L319  🟡 其他
+- L329  🟡 其他
+- L346  🟡 其他
+- L350  🟡 其他
+- L439  🟡 其他
+
+### lib\ai\companyDeep.js（空 catch 3 处）
+- L202  🟡 其他
+- L217  🟡 其他
+- L448  🟡 其他
+
+### lib\ai\config.js（空 catch 3 处）
+- L105  🟡 其他
+- L208  🟡 其他
+- L285  🟡 其他
+
+### lib\ai\earnings.js（空 catch 3 处）
+- L678  🟡 其他
+- L682  🟡 其他
+- L763  🟡 其他
+
+### lib\ai\images.js（空 catch 5 处）
+- L76  🟡 其他
+- L114  🟡 其他
+- L116  🟡 其他
+- L138  🟡 其他
+- L144  🟡 其他
+
+### lib\ai\llm.js（空 catch 7 处）
+- L411  🟡 其他
+- L560  🟡 其他
+- L589  🟡 其他
+- L621  🟡 其他
+- L622  🟡 其他
+- L888  🟡 其他
+- L916  🟡 其他
+
+### lib\ai\market.js（空 catch 6 处）
+- L47  🟡 其他
+- L92  🟡 其他
+- L150  🟡 其他
+- L153  🟡 其他
+- L187  🟡 其他
+- L221  🟡 其他
+
+### lib\ai\research.js（空 catch 6 处）
+- L45  🟡 其他
+- L60  🟡 其他
+- L93  🟡 其他
+- L142  🟡 其他
+- L157  🟡 其他
+- L190  🟡 其他
+
+### lib\ai\valuation.js（空 catch 16 处）
+- L40  🟡 其他
+- L71  🟡 其他
+- L92  🟡 其他
+- L114  🟡 其他
+- L137  🟡 其他
+- L160  🟡 其他
+- L183  🟡 其他
+- L209  🟡 其他
+- L233  🟡 其他
+- L261  🟡 其他
+- L288  🟡 其他
+- L315  🟡 其他
+- L340  🟡 其他
+- L363  🟡 其他
+- L464  🟡 其他
+- L491  🟡 其他
 
 ### lib\aiUsageLog.js（空 catch 4 处）
 - L44  🟡 其他
@@ -54,8 +138,14 @@ _总计 149 处空 catch；其中路由处理内 🔴 3 处（最高优先级）
 ### lib\dailyMarketReview.js（空 catch 1 处）
 - L87  🟡 其他
 
+### lib\deep\pipeline.js（空 catch 4 处）
+- L481  🟡 其他
+- L482  🟡 其他
+- L483  🟡 其他
+- L490  🟡 其他
+
 ### lib\etfFlow.js（空 catch 1 处）
-- L953  🟡 其他
+- L1014  🟡 其他
 
 ### lib\eventEngine.js（空 catch 4 处）
 - L298  🟡 其他
@@ -86,6 +176,12 @@ _总计 149 处空 catch；其中路由处理内 🔴 3 处（最高优先级）
 - L61  🟡 其他
 - L81  🟡 其他
 - L169  🟡 其他
+
+### lib\hotTopicsWeekly\config.js（空 catch 1 处）
+- L70  🟡 其他
+
+### lib\hotTopicsWeekly\index.js（空 catch 1 处）
+- L236  🟡 其他
 
 ### lib\indexConstituents.js（空 catch 2 处）
 - L46  🟡 其他
@@ -188,14 +284,14 @@ _总计 149 处空 catch；其中路由处理内 🔴 3 处（最高优先级）
 - L897  🟡 其他
 
 ### lib\sameDayJudgment.js（空 catch 8 处）
-- L730  🟡 其他
-- L1250  🟡 其他
-- L1596  🟡 其他
-- L1655  🟡 其他
-- L1730  🟡 其他
-- L1921  🟡 其他
-- L1946  🟡 其他
-- L2285  🟡 其他
+- L736  🟡 其他
+- L1258  🟡 其他
+- L1604  🟡 其他
+- L1663  🟡 其他
+- L1738  🟡 其他
+- L1929  🟡 其他
+- L1954  🟡 其他
+- L2293  🟡 其他
 
 ### lib\sectorCapitalFlow.js（空 catch 1 处）
 - L318  🟡 其他
@@ -249,6 +345,25 @@ _总计 149 处空 catch；其中路由处理内 🔴 3 处（最高优先级）
 ### lib\usMacroResults.js（空 catch 1 处）
 - L296  🟡 其他
 
+### lib\valuation\changjiang000783.js（空 catch 3 处）
+- L185  🟡 其他
+- L241  🟡 其他
+- L427  🟡 其他
+
+### lib\valuation\haitian603288.js（空 catch 2 处）
+- L123  🟡 其他
+- L131  🟡 其他
+
+### lib\valuation\huaan600909.js（空 catch 2 处）
+- L180  🟡 其他
+- L194  🟡 其他
+
+### lib\valuation\sanxi688289.js（空 catch 1 处）
+- L128  🟡 其他
+
+### lib\valuation\wanrun002643.js（空 catch 1 处）
+- L249  🟡 其他
+
 ### lib\volcSearch.js（空 catch 1 处）
 - L164  🟡 其他
 
@@ -258,12 +373,3 @@ _总计 149 处空 catch；其中路由处理内 🔴 3 处（最高优先级）
 - L185  🟡 其他
 - L373  🟡 其他
 - L430  🟡 其他
-
-### routes\aiRoutes.js（空 catch 2 处）
-- L196  🟡 其他
-- L236  🟡 其他
-
-### routes\docsRoutes.js（空 catch 3 处）
-- L106  🟡 其他
-- L148  🔴 路由处理内
-- L190  🟡 其他
