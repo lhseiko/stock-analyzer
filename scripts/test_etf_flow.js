@@ -184,6 +184,93 @@ console.log('\n[8] 接线守卫');
   ok(/sessionSettled\(tradeDate\)/.test(fl), '快照落盘时打定稿标');
 }
 
+// ── [9] 降级态不再清空（20261214 第60条） ────────────────────────────
+// 背景：overlap / noPrev 分支原先把 stocks/groups 硬塞空数组，页面两卡整块消失（第06条修过又复发）。
+// 现口径：降级态照常透出台账历史累计，但当日增量必须 null（写 0 = 谎报"当日 0 申赎"），家族金额必须 null（估算=红线）。
+console.log('\n[9] 降级态透出累计，不写 0 不估算');
+{
+  const resetDir = () => { for (const f of fs.readdirSync(TMP)) fs.rmSync(path.join(TMP, f), { recursive: true, force: true }); };
+  const writeSnapX = (date, etfs, settled, names, shareDate) => {
+    const p = ef.snapPath(date);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, JSON.stringify({ date, savedAt: new Date().toISOString(), settled: !!settled, etfs, stockNames: names || {}, ...(shareDate ? { shareDate } : {}) }), 'utf8');
+  };
+  const readLedger = () => JSON.parse(fs.readFileSync(ef.LEDGER, 'utf8'));
+  const allDayNull = (rows) => rows.every(s => s.dayBuy === null && s.daySell === null);
+  const allGroupNull = (gs) => gs.length === 5 && gs.every(g => g.netAmount === null && g.buyAmount === null && g.sellAmount === null && g.cumUnavailable === true);
+
+  // F1 消化：先造两天正常态，把台账喂出累计
+  resetDir();
+  writeSnapX('20261209', DAY1, true, NAMES, '20261210');
+  writeSnapX('20261210', DAY2, true, NAMES, '20261211');
+  const rN = ef.computeFromSnapshots('20261210');
+  eq(rN.ok, true, 'F1 前置：第二天正常算出净申赎（台账已写入）');
+  const led = readLedger();
+  ok((led.days || 0) >= 1 && led.cum && Object.keys(led.cum).length > 0, 'F1 前置：台账已累积');
+
+  // F1 overlap（盘后 settled=true）：base 披露日 ≥ 本期披露日
+  writeSnapX('20261211', DAY2, true, NAMES, '20261211');
+  const f1 = ef.computeFromSnapshots('20261211');
+  eq(f1.ok, false, 'F1 overlap → ok=false');
+  eq(f1.overlap, true, 'F1 标记 overlap');
+  eq(f1.degradedReason, 'overlap', 'F1 带 degradedReason');
+  ok(f1.stocks.length > 0, `F1 stocks 不再为空（${f1.stocks.length} 只）`);
+  ok(allDayNull(f1.stocks), 'F1 逐股当日增量全 null（不写 0）');
+  ok(allGroupNull(f1.groups), 'F1 五家族骨架、金额全 null');
+  eq(f1.basis, 'cum', 'F1 标注累计口径 basis=cum');
+  eq(f1.ledgerDays, led.days, 'F1 ledgerDays 与台账一致');
+  eq(f1.ledgerDate, led.lastDate, 'F1 ledgerDate 与台账一致');
+  const f1s = f1.stocks.find(s => s.code === '600519');
+  ok(!!f1s, 'F1 累计清单含 600519');
+  eq(f1s && f1s.cumBuy, led.cum['600519'] && led.cum['600519'].buyShares, 'F1 cumBuy 与台账逐字节一致');
+  ok(f1.etfs.every(e => e.dShares === null && e.netAmount === null), 'F1 ETF 行仍不臆造净申赎');
+  eq(readLedger().days, led.days, 'F1 降级日不写台账（幂等）');
+
+  // F2 overlap 盘中（settled=false 子态）
+  writeSnapX('20261211', DAY2, false, NAMES, '20261211');
+  const f2 = ef.computeFromSnapshots('20261211');
+  eq(f2.overlap, true, 'F2 盘中仍判 overlap');
+  eq(f2.settled, false, 'F2 settled=false');
+  ok(f2.stocks.length > 0 && allDayNull(f2.stocks), 'F2 盘中同样透累计、当日全 null');
+  ok(allGroupNull(f2.groups), 'F2 盘中家族金额全 null');
+
+  // F3 noPrev（无基期）：只留一份快照，台账仍在
+  resetDir();
+  writeSnapX('20261215', DAY2, true, NAMES, '20261216');
+  fs.mkdirSync(path.dirname(ef.LEDGER), { recursive: true });
+  fs.writeFileSync(ef.LEDGER, JSON.stringify(led), 'utf8');
+  const f3 = ef.computeFromSnapshots('20261215');
+  eq(f3.ok, false, 'F3 noPrev → ok=false');
+  eq(f3.noPrev, true, 'F3 标记 noPrev');
+  eq(f3.degradedReason, 'noPrev', 'F3 补齐 degradedReason（原缺失）');
+  ok(f3.stocks.length > 0 && allDayNull(f3.stocks), 'F3 无基期也透累计、当日全 null');
+  ok(allGroupNull(f3.groups), 'F3 无基期家族金额全 null');
+  eq(f3.basis, 'cum', 'F3 标注 basis=cum');
+  eq(f3.ledgerDate, led.lastDate, 'F3 ledgerDate 与台账一致');
+
+  // F4 正常态回归：改动不得影响主线
+  resetDir();
+  writeSnapX('20261216', DAY1, true, NAMES, '20261217');
+  writeSnapX('20261217', DAY2, true, NAMES, '20261218');
+  const f4 = ef.computeFromSnapshots('20261217');
+  eq(f4.ok, true, 'F4 正常态仍 ok=true');
+  ok(f4.stocks.length > 0, 'F4 正常态有逐股清单');
+  ok(f4.stocks.every(s => typeof s.dayBuy === 'number' && typeof s.daySell === 'number'), 'F4 正常态当日增量是数字（不是 null）');
+  ok(f4.stocks.some(s => s.dayBuy > 0) && f4.stocks.some(s => s.daySell < 0), 'F4 正常态逐股有增有减');
+  ok(f4.groups.length > 0 && f4.groups.every(g => typeof g.netAmount === 'number'), 'F4 正常态家族有金额（按当日真出现家族数）');
+  ok(f4.groups.every(g => !g.cumUnavailable), 'F4 正常态不挂 cumUnavailable 标');
+
+  // F5 空台账 + 降级：不得抛错、不得造假
+  resetDir();
+  writeSnapX('20261218', DAY1, true, NAMES, '20261219');
+  let f5 = null, f5err = null;
+  try { f5 = ef.computeFromSnapshots('20261218'); } catch (e) { f5err = e; }
+  ok(!f5err, 'F5 空台账降级不抛错');
+  ok(f5 && f5.noPrev === true, 'F5 仍正确判 noPrev');
+  eq(f5 && f5.stocks.length, 0, 'F5 空台账 → stocks 为空（不造假）');
+  ok(f5 && f5.groups.length === 5 && f5.groups.every(g => g.netAmount === null), 'F5 家族骨架仍 5 项、金额 null');
+}
+
 try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) {}
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`);
 process.exit(fail > 0 ? 1 : 0);

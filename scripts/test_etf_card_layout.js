@@ -135,5 +135,73 @@ ok(src.includes("if (f.key === 'etfFlow')")
   && src.includes("f.key === 'etfFlow'\n          ? '份额较上一收盘增加"), 'app.js：etfFlow 走短摘要分支');
 
 // ============================================================================
+// [F] 运行时渲染守卫：降级态两卡不得整块消失（20261214 第60条）
+// ---------------------------------------------------------------------------
+// 复发的根因就是这个文件原先把 [D] 只做成 pageSrc.includes() 字符串检查，运行时零覆盖。
+// 这里真加载 etfFlowPage.js、真调 render()，断言「画出来了」+「没画数字」。
+// ============================================================================
+console.log('\n[F] 降级态运行时渲染：家族卡与逐股卡都不许消失');
+{
+  elMap.efBody = makeEl('efBody');
+  elMap.efRefresh = makeEl('efRefresh');
+  global.fetch = () => new Promise(() => {});   // 挂住 load(false)，只测 render
+  new Function(pageSrc)();
+  const page = global.EtfFlowPage;
+  ok(!!(page && typeof page.render === 'function'), 'F0 独立页暴露 render 入口（可运行时断言）');
+  if (page) {
+    const GROUPS5 = [
+      { key:'csi300', label:'沪深300' }, { key:'sse50', label:'上证50' }, { key:'csi500', label:'中证500' },
+      { key:'csi1000', label:'中证1000' }, { key:'star50', label:'科创50' },
+    ].map(g => ({ ...g, netAmount:null, buyAmount:null, sellAmount:null, etfCount:0, cumUnavailable:true }));
+    const DEG = {
+      ok:false, date:'20261210', baseDate:'20261209', settled:true, baselineOnly:true,
+      reason:'份额披露未跨日：本期与基期快照拿到的都是 20261210 收盘份额，净申赎无法计算。',
+      factor:{ etfFlowStatus:{ degradedReason:'overlap', snapshotDate:'20261210', savedAt:'2026-12-10T15:10:00+08:00' } },
+      summary:{ totalNet:null, pricedCount:0, ledgerDays:31, ledgerDate:'20261211', groups:GROUPS5, etfCount:1, stockCount:1 },
+      etfs:[{ code:'510300', name:'华泰柏瑞沪深300ETF', group:'csi300', groupLabel:'沪深300', unit:900000, nav:4.1, shares:1e10, dShares:null, baskets:null, netAmount:null, note:'' }],
+      stocks:[{ code:'600519', name:'贵州茅台', groups:[], groupLabel:'', dayBuy:null, daySell:null, cumBuy:4782600, cumSell:-1126900, buyDays:16, sellDays:16, floatShares:1.2e9 }],
+    };
+    page.render(DEG);
+    const degHtml = elMap.efBody.innerHTML;
+    ok(!degHtml.includes('数据不可用'), 'F1 降级态不再整页判死（不出「数据不可用」）');
+    ok(count(degHtml, 'etf-group ') >= 5 || count(degHtml, 'class="etf-group ') >= 5, `F2 家族卡 5 个都画出来（实际 ${count(degHtml, 'class="etf-group ')}）`);
+    ok(count(degHtml, '当日净申赎不可算') >= 5, 'F3 家族卡逐张写「当日净申赎不可算」');
+    ok(degHtml.includes('份额披露未跨日'), 'F4 逐股卡写明降级原因');
+    ok(degHtml.includes('贵州茅台'), 'F5 逐股累计表照常画出（台账数据不透出＝本 bug）');
+    ok(degHtml.includes('累计被申购'), 'F6 累计列标题仍在');
+    ok(count(degHtml, '被买入最多') === 0, 'F7 降级态不出「被买入最多」榜（当日不可算）');
+    ok(!/净申购\s*<?b?>?\s*[\d.]+\s*亿/.test(degHtml) && !/合计\s*净(申购|赎回)/.test(degHtml), 'F8 反面：降级态不出现「净申购/净赎回 x 亿」金额（份额「亿份」不算金额）');
+    ok(!degHtml.includes('净申购 '), 'F9 反面：降级态不把 null 写成「净申购 x」（红线）');
+
+    // 实机形态：降级态 factor 被「上次成功因子兜底」覆盖 → statusMeta.degradedReason 变 null、ok 仍是 true，
+    // 只有 baselineOnly 与 detail/reason 是真的（2026-12-14 11:5x 实机抓到的真实形状，必须防回归）
+    const DEGFALL = JSON.parse(JSON.stringify(DEG));
+    DEGFALL.ok = true; DEGFALL.fallback = true;
+    DEGFALL.factor.etfFlowStatus = { dataDate:'20261211', snapshotDate:'20261211', savedAt:'2026-12-11T14:33:25.769Z', degradedReason:null };
+    page.render(DEGFALL);
+    const fallHtml = elMap.efBody.innerHTML;
+    ok(!fallHtml.includes('数据不可用'), 'F13 实机形态（statusMeta 丢 degradedReason）整页仍不判死');
+    ok(count(fallHtml, '当日净申赎不可算') >= 5, 'F14 实机形态家族卡仍 5 张占位');
+    ok(fallHtml.includes('份额披露未跨日'), 'F15 实机形态靠 reason 关键字仍写明原因');
+    ok(fallHtml.includes('贵州茅台'), 'F16 实机形态累计表仍画出');
+
+    // 正常态回归：同一渲染器、有数字时要照旧出榜出金额
+    const OKP = JSON.parse(JSON.stringify(DEG));
+    OKP.ok = true; OKP.baselineOnly = false;
+    OKP.factor.etfFlowStatus = { degradedReason:null };
+    OKP.summary.totalNet = 3.1e10; OKP.summary.groups[0].netAmount = 3.1e10; OKP.summary.groups[0].etfCount = 1;
+    OKP.summary.groups[0].cumUnavailable = false;
+    OKP.summary.groups = [OKP.summary.groups[0]];   // 正常态只渲染当日真出现的家族（与后端 groupAgg 一致）
+    OKP.etfs[0].netAmount = 3.1e10; OKP.etfs[0].dShares = 900000 * 2;
+    OKP.stocks[0].dayBuy = 2000; OKP.stocks[0].daySell = 0;
+    page.render(OKP);
+    const okHtml = elMap.efBody.innerHTML;
+    ok(okHtml.includes('被买入最多'), 'F10 正常态仍出「被买入最多」榜（未改坏主线）');
+    ok(okHtml.includes('亿'), 'F11 正常态正常显示金额');
+    ok(!okHtml.includes('当日净申赎不可算'), 'F12 正常态不出「不可算」占位');
+  }
+}
+
+// ============================================================================
 console.log(`\n===== 结果：${pass} 通过 / ${fail} 失败 =====`);
 process.exit(fail === 0 ? 0 : 1);

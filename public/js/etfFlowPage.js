@@ -129,7 +129,14 @@ function etfTrendAxisRange(stock, cash, selected) {
       body.innerHTML = '<div class="etf-empty">📡 正在读取宽基 ETF 申赎数据…<div class="etf-empty-sub">首次读取需向上交所取当日申赎清单（约 2~6 秒），之后 3 分钟内走缓存。</div></div>';
       return;
     }
-    if (d.error || d.ok === false) {
+    // [20261214 第60条] 降级原因提到前置读取：降级态（overlap / noPrev / 基线日）接口是 ok:false，
+    // 但它有「逐股历史累计」可展示，不能再整页判死（这正是卡片整块消失的直接原因）。
+    const statusMeta = (d && d.factor && d.factor.etfFlowStatus) || {};
+    const degradedReason = statusMeta.degradedReason || null;
+    // [20261214 第60条] 判据以 baselineOnly 为主：降级态 factor 会被「上次成功因子兜底」覆盖，
+    // factor.etfFlowStatus.degradedReason 可能被抹成 null，只有 baselineOnly 与 detail 是当场真实值。
+    const cumBasis = d.baselineOnly === true || degradedReason === 'overlap' || degradedReason === 'noPrev';
+    if (d.error || (d.ok === false && !cumBasis)) {
       body.innerHTML = `<div class="etf-empty etf-warn">⚠ 宽基 ETF 申赎数据不可用：${esc(d.error || (d.gaps || []).join('；') || '未知原因')}<div class="etf-empty-sub">该因子在情绪模型里已按规则降级（权重归零并分摊），不影响其余因子。</div></div>`;
       return;
     }
@@ -146,8 +153,7 @@ function etfTrendAxisRange(stock, cash, selected) {
 
     // [20261201 第06条] 降级原因与状态条：来自 factor 原样透传的 additive 字段 etfFlowStatus。
     // 该字段由 lib/etfFlow.js statusMeta() 生成，不参与任何因子计算；server.js 未改动。
-    const statusMeta = (d && d.factor && d.factor.etfFlowStatus) || {};
-    const degradedReason = statusMeta.degradedReason || null;
+    // [20261214 第60条] 该读取已上移（降级态需前置判活），此处不再重复声明。
 
     let html = '';
 
@@ -181,13 +187,16 @@ function etfTrendAxisRange(stock, cash, selected) {
       + '⑤ 数据日 = 份额披露日（T+1）：点标签 D 的持仓 / 现金结构为 D-1 收盘口径（清单每日开市前公布、数值按前一交易日收盘计算），10-29 的点反映的是 10-28 收盘。</div>';
 
     // ③ 家族汇总
+    // [20261214 第60条] 降级态 groups 是五家族骨架、netAmount 恒 null：只画家族名 + "当日净申赎不可算"，不出任何数字。
+    // 家族金额算不出（台账无家族归属、无金额），给数即估算，触口径红线；单只累计在下方明细表里。
     if (groups.length) {
       html += '<div class="etf-groups">';
       groups.forEach(g => {
-        html += `<div class="etf-group ${_netCls(g.netAmount)}">`
+        const unk = g.netAmount == null;
+        html += `<div class="etf-group ${unk ? 'flat' : _netCls(g.netAmount)}">`
           + `<span class="etf-group-name">${esc(g.label)}</span>`
-          + `<span class="etf-group-net">${g.netAmount >= 0 ? '净申购' : '净赎回'} ${_fmtMoney(Math.abs(g.netAmount))}</span>`
-          + `<span class="etf-group-sub">${g.etfCount} 只有效</span>`
+          + `<span class="etf-group-net">${unk ? '当日净申赎不可算' : (g.netAmount >= 0 ? '净申购' : '净赎回') + ' ' + _fmtMoney(Math.abs(g.netAmount))}</span>`
+          + `<span class="etf-group-sub">${unk ? '单只累计见下方明细' : g.etfCount + ' 只有效'}</span>`
           + '</div>';
       });
       html += '</div>';
@@ -231,22 +240,31 @@ function etfTrendAxisRange(stock, cash, selected) {
 
     // ⑤ 逐股明细
     if (stocks.length) {
-      const topBuy = stocks.slice().sort((a, b) => (b.dayBuy || 0) - (a.dayBuy || 0)).slice(0, 10);
-      const topSell = stocks.slice().sort((a, b) => (a.daySell || 0) - (b.daySell || 0)).slice(0, 10);
-      html += `<div class="etf-block-title">被申购 / 被赎回最多的成分股（${esc(dataDate || '数据日未知')}）</div>`;
-      html += '<div class="etf-two-col">';
-      html += '<div class="etf-col"><div class="etf-col-head etf-pos">▲ 被买入最多（净申购篮子里占比最高）</div>';
-      topBuy.filter(s => (s.dayBuy || 0) > 0).forEach(s => {
-        html += `<div class="etf-li"><span class="etf-li-name">${esc(s.name || s.code)}<em>${esc(s.code)}</em></span>`
-          + `<span class="etf-li-val etf-pos">+${_fmtQty(s.dayBuy)}</span></div>`;
-      });
-      html += '</div>';
-      html += '<div class="etf-col"><div class="etf-col-head etf-neg">▼ 被卖出最多（净赎回篮子里占比最高）</div>';
-      topSell.filter(s => (s.daySell || 0) < 0).forEach(s => {
-        html += `<div class="etf-li"><span class="etf-li-name">${esc(s.name || s.code)}<em>${esc(s.code)}</em></span>`
-          + `<span class="etf-li-val etf-neg">−${_fmtQty(s.daySell)}</span></div>`;
-      });
-      html += '</div></div>';
+      if (cumBasis) {
+        // [20261214 第60条] 降级态：当日增量全 null，不排序不出榜（写 0 会被读成"当日 0 申赎"），只留占位一句话。
+        // 原因取 d.reason 关键字（降级态 factor 可能被兜底覆盖，statusMeta 不可靠）。
+        const why = /未跨日/.test(d.reason || '') ? '份额披露未跨日'
+          : (/基线/.test(d.reason || '') ? '尚无对比基期' : '当日数据未定稿');
+        html += `<div class="etf-block-title">被申购 / 被赎回最多的成分股（${esc(dataDate || '数据日未知')}）</div>`;
+        html += `<div class="etf-month-note">当日净申赎不可算（${esc(why)}），本卡暂不出榜；历史累计见下表，截至 ${esc(sum.ledgerDate || '—')}（台账 ${sum.ledgerDays || 0} 个交易日）。</div>`;
+      } else {
+        const topBuy = stocks.slice().sort((a, b) => (b.dayBuy || 0) - (a.dayBuy || 0)).slice(0, 10);
+        const topSell = stocks.slice().sort((a, b) => (a.daySell || 0) - (b.daySell || 0)).slice(0, 10);
+        html += `<div class="etf-block-title">被申购 / 被赎回最多的成分股（${esc(dataDate || '数据日未知')}）</div>`;
+        html += '<div class="etf-two-col">';
+        html += '<div class="etf-col"><div class="etf-col-head etf-pos">▲ 被买入最多（净申购篮子里占比最高）</div>';
+        topBuy.filter(s => (s.dayBuy || 0) > 0).forEach(s => {
+          html += `<div class="etf-li"><span class="etf-li-name">${esc(s.name || s.code)}<em>${esc(s.code)}</em></span>`
+            + `<span class="etf-li-val etf-pos">+${_fmtQty(s.dayBuy)}</span></div>`;
+        });
+        html += '</div>';
+        html += '<div class="etf-col"><div class="etf-col-head etf-neg">▼ 被卖出最多（净赎回篮子里占比最高）</div>';
+        topSell.filter(s => (s.daySell || 0) < 0).forEach(s => {
+          html += `<div class="etf-li"><span class="etf-li-name">${esc(s.name || s.code)}<em>${esc(s.code)}</em></span>`
+            + `<span class="etf-li-val etf-neg">−${_fmtQty(s.daySell)}</span></div>`;
+        });
+        html += '</div></div>';
+      }
 
       // 全量逐股表（独立页空间充足，默认展开）
       html += `<div class="etf-block-title">全部成分股累计（台账 ${sum.ledgerDays || 0} 个交易日）</div>`;
@@ -524,4 +542,8 @@ function etfTrendAxisRange(stock, cash, selected) {
 
   document.getElementById('efRefresh').addEventListener('click', () => load(true));
   load(false);
+
+  // [20261214 第60条] 暴露渲染入口供守卫做运行时 DOM 断言（守卫此前只做源码字符串检查，运行时零覆盖=本 bug 复发原因）。
+  // 只读引用，不改任何渲染行为。
+  if (typeof window !== 'undefined') window.EtfFlowPage = { render };
 })();
