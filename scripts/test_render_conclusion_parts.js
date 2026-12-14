@@ -1,6 +1,6 @@
 // D2-a 行为测试：资金量能综合判断视图模型（renderCapitalConclusionHtml）的渲染规格。
 //
-// [第63条 S7 20261214c] 基准换版：本文件原先证明「抽离前后渲染逐字相等」（renderOld 为标准答案）。
+// [第63条 S7 20261214d] 基准换版：本文件原先证明「抽离前后渲染逐字相等」（renderOld 为标准答案）。
 // 第 63 条按用户要求把卡片重排为五段（结论行 + 三段账 / 前置否决小字条 / 加权计分网格 / 提炼句 / 来源），
 // 并删除了「看多计分 / 看空计分」两枚胶囊与卡内 MFI 长文——逐字相等的基准已按方案作废。
 // 故 3 条「逐字相等」断言退役，改为**段落顺序断言**（更能防止后人把段落挪位或塞回旧胶囊）：
@@ -15,7 +15,7 @@ function ok(cond, msg) { if (cond) { pass++; } else { fail++; console.error('  �
 
 // —— 从 app.js 提取 renderCapitalConclusionHtml 纯函数 ——
 const appSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
-// [第66条 20261214c] 签名新增第 4 参 summaryState（整页总结三态）。此处只做「3 参调用」的行为基线，
+// [第66条 20261214d] 签名新增第 4 参 summaryState（整页总结三态）。此处只做「3 参调用」的行为基线，
 // 断言 summaryState 缺省时渲染与第 63 条完全一致（即总结未就绪不得改变原判定视图）。
 const fnMatch = appSrc.match(/function renderCapitalConclusionHtml\(conclusion, isEstimated, esc(?:, summaryState)?\) \{[\s\S]*?\n\}/);
 if (!fnMatch) { console.error('FATAL: app.js 中未找到 renderCapitalConclusionHtml'); process.exit(1); }
@@ -56,10 +56,10 @@ console.log('=== 用例 1：五段齐全（三段账 + 否决条 + 网格 + 提�
       digest: {
         digestLine: '加权 +5.0 / −1.0（可计 15/15，净 +0.300）落「中性偏多」；前置否决 1 项生效（跌且缩量）',
         observations: [
-          { key: 'changePct', label: '当日涨跌', value: '-0.33%', hit: true, hint: '跌即禁用「量能支撑上涨」' },
-          { key: 'ratio20', label: '量能倍数', value: '0.46 倍', hit: true, hint: '低于 1.0 倍且当日下跌时禁用一切「偏多」' },
-          { key: 'source', label: '主力来源', value: '东财API自动取数（已确认）', hit: false, hint: '未确认时结论最高只到「中性，方向不明」' },
-          { key: 'finalize', label: '当日定稿', value: '已定稿', hit: false, hint: '未定稿的 0.00% 不认作平盘' },
+          { key: 'changePct', label: '当日涨跌', value: '-0.33%', hit: true, level: 'veto', hint: '跌即禁用「量能支撑上涨」' },
+          { key: 'ratio20', label: '量能倍数', value: '0.46 倍', hit: true, level: 'warn', hint: '低于 1.0 倍且当日下跌时禁用一切「偏多」' },
+          { key: 'source', label: '主力来源', value: '东财API自动取数（已确认）', hit: false, level: 'veto', hint: '未确认时结论最高只到「中性，方向不明」' },
+          { key: 'finalize', label: '当日定稿', value: '已定稿', hit: false, level: 'warn', hint: '未定稿的 0.00% 不认作平盘' },
         ],
       },
       digestItems: [
@@ -87,7 +87,7 @@ console.log('=== 用例 1：五段齐全（三段账 + 否决条 + 网格 + 提�
   ok(actual.includes('（资金流为估算）'), '用例1：isEstimated 后缀正确');
   ok(actual.includes('前置约束') && actual.includes('折损 -1.0'), '用例1：三段账第二段展示约束与折损');
   ok(actual.includes('计分档 3（+0.5）') || actual.includes('档 3'), '用例1：证据段展示计分档');
-  ok(actual.includes('is-hit'), '用例1：命中的观测位上色');
+  ok(actual.includes('is-veto') && actual.includes('is-warn'), '用例1：命中的观测位按 level 分两档上色（veto/warn）');
   ok(actual.includes('is-missing') && actual.includes('is-uncounted'), '用例1：网格区分「未取到」与「不计分」两态');
   ok(!actual.includes('ve-score-chip'), '用例1：旧的两枚多空计分胶囊已不存在');
   ok(!actual.includes('ve-breakdown'), '用例1：有 digest 网格时不重复渲染旧拆解行（避免两套计分并排）');

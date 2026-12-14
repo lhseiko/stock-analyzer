@@ -2914,11 +2914,30 @@ body {
   padding: 2px 2px 6px; font-size: 11px; color: var(--text-tertiary);
 }
 .ve-veto-item { white-space: nowrap; border-bottom: 1px dotted var(--border-strong); cursor: help; }
-.ve-veto-item.is-hit { color: var(--accent); border-bottom-color: var(--accent); }
+/* [第68条 20261214d] 命中拆两档：原 is-hit 单色（var(--accent) 红）会把「量能倍数 0.78 倍」这种
+   敏感区提示读成「否决已生效」——当日 +1.53% 上涨时量能倍数只是落在敏感区，L0-1 前置否决本就不命中。
+   is-veto＝该观测位命中即独立构成一条生效否决；is-warn＝敏感区提示，单独不构成否决。 */
+.ve-veto-item.is-veto { color: var(--red); border-bottom-color: var(--red); font-weight: 600; }
+.ve-veto-item.is-warn { color: var(--amber); border-bottom-color: var(--amber); }
+/* 兼容：旧 payload/is-hit 字面量仍在的页面，按 warn 兜底，避免掉回正文色查不到命中项 */
+.ve-veto-item.is-hit { color: var(--amber); border-bottom-color: var(--amber); }
 .ve-veto-sep { color: var(--border-strong); }
 .ve-digest-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 6px; margin: 2px 0 8px;
+}
+/* [第68条 20261214d] 量能卡自定义悬停浮层，替代原生 title 气泡。
+   fixed 定位（不被卡片/滚动容器的 overflow 裁切）+ pointer-events:none（不吃鼠标、不遮挡相邻格）
+   + z-index 9998（低于模态框 9999/10000，高于侧栏与卡片）。 */
+.ve-tip {
+  position: fixed; z-index: 9998; display: none;
+  max-width: 260px; padding: 6px 9px;
+  background: rgba(13,17,23,0.97); color: var(--text-primary);
+  border: 1px solid var(--border-strong); border-radius: 6px;
+  box-shadow: var(--shadow-lg);
+  font-size: 11px; line-height: 1.55;
+  white-space: pre-wrap; word-break: break-word;
+  pointer-events: none;
 }
 .ve-dg-item {
   display: flex; flex-direction: column; gap: 1px;

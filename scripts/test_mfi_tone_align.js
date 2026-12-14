@@ -79,7 +79,7 @@ ok((ccSrc.match(/function mfiSignalClass\(/g) || []).length === 1, 'mfiSignalCla
 section('§5 小字落点：ve-src-note 兄弟块，不进 ve-verdict flex，不拼 flowSourceLabel');
 const NOTE1 = 'MFI 不纳入打分：与 OBV、VR 同属量价资金族，是震荡指标、带反转属性——MFI>80 是超买，往往意味着短线见顶（该扣分而不是加分）；MFI<20 是超卖，可能是见底（该加分）。';
 const NOTE2 = '注：「该扣分/该加分」说的是反转属性的应然方向，本卡不据此实际加减分。颜色：MFI 在 50-80 为「资金流入」档显红，按 A 股涨红跌绿标示资金流入方向，不代表判定为利好；只有超买（>80）按反转语义判绿、超卖（<20）判红。';
-// [第63条 S4 20261214c] 用户原话「MFI 两段长文直接做成 mfi 卡片的悬停提醒就好」：
+// [第63条 S4 20261214d] 用户原话「MFI 两段长文直接做成 mfi 卡片的悬停提醒就好」：
 // 这两句从结论卡底部（.ve-src-note）整体迁到 MFI 瓦片的 title，**文本零改写**，只换承载位置。
 // 故断言改为：文本仍在且逐字一致（在 capitalCharts.MFI_HINT），结论卡内已不再出现。
 ok(ccSrc.includes(NOTE1), '定稿小字第 1 句逐字存在（已迁至 capitalCharts.MFI_HINT，与 11-拍板 一致）');

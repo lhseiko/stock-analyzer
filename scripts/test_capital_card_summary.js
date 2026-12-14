@@ -156,7 +156,8 @@ check('S7 总结样式已定义', () => assert(
   css.includes('.ve-summary-text') && css.includes('.ve-card-reads') && css.includes('.ve-verdict.is-summarized'), 'CSS 缺失'));
 
 // ---------------- S8 版本锚点 ----------------
-const ver = '20261214c';
+// [第68条 20261214d] 全站锚点升 d；提示词版本常量（CAPITAL_CARD_SUMMARY_VERSION）属第 66 条模块自身版本，仍为 c，不动。
+const ver = '20261214d';
 check('S8 server.js 版本', () => assert(read('server.js').includes(`const APP_VERSION = '${ver}'`), 'server 版本未升'));
 check('S8 healthRoutes 版本', () => assert(read('routes/healthRoutes.js').includes(`const APP_VERSION = '${ver}'`), 'health 版本未升'));
 check('S8 marketEmotionWatch 版本', () => assert(read('lib/marketEmotionWatch.js').includes(`const WATCH_VERSION = '${ver}'`), 'watch 版本未升'));

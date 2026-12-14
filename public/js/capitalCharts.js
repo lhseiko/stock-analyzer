@@ -295,6 +295,9 @@ function buildDigestItems(digest) {
     }
     const tone = (missing || !counted) ? 'neutral'
       : (it.points > 0 ? 'bull' : it.points < 0 ? 'bear' : 'neutral');
+    // [第68条 20261214d] MFI 格的悬停文本统一取 MFI_HINT 全文（与 MFI 瓦片同一常量、零改写），
+    // 不再采用后端旧 note（那句末段是套娃：在格里提示去看自己的悬停）。
+    const note = it.key === 'mfi' ? MFI_HINT : (it.note || null);
     return {
       key: it.key,
       label: it.label || it.key,
@@ -305,7 +308,7 @@ function buildDigestItems(digest) {
       missing,
       counted,
       tone,
-      note: it.note || null,
+      note,
     };
   });
 }

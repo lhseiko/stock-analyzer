@@ -74,8 +74,14 @@ const hash = crypto.createHash('sha256').update(rgSels.slice().sort().join('\n')
 // 「⚠ 低估值陷阱·…」文字与 ℹ 图标，不依赖颜色单一区分。橙色态不含红绿，不参与本基线。
 // 此处红色是「硬否决高风险」的警示语义，非涨跌方向色，属用户明确裁决的例外；
 // 未新增任何按数值符号机械着色，复核通过。
-const BASELINE_HASH = '9251ddfbd6bd8e35803e5775f6348db9667c71a6cb11ab67d904cb58ab381785';
-ok(rgSels.length === 238, `使用红绿的 CSS 规则数锁定为 238（当前 ${rgSels.length}）`);
+// [第68条 人工语义复核申请 2026-12-14 20261214d] 新增 1 条红绿规则（238→239）：
+//   .ve-veto-item.is-veto  量能卡「前置否决」观测位的 veto 档（该位命中即独立构成一条生效否决）
+// 与 #064 的 .value-trap-tag.value-trap-high 同类：红色承载「硬否决/高风险」警示语义，不是涨跌方向色；
+// 洪亮的「红=涨」铁律只约束涨跌方向，本处不按数值符号机械染色（veto/warn 由后端 observations[].level 静态分档）。
+// 同批 .is-warn 用 --amber（灰黄），不含红绿，不参与本基线。
+// ⚠ 施工方自评：本条已按要求走人工语义复核流程，但复核意见需验收方（WorkBuddy）确认后才算闭环。
+const BASELINE_HASH = 'b3c8fb47034ae0e9a5255df0ead34c03c3c42bcea5f1c3def897b71c22dca19b';
+ok(rgSels.length === 239, `使用红绿的 CSS 规则数锁定为 239（当前 ${rgSels.length}）`);
 ok(hash === BASELINE_HASH, '红绿规则集合哈希与基线一致（新增红绿用法必须走人工语义复核）',
   hash === BASELINE_HASH ? '' : '当前 ' + hash);
 ok((css.match(/\{/g) || []).length === (css.match(/\}/g) || []).length, 'CSS 大括号平衡');

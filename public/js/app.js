@@ -60,15 +60,26 @@ function renderCapitalConclusionHtml(conclusion, isEstimated, esc, summaryState)
             : '')}`}
       </div>${threeStageHtml}` : '';
 
-  // ---- ① 前置否决小字条：4 个观测位常驻，命中项上色，悬停给判定线 ----
+  // ---- ① 前置否决小字条：4 个观测位常驻，命中项按档上色，悬停给判定线 ----
+  // [第68条 20261214d] 命中拆两档：is-veto（红，该位命中即独立构成一条生效否决）/ is-warn（灰黄，敏感区提示，单独不构成否决）。
+  // 档位由后端 observations[].level 给，前端不判定；悬停改 data-tip 自定义浮层（原生 title 慢且易被读成结论）。
   const obs = (v.digest && Array.isArray(v.digest.observations)) ? v.digest.observations : null;
   const vetoHtml = obs ? `
-      <div class="ve-veto-note">前置否决：${obs.map(o => `<span class="ve-veto-item${o.hit ? ' is-hit' : ''}" title="${esc(o.hint || '')}">${esc(o.label)} ${esc(o.value)}</span>`).join('<span class="ve-veto-sep">·</span>')}</div>` : '';
+      <div class="ve-veto-note">前置否决：${obs.map(o => `<span class="ve-veto-item${o.hit ? (o.level === 'veto' ? ' is-veto' : ' is-warn') : ''}" data-tip="${esc(o.hint || '')}">${esc(o.label)} ${esc(o.value)}</span>`).join('<span class="ve-veto-sep">·</span>')}</div>` : '';
 
   // ---- ② 加权计分网格：11 格（MFI 占格但不计分）----
+  // [第68条 20261214d] ①悬停改 data-tip 自定义浮层；②「资金行为」格塞的是整段定性长文，会把格子撑变形——
+  // 格内只留前 12 字 + 省略号，全文进悬停（其余 10 格本就是「值 ×权重 得分」单行，不受影响）。
   const dgItems = Array.isArray(v.digestItems) ? v.digestItems : null;
+  const VE_RAW_MAX = 12;
   const gridHtml = dgItems ? `
-      <div class="ve-digest-grid">${dgItems.map(it => `<span class="ve-dg-item${it.missing ? ' is-missing' : ''}${it.counted ? '' : ' is-uncounted'}"${it.note ? ` title="${esc(it.note)}"` : ''}><span class="ve-dg-label">${esc(it.label)}</span><span class="ve-dg-raw">${esc(it.raw)}</span><span class="ve-dg-weight">×${it.weight}</span><span class="ve-dg-points ve-tone-${esc(it.tone || 'neutral')}">${esc(it.display)}</span></span>`).join('')}</div>` : '';
+      <div class="ve-digest-grid">${dgItems.map(it => {
+        const full = String(it.raw == null ? '—' : it.raw);
+        const truncated = it.key === 'behavior' && full.length > VE_RAW_MAX;
+        const shown = truncated ? full.slice(0, VE_RAW_MAX) + '…' : full;
+        const tip = truncated ? full : (it.note || '');
+        return `<span class="ve-dg-item${it.missing ? ' is-missing' : ''}${it.counted ? '' : ' is-uncounted'}"${tip ? ` data-tip="${esc(tip)}"` : ''}><span class="ve-dg-label">${esc(it.label)}</span><span class="ve-dg-raw">${esc(shown)}</span><span class="ve-dg-weight">×${it.weight}</span><span class="ve-dg-points ve-tone-${esc(it.tone || 'neutral')}">${esc(it.display)}</span></span>`;
+      }).join('')}</div>` : '';
 
   // ---- ④′ 单卡解读：两阶段的第一阶段产物，默认收起，供核对「总总结是不是从每张卡长出来的」----
   const cardReadsHtml = (ssOk && Array.isArray(ss.cards) && ss.cards.length) ? `
@@ -9789,3 +9800,61 @@ const App = {
 
 // Initialize
 document.addEventListener('DOMContentLoaded', () => App.init());
+
+// [第68条 20261214d] 自定义悬停浮层：替代原生 title 气泡（延迟约 1s、样式不可控、长文挤成一行）。
+// 只作用于 [data-tip]（当前仅量能卡的否决观测位与计分网格使用）。fixed 定位 → 不被滚动容器裁切；
+// pointer-events:none → 不遮挡相邻格；靠右靠顶时自动翻转/夹边。
+(function initVeTip() {
+  if (typeof document === 'undefined' || !document.addEventListener) return;
+  var tip = null;
+  var current = null;
+  function ensure() {
+    if (tip && tip.parentNode) return tip;
+    tip = document.createElement('div');
+    tip.className = 've-tip';
+    tip.setAttribute('role', 'tooltip');
+    document.body.appendChild(tip);
+    return tip;
+  }
+  function hide() {
+    current = null;
+    if (tip) tip.style.display = 'none';
+  }
+  function show(el) {
+    var text = el.getAttribute('data-tip');
+    if (!text) { hide(); return; }
+    if (current === el && tip && tip.style.display === 'block') return;
+    var t = ensure();
+    t.textContent = text;
+    t.style.display = 'block';
+    var r = el.getBoundingClientRect();
+    var tw = t.offsetWidth;
+    var th = t.offsetHeight;
+    var left = r.left + r.width / 2 - tw / 2;
+    if (left < 8) left = 8;
+    if (left + tw > window.innerWidth - 8) left = Math.max(8, window.innerWidth - tw - 8);
+    var top = r.top - th - 8;
+    if (top < 8) top = r.bottom + 8;
+    t.style.left = Math.round(left) + 'px';
+    t.style.top = Math.round(top) + 'px';
+    current = el;
+  }
+  document.addEventListener('mouseover', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-tip]') : null;
+    if (el) show(el); else hide();
+  });
+  document.addEventListener('mouseout', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-tip]') : null;
+    if (el) hide();
+  });
+  document.addEventListener('focusin', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-tip]') : null;
+    if (el) show(el);
+  });
+  document.addEventListener('focusout', hide);
+  // 守卫/SSR 沙箱里 window 可能只有桩对象（无 addEventListener），此处必须防御，否则 eval 直接抛错。
+  if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+  }
+})();

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * 第 63 条 20261214c：闸门披露 —— 加权聚合层（capitalDigest）与前端五段渲染断言。
+ * 第 63 条 20261214d：闸门披露 —— 加权聚合层（capitalDigest）与前端五段渲染断言。
  *
  * 覆盖（编号与 07-最终方案 v1 §三 / 13-任务卡 一致）：
  *   A1 权重表：11 项、合计 15、MFI 权重 0（Q1 裁定）
@@ -218,6 +218,12 @@ console.log('\n=== A7 601318 夹具（库内真实值；与 07 基准不一致�
   ok(obs.find(o => o.key === 'ratio20').hit === true, '量能 0.46 倍 < 1.0 → 量能位命中');
   ok(obs.find(o => o.key === 'source').hit === false, '主力为东财自动取数 → 来源位不命中');
   ok(obs.find(o => o.key === 'finalize').hit === false, '已定稿 → 定稿位不命中');
+  // [第68条 20261214d] 观测位配色分档：veto＝命中即独立构成生效否决；warn＝敏感区提示，单独不构成否决。
+  ok(obs.every(o => o.level === 'veto' || o.level === 'warn'), '观测位 4 个全部带 level（veto/warn）');
+  ok(obs.find(o => o.key === 'changePct').level === 'veto' && obs.find(o => o.key === 'source').level === 'veto',
+    '当日涨跌 / 主力来源 → veto（命中即独立生效否决）');
+  ok(obs.find(o => o.key === 'ratio20').level === 'warn' && obs.find(o => o.key === 'finalize').level === 'warn',
+    '量能倍数 / 当日定稿 → warn（敏感区提示，单独不构成否决）');
 }
 
 console.log('\n=== A8 前端静态断言 ===');
@@ -238,6 +244,23 @@ console.log('\n=== A8 前端静态断言 ===');
   ok(/function buildDigestItems\(digest\)/.test(cc), 'buildDigestItems 已新增');
   ok(/digestItems,/.test(cc) && /observations|threeStage:/.test(cc), 'verdict 已透传聚合层字段');
 
+  // [第68条 20261214d] 网格 MFI 格悬停 = MFI_HINT 全文；旧「详见 MFI 卡悬停」套娃句全仓不得残留
+  ok(/it\.key === 'mfi' \? MFI_HINT/.test(cc), '网格 MFI 格悬停取 MFI_HINT 全文（与瓦片同源，零改写）');
+  ok(cc.includes('该扣分而不是加分') && cc.includes('该加分'), 'MFI_HINT 内两句用户原话逐字仍在');
+  ok(!read('lib/capitalDigest.js').includes('详见 MFI 卡悬停'), '后端旧「详见 MFI 卡悬停」套娃句已删');
+  ok(!cc.includes('详见 MFI 卡悬停'), '前端无「详见 MFI 卡悬停」残留');
+
+  // [第68条 20261214d] 网格悬停改 data-tip 自定义浮层；「资金行为」格内截断短语
+  ok(/data-tip="\$\{esc\(tip\)\}"/.test(app), '网格改 data-tip（不再用原生 title）');
+  ok(/it\.key === 'behavior' && full\.length > VE_RAW_MAX/.test(app), '「资金行为」格按 VE_RAW_MAX（12 字）截断');
+  ok(/const VE_RAW_MAX = 12;/.test(app), '截断阈值常量为 12 字');
+  ok(/function initVeTip\(\)/.test(app) && /className = 've-tip'/.test(app), '自定义悬停浮层 initVeTip 已实现并挂 .ve-tip');
+  ok(/pointer-events: none;/.test(read('public/css/style.css')) && /\.ve-tip\s*\{/.test(read('public/css/style.css')),
+    '.ve-tip 浮层样式在位且 pointer-events:none（不遮挡相邻格）');
+  ok(/\.ve-veto-item\.is-veto\s*\{/.test(read('public/css/style.css'))
+    && /\.ve-veto-item\.is-warn\s*\{/.test(read('public/css/style.css')), '观测位两档色 is-veto / is-warn 已定义');
+  ok(/o\.level === 'veto' \? ' is-veto' : ' is-warn'/.test(app), '前端按后端 level 上色，不再自行判定');
+
   // 网格必须 11 格：由后端 items 决定，前端不得写死 5 键白名单
   const dg = D.buildDigest(ALL_BULL);
   ok(dg.items.length === 11, `后端 items 11 格（实际 ${dg.items.length}）`);
@@ -251,8 +274,8 @@ console.log('\n=== A8 前端静态断言 ===');
 
   // 版本锚点
   const hr = read('routes/healthRoutes.js');
-  ok(/APP_VERSION = '20261214c'/.test(hr), 'healthRoutes APP_VERSION 已升 20261214c');
-  ok(!/20261211k/.test(read('public/index.html')), 'index.html 资源戳已同步 20261214c（无残留旧戳）');
+  ok(/APP_VERSION = '20261214d'/.test(hr), 'healthRoutes APP_VERSION 已升 20261214d');
+  ok(!/20261211k/.test(read('public/index.html')), 'index.html 资源戳已同步 20261214d（无残留旧戳）');
 }
 
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`);
