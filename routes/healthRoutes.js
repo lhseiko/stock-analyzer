@@ -13,16 +13,26 @@ const requestLogger = require('../lib/requestLogger');
 const healthMetrics = require('../lib/healthMetrics');
 const channelHealth = require('../lib/channelHealth');
 const channelDrill = require('../lib/channelDrill');
+// [第62条 S3] 数据到位对账：health 直接算库，不读落盘 json（07 §二 S3 / Trae 补丁 2）
+const dataArrival = require('../lib/dataArrival');
 
 const router = express.Router();
 
 // 常量（与 server.js APP_VERSION 同值；4-2 升 b 串，两处同步改）
-const APP_VERSION = '20261211g';
+const APP_VERSION = '20261214c';
 const { VALUATION_MODEL_HASH } = require('../lib/valuationModelHash');
 
 // ---- 轻量健康检查 ----
 // server.js 原位置 L253-266，handler 主体逐字一致
 router.get('/api/health', (req, res) => {
+  // [第62条 S3] arrivals：当日该入库的到位情况。snapshot() 自带 try/catch，
+  // 但这里再包一层，保证任何异常都不会把探活端点打成 500（07 §二 S3 硬约束）。
+  let arrivals = null;
+  try {
+    arrivals = dataArrival.snapshot();
+  } catch (e) {
+    arrivals = { stale: true, reason: String((e && e.message) || e) };
+  }
   res.json({
     status: 'ok',
     version: APP_VERSION,
@@ -34,6 +44,7 @@ router.get('/api/health', (req, res) => {
     metrics: healthMetrics.snapshot(), // [② 健康指标] 缓存命中率（分子分母同暴露）+ LLM 四类计数
     dataChannels: channelHealth.snapshot(), // [20261203d 第12条 S1] 4 条上游通道探针状态（与 metrics 同级）
     channelDrill: channelDrill.readSwitch(), // [S4] 演练开关状态（active/expiresAt），前端据此区分「演练中」与「通道异常」
+    arrivals, // [第62条 S3] {stale, dueDate, finalized, dailyBars, capitalFlow, alert, totalMissing}
   });
 });
 

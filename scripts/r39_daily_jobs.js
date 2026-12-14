@@ -27,6 +27,56 @@ function runSub(name, script, args) {
   return { name, code: r.status, ms: Date.now() - started, out: out.split('\n').slice(-6).join('\n') };
 }
 
+/**
+ * [第62条 S2] 对账 + 触发自愈。
+ * 判据从「子任务退出码 0」换成「库里真有这一行」（07 §一）。
+ * 本函数任何异常都只记日志、不抛——定时任务不能因为对账挂掉而丢掉「任务已跑完」这个事实。
+ */
+function runReconcile(today) {
+  try {
+    const dataArrival = require(path.join(ROOT, 'lib', 'dataArrival'));
+    const { loadWatchlist } = require(path.join(ROOT, 'lib', 'emMainnetFetch'));
+    const { asOfTradingDate } = require(path.join(ROOT, 'lib', 'cnTradingCalendar'));
+    const dueDate = asOfTradingDate(today);
+    const watch = Array.from(loadWatchlist().keys()).filter(Boolean);
+    if (!watch.length) return { skipped: true, reason: 'watchlist 为空' };
+
+    const dailyBars = dataArrival.arrivalOf('daily_bars', { symbols: watch, dueDate });
+    const capitalFlow = dataArrival.arrivalOf('capital_flow_daily', { symbols: watch, dueDate });
+    const totalMissing = dailyBars.missing.length + capitalFlow.missing.length;
+    const result = {
+      dueDate,
+      dailyBars: { expected: dailyBars.expected, present: dailyBars.present, missing: dailyBars.missing, ok: dailyBars.ok },
+      capitalFlow: { expected: capitalFlow.expected, present: capitalFlow.present, missing: capitalFlow.missing, ok: capitalFlow.ok },
+      totalMissing,
+    };
+
+    // 可选审计文件（07 §二 S1：health 不读它，只给人工追溯）
+    try {
+      const dir = path.join(ROOT, 'data', 'arrivals');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, `${today}.json`), JSON.stringify(Object.assign({ checkedAt: new Date().toISOString() }, result), null, 2), 'utf8');
+    } catch (e) { void e; /* 审计文件失败不影响对账结论 */ }
+
+    if (totalMissing > 0) {
+      console.error(`[ALERT] ${dueDate} 日K 缺 ${dailyBars.missing.length} 只：${dailyBars.missing.join(',') || '无'}；主力缺 ${capitalFlow.missing.length} 只：${capitalFlow.missing.join(',') || '无'}`);
+    }
+
+    // [第62条 S4 / WB H1 阻塞级] 对账不 ok → 当场异步补一次（覆盖「服务常驻不重启、当天就补」）
+    if (!dailyBars.ok) {
+      try {
+        require(path.join(ROOT, 'lib', 'dailyBarsGapHeal')).healOnce()
+          .then((r) => console.log(`[对账后自愈] ${r.action}｜应到位日 ${r.date || '?'}｜第 ${r.attempt || 0} 次${r.reason ? `｜${r.reason}` : ''}`))
+          .catch((e) => console.error('[对账后自愈] 异常:', (e && e.message) || e));
+      } catch (e) { console.error('[对账后自愈] 触发失败:', (e && e.message) || e); }
+    }
+    return result;
+  } catch (e) {
+    console.error('[对账] 执行异常:', (e && e.message) || e);
+    return { error: String((e && e.message) || e) };
+  }
+}
+
 function main() {
   const today = localDate();
   if (!isTradingDay(today) && !process.argv.includes('--force')) {
@@ -41,6 +91,9 @@ function main() {
     runSub('日K增量(daily_bars)', 'r39_daily_bars.js', ['--incremental']),
   ];
 
+  // [第62条 S2] 子任务跑完再对账：退出码 0 只说明「进程成功退出」，不说明「库里真有当日那一行」
+  const recon = runReconcile(today);
+
   const lines = [`# 第39条 收盘后任务 · ${today} · ${new Date().toISOString()}`, ''];
   for (const j of jobs) {
     lines.push(`## ${j.name}｜退出码 ${j.code}｜${j.ms}ms`);
@@ -48,9 +101,19 @@ function main() {
     lines.push(j.out);
     lines.push('```', '');
   }
+  if (recon && !recon.skipped) {
+    lines.push(`## 数据到位对账｜应到位日 ${recon.dueDate || '?'}｜缺失合计 ${recon.totalMissing || 0}`);
+    lines.push('```');
+    lines.push(recon.error
+      ? `对账异常：${recon.error}`
+      : `日K 应有 ${recon.dailyBars.expected} 只 / 实有 ${recon.dailyBars.present} 只 / 缺 ${recon.dailyBars.missing.join(',') || '无'}\n主力 应有 ${recon.capitalFlow.expected} 只 / 实有 ${recon.capitalFlow.present} 只 / 缺 ${recon.capitalFlow.missing.join(',') || '无'}`);
+    lines.push('```', '');
+  }
   fs.writeFileSync(path.join(logDir, `r39-jobs-${today}.log`), lines.join('\n'), 'utf8');
   console.log(lines.join('\n'));
-  process.exitCode = jobs.some(j => j.code !== 0) ? 1 : 0;
+  const subFailed = jobs.some((j) => j.code !== 0);
+  const arrivalMissing = !!(recon && !recon.skipped && Number(recon.totalMissing) > 0);
+  process.exitCode = (subFailed || arrivalMissing) ? 1 : 0;
 }
 
 main();

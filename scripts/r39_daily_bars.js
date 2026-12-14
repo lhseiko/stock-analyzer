@@ -15,9 +15,9 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const lock = require(path.join(ROOT, 'lib', 'singleInstanceLock'));
 
-function arg(name, def = null) {
-  const i = process.argv.indexOf(`--${name}`);
-  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : def;
+function arg(name, def = null, argv = process.argv) {
+  const i = argv.indexOf(`--${name}`);
+  return i >= 0 && argv[i + 1] ? argv[i + 1] : def;
 }
 
 // 样本池：新浪「成交额榜」真实市场标的（东财 clist 已路径级封锁，实测 UND_ERR_SOCKET）。
@@ -49,21 +49,35 @@ async function fetchUniverse(n) {
   return Array.from(require(path.join(ROOT, 'lib', 'emMainnetFetch')).loadWatchlist().keys()).map(s => ({ symbol: s }));
 }
 
-async function fetchBarsFor(symbol) {
+// [第61条] needDate = null（backfill / report 路径）：行为与改前完全一致，同花顺 ≥60 根即采用，不看末根日期。
+// needDate 非 null（增量路径）：末根必须 >= needDate 才算拿到当日那根；有 60 根但旧属「正常返回」，
+// 不能当成成功提前 return，要继续下一次 attempt（重试语义不因「旧」被跳过，WB H3），两次都不含再退腾讯。
+async function fetchBarsFor(symbol, needDate = null) {
   const sd = require(path.join(ROOT, 'lib', 'stockData'));
   // 同花顺 all.js/last.js 在批量拉取时会偶发 502（实测 50 只连拉 000158 连吃两次 502），
   // 退一次再试；仍不行才落腾讯（腾讯只有 OHLCV，字段全 0 —— 那才是真缺口）。
+  let thsLast = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const ths = await sd.fetchThsHistory(symbol, 320);
-      if (Array.isArray(ths) && ths.length >= 60) return { source: 'ths', bars: ths };
+      if (Array.isArray(ths) && ths.length >= 60) {
+        const lastDate = ths[ths.length - 1].date;
+        thsLast = lastDate;
+        if (needDate === null) return { source: 'ths', bars: ths, thsLast, tencentLast: null };
+        if (String(lastDate) >= String(needDate)) return { source: 'ths', bars: ths, thsLast, tencentLast: null };
+      }
     } catch (_) { /* 重试 */ }
     if (attempt === 0) await new Promise(r => setTimeout(r, 600));
   }
   const info = sd.detectMarket(symbol);
   const tencent = await sd.fetchTencentHistory(info.tencentCode, 320);
-  if (Array.isArray(tencent) && tencent.length >= 60) return { source: 'tencent', bars: tencent };
-  return { source: null, bars: [] };
+  let tencentLast = null;
+  if (Array.isArray(tencent) && tencent.length >= 60) {
+    tencentLast = tencent[tencent.length - 1].date;
+    if (needDate === null) return { source: 'tencent', bars: tencent, thsLast, tencentLast };
+    if (String(tencentLast) >= String(needDate)) return { source: 'tencent', bars: tencent, thsLast, tencentLast };
+  }
+  return { source: null, bars: [], thsLast, tencentLast };
 }
 
 async function runBackfill(symbols, dryRun) {
@@ -86,14 +100,32 @@ async function runBackfill(symbols, dryRun) {
   return out;
 }
 
-async function runIncremental(symbols) {
+// [第61条] 增量基准交易日：交易日 = 当天，非交易日（父脚本 --force 放行）= 最近一个交易日。
+// 复用现成 asOfTradingDate（交易日取当天、非交易日取上一个交易日），不新写日历逻辑；取自然日会让
+// 周六/周日补跑时「任何通道都不可能包含那一天」→ 8 只全失败、失败信息贬值（WB H2 / Trae 议题二）。
+function resolveNeedDate(dateStr = null) {
+  const { asOfTradingDate } = require(path.join(ROOT, 'lib', 'cnTradingCalendar'));
+  const { localDate } = require(path.join(ROOT, 'lib', 'localDate'));
+  return asOfTradingDate(dateStr || localDate());
+}
+
+async function runIncremental(symbols, needDate = null) {
   const daily = require(path.join(ROOT, 'lib', 'dailyBars'));
   const out = [];
   for (const it of symbols) {
     const sym = it.symbol || it;
     try {
-      const { source, bars } = await fetchBarsFor(sym);
-      if (!source) { out.push({ symbol: sym, ok: false, reason: '无日K' }); continue; }
+      const { source, bars, thsLast, tencentLast } = await fetchBarsFor(sym, needDate);
+      if (!source) {
+        out.push({
+          symbol: sym,
+          ok: false,
+          reason: needDate === null
+            ? '无日K'
+            : `当日日K两通道均未出（needDate=${needDate}, ths末根=${thsLast || '无'}, tencent末根=${tencentLast || '无'}）`,
+        });
+        continue;
+      }
       const tail = bars.slice(-3);
       const r = daily.upsertBars(sym, tail, { source });
       out.push({ symbol: sym, ok: true, source, written: r.written, lastDate: tail[tail.length - 1].date });
@@ -104,23 +136,25 @@ async function runIncremental(symbols) {
   return out;
 }
 
-(async () => {
-  const dryRun = process.argv.includes('--dry-run');
-  const doBackfill = process.argv.includes('--backfill');
-  const doIncremental = process.argv.includes('--incremental');
-  const doReport = process.argv.includes('--report');
-  const sample = parseInt(arg('sample', '0'), 10) || 0;
-  const symbolsArg = arg('symbols', null);
+async function main(argv = process.argv) {
+  const dryRun = argv.includes('--dry-run');
+  const doBackfill = argv.includes('--backfill');
+  const doIncremental = argv.includes('--incremental');
+  const doReport = argv.includes('--report');
+  const sample = parseInt(arg('sample', '0', argv), 10) || 0;
+  const symbolsArg = arg('symbols', null, argv);
 
   if (!doBackfill && !doIncremental && !doReport) {
     console.error('用法：--backfill | --incremental | --report [--sample N] [--symbols a,b] [--dry-run]');
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
 
   const handle = dryRun ? null : lock.acquire('r39-dailybars', { meta: { job: 'daily-bars' } });
   if (!dryRun && !handle.ok) {
     console.error(`[LOCK] 已有实例在跑（holder pid=${handle.holder && handle.holder.pid}），本次跳过`);
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
 
   try {
@@ -133,6 +167,7 @@ async function runIncremental(symbols) {
     console.log(`标的 ${symbols.length} 只${sample ? `（东财成交额榜样本）` : ''}${dryRun ? '｜DRY-RUN（未写库）' : ''}`);
 
     let results = [];
+    let incFailed = 0;
     if (doBackfill || doReport) {
       results = await runBackfill(symbols, dryRun);
       const ok = results.filter(r => r.ok);
@@ -145,10 +180,13 @@ async function runIncremental(symbols) {
       }
     }
     if (doIncremental) {
-      const inc = await runIncremental(symbols);
+      const needDate = resolveNeedDate();
+      console.log(`增量基准交易日 ${needDate}（非交易日自动取最近交易日）`);
+      const inc = await runIncremental(symbols, needDate);
       const ok = inc.filter(r => r.ok);
       console.log(`增量：成功 ${ok.length} / ${inc.length}`);
       for (const r of inc.filter(x => !x.ok)) console.error(`  [FAIL] ${r.symbol} ${r.reason}`);
+      incFailed = inc.filter(r => !r.ok).length;
     }
     if (doReport) {
       // 「250 天可达」的判定必须按实测：每只统计 amount 与 turnover 同时 >0 的天数
@@ -183,11 +221,20 @@ async function runIncremental(symbols) {
       console.log(`报告：${path.relative(ROOT, outPath)}`);
     }
     const failed = results.filter(r => !r.ok).length;
-    process.exitCode = failed ? 1 : 0;
+    // [第61条 WB H1] 纯 --incremental 模式下 results 恒为空：只数 results 会让「两通道都缺当日」
+    // 仍然退出码 0（日志有 [FAIL] 但定时任务汇报看不到）。必须把 inc 的失败一并计入。
+    process.exitCode = (failed + incFailed) ? 1 : 0;
   } catch (e) {
     console.error('[FATAL]', e && e.stack ? e.stack : e);
     process.exitCode = 1;
   } finally {
     if (handle && handle.ok) lock.release(handle);
   }
-})();
+}
+
+if (require.main === module) {
+  main();
+}
+
+// [第61条] 导出给 scripts/test_r39_daily_bars_incremental.js 做夹具断言（不改任何运行时行为）。
+module.exports = { main, fetchBarsFor, runIncremental, resolveNeedDate };
