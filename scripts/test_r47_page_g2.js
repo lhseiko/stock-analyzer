@@ -145,7 +145,12 @@ function ok(cond, name) { results.push({ name, pass: !!cond }); if (!cond) conso
   window.__sdRegen('688289'); // 第二次连点应被前端置忙吞掉
   await new Promise(r => setTimeout(r, 900));
   const html2 = document.getElementById('sdRoot').innerHTML;
-  ok(snapshotReads === before, 'force 模式未再读快照（本次直接实拉 6 源）');
+  // [第70条 D1 偏离披露] 本行原断言「force 模式未再读快照」（快照读数不变）。
+  //   第70条 B4（必做，Trae-C1 硬要求）钉死：force 跳过快照实拉 6 源后，**必须补一次轻读**只取 .feed
+  //   （忽略其 snapshot / autoRefresh、不触发重算），否则点「手动重算」后供料值会当场消失。
+  //   故断言改为「补读恰好 1 次」——仍是精确计数，强度不降；不读 snapshot 字段这一点由
+  //   scripts/test_decision_feed.js G14 另做源码断言。
+  ok(snapshotReads === before + 1, 'force 模式补读恰好 1 次快照（第70条 B4：只为取 feed，实测 +' + (snapshotReads - before) + '）');
   ok(regenPosts - regenBefore === 1, '连点两次只发了 1 次 regenerate（实测 ' + (regenPosts - regenBefore) + ' 次）');
   ok(/五标准逐条核对/.test(html2), '重算后页面仍由 G2 渲染');
   ok(/手动重算中：已跳过快照/.test(html2) || /首次生成：本次实拉 6 源/.test(html2), '重算后来源态文案已切到「手动重算/首次生成」，不再停留在读取中');
@@ -168,7 +173,7 @@ function ok(cond, name) { results.push({ name, pass: !!cond }); if (!cond) conso
     '折叠默认态（标题行）不含方法论框架词：渗透率 / 护城河 / 商业模式 / 资本开支');
   ok(!/<div class="sd-g2-row">[\s\S]{0,80}(低廉|深度分析页)/.test(html), '标题行不塞长解释（80 字内无额外长句）');
   ok(/sd-g2-meth/.test(html) && /判定口径（G2，代码级）/.test(html), '段② 口径长行仍在，且已收进默认收起的 sd-g2-meth 折叠');
-  ok(/口径 20261215-a/.test(html), '页面脚注带口径角标「口径 20261215-a」');
+  ok(/口径 20261215-b/.test(html), '页面脚注带口径角标「口径 20261215-b」');
 
   console.log('\n[A11 ⑥ 参考锚点块（AC6）]');
   ok(/sd-g2-anchor/.test(html), '段③ 内有 ⑥ 参考锚点折叠块');

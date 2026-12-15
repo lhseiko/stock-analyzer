@@ -104,6 +104,8 @@ const channelDrill = require('./lib/channelDrill');     // [20261203d 第12条 S
 const { findPython } = require('./lib/pyRuntime');
 // [第47条 S2] 决策页快照持久化（单文件覆盖写 + SHA-256 指纹 + 三档门控 + 节流 + 单飞）
 const decisionSnapshot = require('./lib/decisionSnapshot');
+// [第70条 S1] 决策页外部供料读取侧（纯本地只读；不产数据、不联网、不调模型）
+const decisionFeed = require('./lib/decisionFeed');
 // [第47条 S3] 行业景气度（G2 五标准② 的数据源；既有模块，此处只加路由不改其口径）
 const { getIndustryProsperity } = require('./lib/industryProsperity');
 // [第52条 S1] 行业景气外部分析层（新模块，文件名避开既有的 lib/industryAnalysis.js「行业分析页」）
@@ -777,6 +779,16 @@ app.get('/api/decision-snapshot/:symbol', (req, res) => {
     const out = decisionSnapshot.read(req.params.symbol, { appVersion: APP_VERSION });
     // 陈旧时按 (symbol, 当日档) 授权一次自动重算信号：本档第一次给 autoRefresh=true，之后不再给（H3 节流）
     const autoRefresh = out.stale ? decisionSnapshot.grantAuto(req.params.symbol) : false;
+    // [第70条 S3-B] 外部供料：纯本地只读，独立一层 try/catch（Trae-C2）——
+    //   feed 任何异常只置 feed:null + 日志，其余字段照常返回，绝不冒泡到外层 catch 把整响应降级。
+    //   不进快照文件、不进 fingerprintsOf()、不进 save()/patchSource()。
+    let feed = null;
+    try {
+      feed = decisionFeed.decisionFeedOf(req.params.symbol);
+    } catch (e) {
+      console.error('[DecisionFeed] error:', e.message);
+      feed = null;
+    }
     res.json({
       success: true,
       symbol: decisionSnapshot.normSymbol(req.params.symbol),
@@ -786,6 +798,7 @@ app.get('/api/decision-snapshot/:symbol', (req, res) => {
       stale: out.stale,
       reasons: out.reasons,
       autoRefresh,
+      feed,
       schemaVersion: decisionSnapshot.DECISION_SCHEMA_VERSION,
       appVersion: APP_VERSION,
       flight: decisionSnapshot.flightState(req.params.symbol),

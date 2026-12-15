@@ -28,7 +28,10 @@ const apiBlock = nsd.slice(nsd.indexOf('var APIS = ['), nsd.indexOf('];', nsd.in
 ok((apiBlock.match(/key: '/g) || []).length === 6, 'APIS 共 6 项（实测 ' + (apiBlock.match(/key: '/g) || []).length + '）');
 ok(apiBlock.includes("'/api/long-term-judgment/'"), '第 6 项 = /api/long-term-judgment/');
 ok(/function loadSnapshot\(/.test(nsd) && /function loadFull\(/.test(nsd), '快照读 + 实拉两条路径都在');
-ok(nsd.indexOf('loadSnapshot(symbol)') < nsd.indexOf('loadFull(symbol, onSettle, force)'), '快照先读、miss 才实拉（顺序正确）');
+// [第70条 D2 偏离披露] 原断言取字面量 'loadFull(symbol, onSettle, force)' 的位置；第70条 B1/B4 给
+//   loadFull 加了第 4 参 feedIn（签名变 loadFull(symbol, onSettle, force, feedIn)），该字面量不再匹配。
+//   改取调用点 'return loadFull(symbol, onSettle, force' —— 仍是「快照先读、miss 才实拉」的顺序断言，强度不变。
+ok(nsd.indexOf('loadSnapshot(symbol)') < nsd.indexOf('return loadFull(symbol, onSettle, force'), '快照先读、miss 才实拉（顺序正确）');
 ok(/function saveSnapshot\(/.test(nsd) && /postJson\(snapshotPath\(symbol\)/.test(nsd), '实拉后可回写快照');
 ok(/if \(j\.stale \|\| !res \|\| res\.length !== APIS\.length\)/.test(nsd), '陈旧/残缺快照不采用（服务端判 stale，前端不猜）');
 ok(/res\.length !== APIS\.length/.test(nsd), '快照 res 长度必须等于 6，否则当 miss');

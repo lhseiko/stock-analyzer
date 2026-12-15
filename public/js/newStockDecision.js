@@ -254,11 +254,13 @@
       if (!j || j.success === false) return { state: 'unknown' };
       var snap = j.snapshot || null;
       var res = snap && Array.isArray(snap.res) ? snap.res : null;
-      if (!snap) return { state: 'first', sessionSlot: j.sessionSlot };
+      // [第70条 S3-C] 外部供料随快照响应逐跳透传（服务端已单独 try/catch，失败时该键为 null 或缺失）
+      var feed = j.feed || null;
+      if (!snap) return { state: 'first', sessionSlot: j.sessionSlot, feed: feed };
       if (j.stale || !res || res.length !== APIS.length) {
-        return { state: 'stale', snapshot: snap, reasons: j.reasons || [], sessionSlot: j.sessionSlot };
+        return { state: 'stale', snapshot: snap, reasons: j.reasons || [], sessionSlot: j.sessionSlot, feed: feed };
       }
-      return { state: 'snapshot', snapshot: snap, sessionSlot: j.sessionSlot };
+      return { state: 'snapshot', snapshot: snap, sessionSlot: j.sessionSlot, feed: feed };
     });
   }
 
@@ -320,13 +322,18 @@
     var hit = cache[symbol];
     if (!force && hit && (Date.now() - hit.at) < CACHE_TTL_MS) {
       APIS.forEach(function (a, i) { if (typeof onSettle === 'function') onSettle(i, isUsable(i, hit.res[i]), hit.res[i]); });
-      return Promise.resolve({ res: hit.res, fromCache: true, fromSnapshot: false, snapState: 'memory', prosperity: hit.prosperity || null });
+      // [第70条 B1/WB-C1] 缓存命中分支也要带供料：feed 随 cache 条目一起存（见 loadFull 落缓存处）
+      return Promise.resolve({ res: hit.res, fromCache: true, fromSnapshot: false, snapState: 'memory', prosperity: hit.prosperity || null, feed: hit.feed || null });
     }
     var head = force ? Promise.resolve({ state: 'force' }) : loadSnapshot(symbol);
     return head.then(function (snap) {
       var st = (snap && snap.state) ? snap.state : 'unknown';
       if (st !== 'snapshot') {
-        return loadFull(symbol, onSettle, force).then(function (r) {
+        // [第70条] stale / first / force / unknown 四态都走实拉：
+        //   stale / first 用 loadSnapshot 已经拿到的 feed；force 由 loadFull 内部补一次轻读再取 feed；
+        //   unknown（快照端点 READ_FAILED/超时）= 真失败降级，feed:null，不补读、
+        //   也绝不把「因为没发请求所以没数据」写成页面预期文案。
+        return loadFull(symbol, onSettle, force, snap ? (snap.feed || null) : null).then(function (r) {
           r.snapState = st;
           r.staleInfo = (st === 'stale')
             ? { reasons: snap.reasons || [], at: snap.snapshot && snap.snapshot.at, slot: snap.sessionSlot }
@@ -342,13 +349,15 @@
       return p.then(function (prosperity) {
         return {
           res: res, fromCache: false, fromSnapshot: true, snapshot: snap.snapshot,
-          snapState: 'snapshot', prosperity: prosperity
+          snapState: 'snapshot', prosperity: prosperity,
+          // [第70条 S3-C] 秒开分支：feed 来自快照响应
+          feed: snap.feed || null
         };
       });
     });
   }
 
-  function loadFull(symbol, onSettle, force) {
+  function loadFull(symbol, onSettle, force, feedIn) {
     var jobs = APIS.map(function (a, i) {
       var url = a.path(symbol);
       // 手动重算（force）才对支持 refresh 的接口加 refresh=1，避免日常打开白烧 AI 额度
@@ -361,11 +370,24 @@
       // 只缓存"可用"的结果；空壳/半残不缓存，避免把一次失败冻 5 分钟
       var usable = validCountOf(res) >= MIN_VALID && !isDeepRunning(res[0]);
       return fetchProsperity(symbol).then(function (prosperity) {
-        if (usable) {
-          cache[symbol] = { at: Date.now(), res: res, prosperity: prosperity };
-          saveSnapshot(symbol, res, prosperity);
-        }
-        return { res: res, fromCache: false, fromSnapshot: false, prosperity: prosperity };
+        // [第70条 B1/B4] 落缓存与返回都要带 feed：
+        //   feedIn = stale/first 分支从快照响应拿到的供料；force 分支再补一次轻读；
+        //   unknown（真失败）恒 null。**只对本次确实写入缓存的结果写 feed**，不污染旧条目。
+        var settle = function (feed) {
+          if (usable) {
+            cache[symbol] = { at: Date.now(), res: res, prosperity: prosperity, feed: feed };
+            saveSnapshot(symbol, res, prosperity);
+          }
+          return { res: res, fromCache: false, fromSnapshot: false, prosperity: prosperity, feed: feed };
+        };
+        if (!force) return settle(feedIn || null);
+        // [第70条 B4] 手动重算：loadFull 完成后补一次 loadSnapshot，**只取 .feed**
+        //   （忽略其 snapshot / autoRefresh，不触发任何重算；失败/超时 → feed:null）
+        return loadSnapshot(symbol).then(function (s2) {
+          return settle((s2 && s2.feed) || null);
+        }, function () {
+          return settle(null);
+        });
       });
     });
   }
@@ -515,7 +537,9 @@
       bias5: paST ? paST.bias5 : null,
       support: supPick,
       prosperityDrivers: (prosperityDetail && Array.isArray(prosperityDetail.drivers)) ? prosperityDetail.drivers : null,
-      entryAnchor: null   // 段③ 算好后回填，⑥ 块只读不算
+      entryAnchor: null,   // 段③ 算好后回填，⑥ 块只读不算
+      // [第70条 S3-D] 外部供料：只新增这一个键（现有 20 键一个不动）；缺省 null，G2 侧按空值兜
+      feed: ex.feed || null
     };
     var g2Input = {
       rating: rating,
@@ -1048,6 +1072,8 @@
       extra.snapshotAt = r.snapshot ? r.snapshot.at : null;
       extra.snapState = r.snapState || (r.fromSnapshot ? 'snapshot' : 'first');
       extra.staleInfo = r.staleInfo || null;
+      // [第70条 S3-D] 外部供料（五条路径已在上游合并，这里只透传；null = 真失败降级或尚未供料）
+      extra.feed = r.feed || null;
       // [第52条 S6-c] ⑤ 三态初判：有 verdict 才算 ready；没有则 pending（还在补），
       //   补拉/轮询结束仍没有才置 failed，绝不一开始就说「未就绪」
       // [第52条 S6-c] ⑤ 三态初判：有 verdict 才算 ready；老快照 null 且本会话还会补 → pending；

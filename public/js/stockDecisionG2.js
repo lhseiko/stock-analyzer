@@ -52,7 +52,8 @@
   var VERSION = 'r55-v1';
   // [第69条 S1] 判定口径版本号：改「计分点身份 / 聚合规则 / 折叠模板」= 改口径，必须升这里。
   //   与 APP_VERSION（服务+页面缓存戳）、DECISION_SCHEMA_VERSION（决策链）三个版本号互不同步。
-  var G2_DECISION_SCHEMA_VERSION = '20261215-a';
+  // [第70条] 升 a→b：feed 点折叠模板从「恒 FEED_TEXT」变为「有供料值时显示值 + 日期 + 来源」。
+  var G2_DECISION_SCHEMA_VERSION = '20261215-b';
 
   // 三套枚举：逐字锚定既有模块，改这里=改口径，必须同步升 DECISION_SCHEMA_VERSION
   // [第53条] sameday 仅保留导出（其它模块口径），G2 判定不再读取
@@ -141,15 +142,22 @@
    * 一个考察点。
    *   role = 'score'   → 参与项内聚合（v1 每项最多 1 个）
    *   role = 'explain' → 只展示，不参与判定
-   *   role = 'feed'    → 需外部供料，批次二才接；本版只渲染缺口文案
+   *   role = 'feed'    → 需外部供料（第70条起可接上 data/feed/decision/<symbol>.json）
    * verdict ∈ {1, 0, -1, null}；explain / feed 的 verdict 恒为 null，**不代表不可判**。
+   * [第70条 N7] feed 点另挂三个展示字段（feedValue / feedAsOf / feedSource）：
+   *   **供料值绝不写进 verdict**（verdict 只收 ±1/0/null，口径不破）。
    */
-  function mkPoint(key, label, role, verdict, note, source) {
+  function mkPoint(key, label, role, verdict, note, source, feedMeta) {
+    var fm = feedMeta || null;
     return {
       key: key, label: label, role: role,
       verdict: (verdict === 1 || verdict === 0 || verdict === -1) ? verdict : null,
       note: note == null ? '' : String(note),
-      source: source == null ? '' : String(source)
+      source: source == null ? '' : String(source),
+      feedValue: (fm && fm.value != null) ? String(fm.value) : null,
+      feedAsOf: (fm && fm.asOf) ? String(fm.asOf) : '',
+      feedSource: (fm && fm.source) ? String(fm.source) : '',
+      feedUrl: (fm && fm.url) ? String(fm.url) : ''
     };
   }
 
@@ -242,6 +250,41 @@
     var fscore = numOf(i.fundamentalScore);
     var tone = i.prosperityTone == null ? null : String(i.prosperityTone);
 
+    // ---------------------------------------------------------------- [第70条] 外部供料消费
+    // 消费条件（WB-C3）：ext.feed 可能整体缺失（服务端 READ_FAILED 响应无该键），
+    //   故一律写 (i.ext && i.ext.feed)，绝不写 ext.feed.ok —— undefined.ok 会抛 TypeError 打断整页。
+    // expired:true = 整份不可判（过期），8 个已接点全部回落 FEED_TEXT。
+    var feed = (i.ext && i.ext.feed) ? i.ext.feed : null;
+    var feedOn = !!(feed && feed.ok === true && feed.expired !== true);
+    var feedAsOf = (feedOn && feed.asOf) ? String(feed.asOf) : '';
+    var feedSource = (feedOn && feed.source) ? String(feed.source) : '';
+
+    /** 取一个「真有值」的供料点：整份不可用 / 过期 / 点缺席 / verdict 空 / confidence=unavailable → null */
+    function feedPointOf(key) {
+      if (!feedOn || !feed || !feed.points) return null;
+      var p = feed.points[key];
+      if (!p || typeof p !== 'object') return null;
+      if (p.parts) {   // fun.m4：1 点 3 段，只要有一段有值就算「已供料」
+        var any = false;
+        for (var kk in p.parts) {
+          if (p.parts[kk] && typeof p.parts[kk].verdict === 'string' && p.parts[kk].verdict) any = true;
+        }
+        return any ? p : null;
+      }
+      if (typeof p.verdict !== 'string' || !p.verdict) return null;
+      if (p.confidence === 'unavailable') return null;
+      return p;
+    }
+
+    /** 造一个 feed 点：有供料值 → 值 + 日期/来源三字段；否则**一个字不改**回落原 FEED_TEXT 文案 */
+    function mkFeedPoint(key, label, noFeedNote) {
+      var p = feedPointOf(key);
+      if (!p) return mkPoint(key, label, 'feed', null, noFeedNote, '需外部供料');
+      return mkPoint(key, label, 'feed', null, label + '：' + p.verdict, '外部供料 · 未经本系统核验', {
+        value: p.verdict, asOf: feedAsOf, source: feedSource, url: p.sourceUrl || ''
+      });
+    }
+
     var items = [];
 
     // ① 估值：位置法优先（第55条）→ 词表兜底 → 不可判。位置法解决「评级词被覆盖成买入/卖出导致整项作废」。
@@ -304,9 +347,9 @@
     } else {
       vPoints.push(mkPoint('val.dcf', 'DCF 保守锚', 'explain', null, 'DCF 明细未取到', 'deep-analysis · sections.dcf'));
     }
-    // 供料点：同行比较、增速修正（无数据源，批次二）
-    vPoints.push(mkPoint('val.peers', 'PE 同行比较', 'feed', null, 'PE 同行比较：' + FEED_TEXT, '需外部供料'));
-    vPoints.push(mkPoint('val.revise', '增速修正 / PEG 陷阱', 'feed', null, '增速修正 / PEG 陷阱：' + FEED_TEXT, '需外部供料'));
+    // 供料点：同行比较、增速修正（第70条起接 data/feed/decision/<symbol>.json；无值/过期一律回落原句）
+    vPoints.push(mkFeedPoint('val.peers', 'PE 同行比较', 'PE 同行比较：' + FEED_TEXT));
+    vPoints.push(mkFeedPoint('val.revise', '增速修正 / PEG 陷阱', '增速修正 / PEG 陷阱：' + FEED_TEXT));
     items.push(mkItem('①', 'valuation', '估值', vPoints, vNote, vSource));
 
     // ② 行业景气（[第52条 S3] 双层判定：note 由后端合成表给出，前端不再二次判断）
@@ -334,11 +377,11 @@
         '本条景气结论未附驱动原文（研报未取到结构化驱动）',
         'industry-prosperity · analysis.drivers'));
     }
-    pPoints.push(mkPoint('pro.stage', '渗透率阶段', 'feed', null, '渗透率阶段：' + FEED_TEXT, '需外部供料'));
-    pPoints.push(mkPoint('pro.capex', '资本开支周期', 'feed', null, '资本开支周期：' + FEED_TEXT, '需外部供料'));
-    pPoints.push(mkPoint('pro.tech', '技术路线替代风险', 'feed', null, '技术路线替代风险：' + FEED_TEXT, '需外部供料'));
-    pPoints.push(mkPoint('pro.chain', '产业链位置与利润分配', 'feed', null, '产业链位置与利润分配：' + FEED_TEXT, '需外部供料'));
-    pPoints.push(mkPoint('pro.trend', '真趋势 vs 一次性主题', 'feed', null, '真趋势 vs 一次性主题：' + FEED_TEXT, '需外部供料'));
+    pPoints.push(mkFeedPoint('pro.stage', '渗透率阶段', '渗透率阶段：' + FEED_TEXT));
+    pPoints.push(mkFeedPoint('pro.capex', '资本开支周期', '资本开支周期：' + FEED_TEXT));
+    pPoints.push(mkFeedPoint('pro.tech', '技术路线替代风险', '技术路线替代风险：' + FEED_TEXT));
+    pPoints.push(mkFeedPoint('pro.chain', '产业链位置与利润分配', '产业链位置与利润分配：' + FEED_TEXT));
+    pPoints.push(mkFeedPoint('pro.trend', '真趋势 vs 一次性主题', '真趋势 vs 一次性主题：' + FEED_TEXT));
     items.push(mkItem('②', 'prosperity', '行业景气', pPoints, pNote,
       'industry-prosperity · verdict.tone（合成档）'));
 
@@ -379,8 +422,25 @@
     } else {
       fPoints.push(mkPoint('fun.debt', '资产负债率与行业相称', 'explain', null, '资产负债率未取到', 'fundamental.metrics.debtToEquity'));
     }
-    fPoints.push(mkPoint('fun.m4', '商业模式 / 护城河 / 管理层', 'feed', null,
-      '商业模式 / 护城河 / 管理层（4M）：' + FEED_TEXT, '需外部供料'));
+    // 供料点：4M 三段（1 点 3 段逐项列，缺段写「未供料」，不合并成一个判定值、不因缺一段整点丢弃）
+    var m4 = feedPointOf('fun.m4');
+    if (!m4) {
+      fPoints.push(mkPoint('fun.m4', '商业模式 / 护城河 / 管理层', 'feed', null,
+        '商业模式 / 护城河 / 管理层（4M）：' + FEED_TEXT, '需外部供料'));
+    } else {
+      var m4segs = [['businessModel', '商业模式'], ['moat', '护城河'], ['management', '管理层']];
+      var m4parts = [];
+      var m4url = '';
+      for (var mi = 0; mi < m4segs.length; mi += 1) {
+        var pp = m4.parts[m4segs[mi][0]];
+        var pv = (pp && typeof pp.verdict === 'string' && pp.verdict && pp.confidence !== 'unavailable') ? pp.verdict : '未供料';
+        m4parts.push(m4segs[mi][1] + '：' + pv);
+        if (pp && pp.sourceUrl && !m4url) m4url = pp.sourceUrl;
+      }
+      var m4txt = '4M：' + m4parts.join('；');
+      fPoints.push(mkPoint('fun.m4', '商业模式 / 护城河 / 管理层', 'feed', null, m4txt,
+        '外部供料 · 未经本系统核验', { value: m4txt, asOf: feedAsOf, source: feedSource, url: m4url }));
+    }
     items.push(mkItem('③', 'fundamental', '基本面', fPoints, fNote, 'analysis · fundamental.score'));
 
     // ④ 技术面：只看技术面长期（上行 +1 / 震荡 0 / 下行 -1）；当日方向不进判定/note/source
@@ -512,7 +572,15 @@
       skipped: total - judged,
       items: items,
       // [第52条 S3] ② 的展开区数据（原样透传，渲染时才转义；null = 不出展开区）
-      prosperityDetail: i.prosperityDetail || null
+      prosperityDetail: i.prosperityDetail || null,
+      // [第70条] 供料状态摘要（只给「段② 底部一行」用；不参与打分、不进 items）
+      feedInfo: feed ? {
+        ok: feed.ok === true,
+        expired: feed.expired === true,
+        asOf: feed.asOf || null,
+        source: feed.source || null,
+        problems: Array.isArray(feed.problems) ? feed.problems : []
+      } : null
     };
   }
 
@@ -579,14 +647,53 @@
     return '<div class="sd-g2-ext">' + parts.join('') + '</div>';
   }
 
-  /** 点值渲染：+1 / 0 / −1 / 缺口 */
+  /** 点值渲染：+1 / 0 / −1 / 缺口 / 已供料（[第70条] 供料不是 ±1 判定，用中性色，不得用红绿） */
   function pointMark(p) {
-    if (p.role === 'feed') return { cls: 'sd-g2-pt-na', text: '缺口' };
+    if (p.role === 'feed') {
+      return p.feedValue ? { cls: 'sd-g2-pt-feed', text: '已供料' } : { cls: 'sd-g2-pt-na', text: '缺口' };
+    }
     if (p.role === 'explain') return { cls: 'sd-g2-pt-na', text: '说明' };
     if (p.verdict === null) return { cls: 'sd-g2-pt-na', text: '—' };
     if (p.verdict > 0) return { cls: 'sd-g2-pt-ok', text: '+1' };
     if (p.verdict < 0) return { cls: 'sd-g2-pt-no', text: '-1' };
     return { cls: 'sd-g2-pt-mid', text: '0' };
+  }
+
+  /** [第70条] 供料四要素之一二：日期 + 来源（+ 原文链接，仅 http(s)）；文本一律过 esc */
+  function feedMetaHtml(p) {
+    if (!p || !p.feedValue) return '';
+    var out = '<span class="sd-g2-ptfeed">供料日期 ' + esc(p.feedAsOf || '—')
+      + ' · 来源 ' + esc(p.feedSource || '—');
+    if (p.feedUrl && /^https?:\/\//i.test(String(p.feedUrl))) {
+      out += ' · <a class="sd-g2-ext-a" href="' + esc(p.feedUrl) + '" target="_blank" rel="noopener">原文</a>';
+    }
+    out += ' · 外部供料 · 未经本系统核验</span>';
+    return out;
+  }
+
+  /**
+   * [第70条] 段② 底部「供料状态」一行（同屏至多一行，优先级：整份错误 > 过期 > 字段无效）。
+   *   整份错误码 → 「供料文件无法读取（code）」；过期 → 「供料已过期（asOf）」；
+   *   字段无效 → 「供料有 N 项字段无效（字段:码；…）」，只列字段名+原因码，不列原始值、不含路径。
+   *   file-missing / bad-symbol / ignored-by-scope 不上页面。
+   */
+  function buildFeedLine(fi) {
+    if (!fi) return '';
+    var probs = Array.isArray(fi.problems) ? fi.problems : [];
+    var fatalCodes = ['too-large', 'bad-json', 'symbol-mismatch', 'bad-asof', 'bad-source'];
+    var fatal = null;
+    for (var a = 0; a < probs.length; a += 1) {
+      if (fatalCodes.indexOf(probs[a].code) >= 0) { fatal = probs[a].code; break; }
+    }
+    if (fatal) return '<div class="sd-g2-feedline">供料文件无法读取（' + esc(fatal) + '）</div>';
+    if (fi.expired) return '<div class="sd-g2-feedline">供料已过期（' + esc(fi.asOf || '—') + '）</div>';
+    var counted = probs.filter(function (q) { return q.code === 'enum-invalid' || q.code === 'unknown-field'; });
+    if (counted.length) {
+      var list = counted.slice(0, 3).map(function (q) { return esc(q.field) + ':' + esc(q.code); }).join('；');
+      if (counted.length > 3) list += '；…';
+      return '<div class="sd-g2-feedline">供料有 ' + counted.length + ' 项字段无效（' + list + '）</div>';
+    }
+    return '';
   }
 
   /** 展开区：考察点逐条（点值 + 一句解释 + 来源字段名）；extHtml = ② 的外部证据块（可为空） */
@@ -599,6 +706,7 @@
         + '<span class="sd-g2-ptl">' + esc(p.label) + '：</span>'
         + '<span class="sd-g2-ptn">' + esc(p.note) + '</span>'
         + (p.source ? '<span class="sd-g2-ptsrc">' + esc(p.source) + '</span>' : '')
+        + feedMetaHtml(p)
         + '</div>';
     }).join('');
     var cov = '可判 ' + pts.filter(function (p) { return p.role === 'score' && p.verdict !== null; }).length
@@ -644,7 +752,9 @@
     if (g.total - g.judged) meta.push((g.total - g.judged) + ' 项不可判');
     var foot = '<div class="sd-g2-foot">得分 ' + fmtScore(g.score) + ' / ' + SCORE_MAX + '（' + meta.join('，') + '）'
       + '<span class="sd-g2-ver">口径 ' + esc(G2_DECISION_SCHEMA_VERSION) + '</span></div>';
-    return '<div class="sd-g2-box"><div class="sd-g2-h">五标准逐条核对</div>' + rows + foot + '</div>';
+    // [第70条] 供料状态行：`.sd-g2-foot` 之前、同屏至多一行（优先级见 buildFeedLine）
+    var feedLine = buildFeedLine(g.feedInfo);
+    return '<div class="sd-g2-box"><div class="sd-g2-h">五标准逐条核对</div>' + rows + feedLine + foot + '</div>';
   }
 
   /**
@@ -735,6 +845,10 @@
       + '#sdRoot .sd-g2-pt-no{color:#e08b8b}'
       + '#sdRoot .sd-g2-pt-mid{color:#d9c07a}'
       + '#sdRoot .sd-g2-pt-na{color:#6f7c8c}'
+      // [第70条] 已供料：中性色（供料不是 ±1 判定，严禁复用 ok/no 红绿）
+      + '#sdRoot .sd-g2-pt-feed{color:#8fb6d9}'
+      + '#sdRoot .sd-g2-ptfeed{color:#5b8fb9;font-size:10px;flex:1 1 100%;margin-top:1px}'
+      + '#sdRoot .sd-g2-feedline{margin-top:6px;font-size:11px;color:#d9c07a}'
       + '#sdRoot .sd-g2-ptl{color:#cfd9e4;flex:0 0 auto}'
       + '#sdRoot .sd-g2-ptn{color:#9aa7b6;flex:1 1 160px;min-width:0;word-break:break-word}'
       + '#sdRoot .sd-g2-ptsrc{color:#5d6a79;font-size:10px;flex:0 0 auto;margin-left:auto}'
