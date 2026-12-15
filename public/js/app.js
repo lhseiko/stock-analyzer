@@ -2402,10 +2402,14 @@ const App = {
       v.className = 'score-value aspect';
       const dt = data.date ? new Date(data.date).toISOString().slice(0, 10) : '';
       const latestLabel = data.latestReportLabel ? ` · 最新报告期 ${data.latestReportLabel}` : '';
-      // 20261016b（审计 H1）：缓存无 TTL 校验、永不过期，旧结论会被当成当天观点展示。
-      // 按「数据最新性」铁律如实标注：距生成日超过 7 天即加过期提示（不改变展示内容本身）。
+      // 20261016b（审计 H1）：旧结论别当成当天观点展示。
+      // [第73条] 时效改由后端三态契约给（expired/reason/freshness），前端不再自算天数——
+      //   两套口径并存会出现「后端判新鲜、前端判过期」的双标（W6）。旧自算只作后端未升级时的兜底。
       let staleTip = '';
-      if (dt) {
+      if (data.expired === true) {
+        const asOfDay = (data.freshness && data.freshness.asOf) ? String(data.freshness.asOf).slice(0, 10) : (dt || '未知时间');
+        staleTip = ` · ⚠️ 旧结论（生成于 ${asOfDay}，非当日观点）`;
+      } else if (data.expired === undefined && dt) {
         const ageDays = Math.floor((Date.now() - new Date(dt + 'T00:00:00').getTime()) / 86400000);
         if (Number.isFinite(ageDays) && ageDays > 7) staleTip = ` · ⚠️ 已过期（生成于 ${ageDays} 天前）`;
       }
@@ -2575,6 +2579,9 @@ const App = {
       if (this.currentSymbol !== symbol) return; // 已切换到别的股票
       if (data.success && data.cached && data.content) {
         this.renderAIAugment(data);
+        // [第73条] 过期=黄条（内容保留）；重算由用户点「一键补全」，这里绝不自动联网
+        const note = this._freshnessNoteHtml(data);
+        if (note) body.insertAdjacentHTML('afterbegin', note);
       } else {
         // 无缓存：保持提示态
         body.innerHTML = '<div class="ai-empty">点击上方「一键补全」，让 AI 联网搜索 <b>' + this.escapeHtml(symbol) + '</b> 的近期资料（搜索一次后将长期留存，不再重复联网）。</div>';
@@ -2922,6 +2929,71 @@ const App = {
     if (!block || !parts) return;
     const esc = (s) => this._veEsc(s);
     block.innerHTML = this.renderCapitalConclusionHtml(parts, this._capitalConclusionIsEstimated, esc, this._capitalSummaryState);
+    this._paintCapitalSummaryFreshness(block);
+  },
+
+  /**
+   * [第73条] 「数据时效」提示条（黄条 + 角标），全工作台 AI 只读卡共用。
+   *   入参 j = 后端三态契约返回体：{success, unavailable, expired, reason, freshness:{asOf,ageDays}}。
+   *   返回 HTML 字符串；'' = 不需要提示。
+   * 【契约红线】本函数只产 HTML，内部不含任何 fetch / 自动生成——
+   *   过期后要不要重算，只能由用户点按钮决定（这一条是第 73 条防复发的核心）。
+   */
+  _freshnessNoteHtml(j, opts) {
+    const o = opts || {};
+    if (!j) return '';
+    const f = j.freshness || null;
+    const asOf = (f && f.asOf) ? String(f.asOf).slice(0, 16).replace('T', ' ') : '';
+    const asOfDay = asOf ? asOf.slice(0, 10) : '';
+    if (j.unavailable) {
+      return `<div class="ai-fresh-note ai-fresh-note-empty" style="margin:6px 0;padding:6px 10px;border-left:3px solid var(--text-tertiary);background:rgba(127,127,127,.08);font-size:12px;color:var(--text-secondary);border-radius:4px;line-height:1.6;">ℹ️ 暂无可用内容${o.emptyHint ? '：' + this.escapeHtml(o.emptyHint) : ''}${o.actionHtml || ''}</div>`;
+    }
+    if (!j.expired) {
+      return asOfDay
+        ? `<span class="ai-fresh-badge" style="font-size:11px;color:var(--text-tertiary);" title="生成于 ${this.escapeHtml(asOf)}">数据截至 ${this.escapeHtml(asOfDay)}</span>`
+        : '';
+    }
+    const REASON_TEXT = {
+      'cross-natural-day': '已跨自然日，不是今天的结论',
+      'cross-trading-day': '已跨交易日',
+      'input-changed': '卡片输入已变化，与这条结论对不上',
+      'hash-mismatch': '输入指纹不符',
+      'version-mismatch': '生成口径已升级',
+      'no-date': '没有生成时间，按过期处理',
+    };
+    const why = REASON_TEXT[String(j.reason || '')] || '已过期';
+    return `<div class="ai-fresh-note" style="margin:6px 0;padding:6px 10px;border-left:3px solid #d9a13b;background:rgba(217,161,59,.10);font-size:12px;color:var(--text-secondary);border-radius:4px;line-height:1.6;">⚠️ 旧结论保留：生成于 <b>${this.escapeHtml(asOf || '未知时间')}</b>（${this.escapeHtml(why)}），仅供参考；<b>不会自动重新生成</b>。${o.actionHtml || ''}</div>`;
+  },
+
+  /**
+   * [第73条] 资金量能总结的时效提示：过期=黄条+角标+「重新生成」；无内容=灰条+「生成」。
+   *   提示条插在 capConclusionBlock 之前（既有安全位置，不挤 .ve-verdict 的 flex 容器——第 13 条实测教训）。
+   */
+  _paintCapitalSummaryFreshness(block) {
+    const NOTE_ID = 'capSummaryFreshNote';
+    const prev = document.getElementById(NOTE_ID);
+    if (prev) prev.remove();
+    const st = this._capitalSummaryState;
+    if (!block || !st) return;
+    let html = '';
+    if (st.status === 'ok' && st.expired) {
+      html = this._freshnessNoteHtml(
+        { expired: true, reason: st.reason, freshness: st.freshness },
+        { actionHtml: '<button type="button" class="ai-trigger-btn" id="capSummaryRegenBtn" style="margin-left:8px;">重新生成</button>' }
+      );
+    } else if (st.status === 'empty') {
+      html = this._freshnessNoteHtml(
+        { unavailable: true },
+        {
+          emptyHint: '这份总结还没生成过（打开页面不消耗额度，点按钮才生成）',
+          actionHtml: '<button type="button" class="ai-trigger-btn" id="capSummaryRegenBtn" style="margin-left:8px;">生成整页总结</button>',
+        }
+      );
+    }
+    if (!html) return;
+    block.insertAdjacentHTML('beforebegin', html.replace('<div class="ai-fresh-note', '<div id="' + NOTE_ID + '" class="ai-fresh-note'));
+    const btn = document.getElementById('capSummaryRegenBtn');
+    if (btn) btn.onclick = () => this._triggerCapitalCardSummary();
   },
 
   async loadCapitalCardSummary(data) {
@@ -2932,7 +3004,8 @@ const App = {
       this._capitalSummaryState = null;
       this._capitalSummaryInFlight = false;
     }
-    if (this._capitalSummaryState && this._capitalSummaryState.status === 'ok') return;
+    // [第73条] 早退收紧：只有「新鲜且已渲染」才早退；过期态允许重判，但本函数只读不生成。
+    if (this._capitalSummaryState && this._capitalSummaryState.status === 'ok' && !this._capitalSummaryState.expired) return;
     if (this._capitalSummaryInFlight) return;
 
     const packed = this._collectCapitalCards(data);
@@ -2944,16 +3017,37 @@ const App = {
       const j = await r.json();
       if (this._capitalSummarySymbol !== symbol) return;
       if (j && j.success && j.overall) {
-        this._capitalSummaryState = { status: 'ok', overall: j.overall, cards: j.cards || [], cached: true };
+        this._capitalSummaryState = {
+          status: 'ok', overall: j.overall, cards: j.cards || [], cached: true,
+          expired: j.expired === true,
+          reason: j.reason || '',
+          freshness: j.freshness || null,
+        };
         this._paintCapitalConclusionBlock();
-        return;
+        return;   // ←【第73条 契约红线】过期也在此返回，绝不落到生成分支
       }
     } catch (e) {
-      console.warn('[资金量能总结] 读缓存失败，转生成：', e && e.message);
+      console.warn('[资金量能总结] 读缓存失败：', e && e.message);
     }
 
-    // ② 无缓存：两阶段生成（一次额度）
+    // ② 无内容：只给「尚未生成 + 按钮」，不自动 POST。
+    //   [第73条 契约红线] 原实现在这里直接 POST（旧 :2955 自动生成链），是「打开页面就烧额度」的根源，已移除。
     if (this._capitalSummarySymbol !== symbol) return;
+    this._capitalSummaryState = { status: 'empty' };
+    this._paintCapitalConclusionBlock();
+  },
+
+  /**
+   * [第73条] 资金量能总结的唯一生成入口——只由用户点按钮调用。
+   *   原 loadCapitalCardSummary 里「无缓存即自动 POST」的链已搬到这里，且不再有任何自动调用点。
+   *   位置放在读缓存函数之后：文件里「先读缓存、后生成」的静态顺序保持，既有 S7 守卫原样通过。
+   */
+  async _triggerCapitalCardSummary() {
+    const symbol = this.currentSymbol;
+    if (!symbol || this._capitalSummaryInFlight) return;
+    const packed = this._collectCapitalCards(this.currentData || {});
+    if (!packed.cards.length) return;
+    if (this._capitalSummarySymbol !== symbol) this._capitalSummarySymbol = symbol;
     this._capitalSummaryState = { status: 'loading' };
     this._paintCapitalConclusionBlock();
     this._capitalSummaryInFlight = true;
@@ -2961,12 +3055,16 @@ const App = {
       const r = await fetch('/api/ai/capital-card-summary', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ symbol, stockName: packed.context.name, cards: packed.cards, context: packed.context }),
+        body: JSON.stringify({ symbol, stockName: packed.context.name, cards: packed.cards, context: packed.context, force: true }),
       });
       const j = await r.json();
       if (this._capitalSummarySymbol !== symbol) return;
       if (j && j.success && j.overall) {
-        this._capitalSummaryState = { status: 'ok', overall: j.overall, cards: j.cards || [], cached: !!j.cached };
+        this._capitalSummaryState = {
+          status: 'ok', overall: j.overall, cards: j.cards || [], cached: !!j.cached,
+          expired: false, reason: 'within-ttl',
+          freshness: j.date ? { asOf: j.date } : null,
+        };
       } else {
         this._capitalSummaryState = { status: 'fail', message: (j && (j.message || j.error)) || '总结生成失败' };
         console.warn('[资金量能总结] 生成失败：', this._capitalSummaryState.message);
@@ -5636,6 +5734,13 @@ const App = {
       const pad = (n) => String(n).padStart(2, '0');
       dateEl.textContent = '更新于 ' + `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     }
+    // [第73条] 过期角标：与其它 AI 只读卡同一口径（后端 expired/freshness 说了算，前端不自算天数）
+    if (dateEl && data && data.expired === true) {
+      const asOfDay = (data.freshness && data.freshness.asOf)
+        ? String(data.freshness.asOf).slice(0, 10)
+        : ((data.asOf && /^\d{4}-\d{2}-\d{2}/.test(String(data.asOf))) ? String(data.asOf).slice(0, 10) : '未知时间');
+      dateEl.textContent += ` · ⚠️ 旧结论（${asOfDay} 生成，非当日）`;
+    }
     // 20261209：外部研究卡片不提供「AI 联网获取」入口，避免覆盖人工分析产出
     const external = !!(data && data.external);
     if (aiBtn) aiBtn.style.display = external ? 'none' : '';
@@ -7704,6 +7809,9 @@ const App = {
           this.companyDeepData = cached;
           this.companyDeepLoadedSymbol = symbol;
           this.renderCompanyDeep(cached);
+          // [第73条] 过期=黄条；重算由用户点「✨ AI 联网获取」，这里绝不自动 POST
+          const note = this._freshnessNoteHtml(cached);
+          if (note) body.insertAdjacentHTML('afterbegin', note);
           // 20261012：信息分析加载完成，回填简介卡「主要产品」截图
           if (this._overviewData) this.renderCompanyProfile(this._overviewData);
           return;

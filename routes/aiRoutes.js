@@ -26,10 +26,17 @@ const { findPython } = require('../lib/pyRuntime');
 const { readIndustryIndexState, STALE_RUNNING_MS } = require('../lib/ai/market');
 // 20261209：行业分析卡片改为「外部研究」内容优先（data/industry-analysis/<code>.json）
 const { loadDeskAnalysis } = require('../lib/industryDeskAnalysis');
+// [第73条] 只读缓存时效契约唯一出站口（三态：success=可显示 / expired=时效标记 / unavailable=无内容）。
+//   【红线】过期只标记、内容保留，绝不自动重新生成。
+const { serveReadonlyCache, generatedAtOf } = require('../lib/ai/freshness');
+// [第73条] 财报期锚点探测门槛（与 AI 估值 GET 同一常量，避免两套阈值）
+const { ANCHOR_PROBE_MS } = require('../lib/ai/cache');
 
 const router = express.Router();
 
 // 首页大盘/板块 AI 解读（滚动字幕）
+// [第73条·白名单豁免] 本接口已有「按当前交易日 asOfTradingDate 比对 + 4h TTL」门控（lib/ai/market.js:34-48），
+//   跨交易日即返回 success:false，不存在「旧解读冒充当日」的路径；不接 freshness 闸，避免两套时效口径打架。
 router.get('/api/ai/market-overview', async (req, res) => {
   try {
     const cached = await analyzeMarketOverview({ data: null, force: false, readOnly: true });
@@ -131,17 +138,15 @@ router.post('/api/ai/aspects', async (req, res) => {
 router.get('/api/ai/augment/:symbol', (req, res) => {
   const symbol = String(req.params.symbol || '').trim();
   if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL' });
-  const cached = readCache(symbol, '');
-  if (!cached) return res.json({ success: false, cached: false });
-  res.json({ success: true, cached: true, ...cached });
+  // [第73条] 过时效闸：90 天上限（Q1★；augment 缓存无 factAnchor 字段，锚点判据自动跳过=缺一不判）
+  return serveReadonlyCache(res, { policyKey: 'ai.augment', payload: readCache(symbol, '') });
 });
 
 router.get('/api/ai/aspects/:symbol', (req, res) => {
   const symbol = String(req.params.symbol || '').trim();
   if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL' });
-  const cached = readCache(symbol, '_aspects');
-  if (!cached) return res.json({ success: false, cached: false });
-  res.json({ success: true, cached: true, ...cached });
+  // [第73条] 过时效闸：90 天上限（Q1★，同 ai.augment 族）
+  return serveReadonlyCache(res, { policyKey: 'ai.aspects', payload: readCache(symbol, '_aspects') });
 });
 
 // 公司深度分析（CFA 统一框架 · 20260914f）：合并原「公司综合介绍/供应链与成本/主要产品&客户」三模块为单一分析
@@ -238,6 +243,9 @@ router.get('/api/ai/valuation/:symbol', async (req, res) => {
     }
     // 20260906：非专属股 GET 纯只读——仅返回有效缓存，绝不自动联网重算。
     // 20261127a（用户裁决）：补 factAnchor 门控——新财报入库后旧 AI 结论必须失效。
+    // [第73条·白名单豁免] 本接口不接 freshness 闸：它已有更强的两道门控——
+    //   ① 120 天 TTL + 财报期锚点（readValuationCache，20261127a 用户裁决产物，禁区不动）；
+    //   ② 锚点不符直接 success:false，前端回落规则卡（估值有替代内容，与文本卡语义不可移植）。
     // 为不拖慢打开速度：只有「缓存已超过 ANCHOR_PROBE_MS（30 天）」时才探测一次当前财报期
     // （探测结果按 symbol 缓存 6 小时，见 lib/ai/valuationAnchor.js）；其余情况零额外开销。
     const { readValuationCache } = require('../lib/aiAugment');
@@ -263,12 +271,21 @@ router.get('/api/ai/valuation/:symbol', async (req, res) => {
   }
 });
 // 公司深度分析：GET 纯只读（仅返回有效缓存，不自动联网）；用户点「✨ AI 联网获取」才 POST 重算
-router.get('/api/ai/company-deep/:symbol', (req, res) => {
+// [第73条] 过时效闸：90 天上限 + 财报期锚点（companyDeep 缓存自带 factAnchor）。
+//   锚点探测只在「缓存已超过 ANCHOR_PROBE_MS=30 天」时做一次（与估值 GET 同款做法，常态零开销）。
+router.get('/api/ai/company-deep/:symbol', async (req, res) => {
   const symbol = String(req.params.symbol || '').trim();
   if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL' });
   const cached = readCache(symbol, '_companyDeep');
-  if (!cached) return res.json({ success: false, cached: false });
-  res.json({ success: true, cached: true, ...cached });
+  let anchor = null;
+  const bornAt = generatedAtOf(cached);
+  if (cached && bornAt && (Date.now() - bornAt) >= ANCHOR_PROBE_MS) {
+    try {
+      const { getFactAnchor } = require('../lib/ai/valuationAnchor');
+      anchor = await getFactAnchor(symbol.replace(/^(sh|sz|bj)/i, ''));
+    } catch (e) { anchor = null; }
+  }
+  return serveReadonlyCache(res, { policyKey: 'ai.company-deep', payload: cached, anchor });
 });
 // 产品图片本地服务（仅允许白名单扩展名，防目录穿越）
 const PRODUCT_IMG_DIR = path.join(__dirname, '..', 'data', 'ai_cache', 'img');
@@ -287,9 +304,8 @@ router.post('/api/ai/research', async (req, res) => {
 router.get('/api/ai/research/:symbol', (req, res) => {
   const symbol = String(req.params.symbol || '').trim();
   if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL' });
-  const cached = readCache(symbol, '_research');
-  if (!cached) return res.json({ success: false, cached: false });
-  res.json({ success: true, cached: true, ...cached });
+  // [第73条] 过时效闸：90 天（Q1★ 慢变量）
+  return serveReadonlyCache(res, { policyKey: 'ai.research', payload: readCache(symbol, '_research') });
 });
 // 公告 · AI 联网总结（近一年增持/减持/回购/高管/立案/诉讼）
 router.post('/api/ai/announcements', async (req, res) => {
@@ -305,9 +321,8 @@ router.post('/api/ai/announcements', async (req, res) => {
 router.get('/api/ai/announcements/:symbol', (req, res) => {
   const symbol = String(req.params.symbol || '').trim();
   if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL' });
-  const cached = readCache(symbol, '_announcements');
-  if (!cached) return res.json({ success: false, cached: false });
-  res.json({ success: true, cached: true, ...cached });
+  // [第73条] 过时效闸：90 天（Q1★ 慢变量）
+  return serveReadonlyCache(res, { policyKey: 'ai.announcements', payload: readCache(symbol, '_announcements') });
 });
 // 本地事实库预热（20260903f 降费）：自选股打开时静默预下载研报/公告/概况/主营到 SQLite，
 // 后续 AI 分析走不联网模型纯推理，不产生联网搜索费用
@@ -335,9 +350,13 @@ router.post('/api/ai/earnings', async (req, res) => {
 router.get('/api/ai/earnings/:symbol', (req, res) => {
   const symbol = String(req.params.symbol || '').trim();
   if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL' });
-  const cached = readEarningsCache(symbol);
-  if (!cached) return res.json({ success: false, cached: false });
-  res.json({ success: true, cached: true, ...cached });
+  // [第73条] 过时效闸：7 天（沿用 CACHE_TTL_MS）。stale（promptVersion 不符）字段原样透传，
+  //   不升级为「无内容」——既有语义是「提示词旧了但内容仍可读」，本条只复用不改（禁区）。
+  return serveReadonlyCache(res, {
+    policyKey: 'ai.earnings',
+    payload: cached,
+    hasContent: !!(cached && (cached.summary || cached.reportPeriod)),
+  });
 });
 
 // 全卡片总结（任务卡 #028）：POST 按需生成（消耗一次额度），GET 只读缓存（打开页面不耗额度）
@@ -356,14 +375,17 @@ router.post('/api/ai/deep-summary', async (req, res) => {
 router.get('/api/ai/deep-summary/:symbol', (req, res) => {
   const symbol = String(req.params.symbol || '').trim();
   if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL' });
-  const cached = readDeepSummaryCache(symbol);
-  if (!cached) return res.json({ success: false, cached: false });
-  res.json({ success: true, cached: true, ...cached });
+  // [第73条] 过时效闸：7 天。无 summary 即无内容（原逻辑就是「没有 summary 不给」）。
+  return serveReadonlyCache(res, {
+    policyKey: 'ai.deep-summary',
+    payload: cached,
+    hasContent: !!(cached && cached.summary),
+  });
 });
 
 // [20261214c 第66条] 资金量能页「本卡总结」：两阶段（逐卡解读 → 整页整合）。
 // 只有用户打开资金量能页且无新鲜缓存时才 POST 生成；GET 只读缓存，不耗额度。
-const { analyzeCapitalCardSummary, _readCache: readCapitalCardSummaryCache } = require('../lib/ai/capitalCardSummary');
+const { analyzeCapitalCardSummary, CAPITAL_CARD_SUMMARY_VERSION, _readCache: readCapitalCardSummaryCache } = require('../lib/ai/capitalCardSummary');
 router.post('/api/ai/capital-card-summary', async (req, res) => {
   try {
     const { symbol, stockName, cards, context, force } = req.body || {};
@@ -374,12 +396,23 @@ router.post('/api/ai/capital-card-summary', async (req, res) => {
     res.status(500).json({ success: false, error: err.message });
   }
 });
+// [第73条] 本接口是事故现场（601318 旧总结冒充当日结论）：当日驱动类，跨自然日即过期 + 输入指纹叠加。
+//   ?cardsHash= 是「按当前输入精确索取」语义：传了且与缓存不符 → 无内容（hash-mismatch）；
+//   不传（常规打开）→ 有内容但标 input-changed，前端只加黄条，绝不自动重生成。
 router.get('/api/ai/capital-card-summary/:symbol', (req, res) => {
   const symbol = String(req.params.symbol || '').trim();
   if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL' });
   const cached = readCapitalCardSummaryCache(symbol);
-  if (!cached || !cached.overall) return res.json({ success: false, cached: false });
-  res.json({ success: true, cached: true, ...cached });
+  const qHash = req.query && req.query.cardsHash ? String(req.query.cardsHash) : '';
+  return serveReadonlyCache(res, {
+    policyKey: 'ai.capital-card-summary',
+    payload: cached,
+    hasContent: !!(cached && cached.overall),
+    // 旧提示词口径的结论不当最新展示（71 条同款：版本不符即弃）
+    versionOk: !cached || cached.promptVersion === CAPITAL_CARD_SUMMARY_VERSION,
+    fingerprint: qHash || null,
+    strictHash: !!qHash,
+  });
 });
 
 // ========== 东方财富「妙想」数据（股东户数 / 机构评级 / 业绩预告 / 龙虎榜 / 资讯）==========
@@ -467,9 +500,17 @@ router.get('/api/ai/industry-index/:symbol', (req, res) => {
   const lastError = (state && state.status === 'error') ? String(state.message || '') : '';
 
   // ① 只要有成功内容就优先返回（即使后台正在刷新、或上次刷新失败）——彻底消除"打开页面内容消失"
+  // [第73条] 有内容分支过时效闸：1 天（跨自然日即过期，指数点位时效性强）。
+  //   extra 显式带 status='done'/hasContent=true：前端按 status 渲染，不靠 success 判有无内容。
   if (cached && cached.status === 'done') {
-    return res.json({ success: true, cached: true, hasContent: true, status: 'done', refreshing: running, lastError, ...cached });
+    return serveReadonlyCache(res, {
+      policyKey: 'ai.industry-index',
+      payload: cached,
+      extra: { hasContent: true, status: 'done', refreshing: running, lastError },
+    });
   }
+  // ②–④ 是「无内容」态（后台生成中 / 上次失败 / 从未生成），本就没有可冒充最新结论的旧内容，
+  //   保留既有 status 契约不动（前端轮询依赖 status），故不过 freshness 闸。
   // ② 无内容 + 正在后台生成
   if (running) {
     return res.json({ success: true, cached: false, hasContent: false, status: 'running', startedAt: state.startedAt });

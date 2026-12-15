@@ -27,8 +27,8 @@ _总计 221 处空 catch；其中路由处理内 🔴 3 处（最高优先级）
 - L3846  🟡 其他
 
 ### routes\aiRoutes.js（空 catch 2 处）
-- L196  🟡 其他
-- L236  🟡 其他
+- L201  🟡 其他
+- L241  🟡 其他
 
 ### routes\docsRoutes.js（空 catch 3 处）
 - L106  🟡 其他
@@ -51,9 +51,9 @@ _总计 221 处空 catch；其中路由处理内 🔴 3 处（最高优先级）
 - L448  🟡 其他
 
 ### lib\ai\config.js（空 catch 3 处）
-- L105  🟡 其他
-- L208  🟡 其他
-- L285  🟡 其他
+- L110  🟡 其他
+- L213  🟡 其他
+- L290  🟡 其他
 
 ### lib\ai\earnings.js（空 catch 3 处）
 - L678  🟡 其他

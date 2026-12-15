@@ -1922,7 +1922,13 @@ const DeepCharts = {
     const dateStr = ai.date ? new Date(ai.date).toISOString().slice(0, 10) : '';
     const paras = String(ai.summary).split(/\r?\n/).filter(l => l.trim())
       .map(l => '<p>' + this._earningsHighlight(this.escapeHtml(l.trim())) + '</p>').join('');
-    const flags = (ai.stale ? ' · 提示词已更新' : '') + (ai.expired ? ' · 已超7天' : '');
+    // [第73条 W6] 新旧时效显示合流：旧写法「已超7天」与其它卡的黄条/角标口径不一致，改为统一口径——
+    //   过期就写「旧结论（生成于 X 日）」，并明示不会自动重新生成；stale（提示词已更新）原样保留。
+    const expiredAsOf = (ai.freshness && ai.freshness.asOf)
+      ? String(ai.freshness.asOf).slice(0, 10)
+      : (ai.date ? new Date(ai.date).toISOString().slice(0, 10) : '未知时间');
+    const flags = (ai.stale ? ' · 提示词已更新' : '')
+      + (ai.expired ? ' · ⚠️ 旧结论（生成于 ' + expiredAsOf + '，不会自动重新生成）' : '');
     el.innerHTML = `<div class="mx-summary">${paras}</div>
       <div class="ai-holder-foot"><span class="ai-holder-date">${dateStr}${ai.model ? ' · ' + this.escapeHtml(ai.model) : ''}${flags}</span>
       <button class="ai-trigger-btn" id="deepSummaryBtn" type="button">重新生成</button></div>`;
