@@ -401,7 +401,7 @@ try {
   {
     ok(FEED.FEED_SCHEMA_VERSION === 'feed-1', "FEED_SCHEMA_VERSION = 'feed-1'");
     ok(FEED.decisionFeedOf('601318').schemaVersion === 'feed-1', '返回体 schemaVersion = feed-1');
-    ok(typeof G2.G2_DECISION_SCHEMA_VERSION === 'string' && G2.G2_DECISION_SCHEMA_VERSION === '20261215-b', 'G2 口径号 = 20261215-b');
+    ok(typeof G2.G2_DECISION_SCHEMA_VERSION === 'string' && G2.G2_DECISION_SCHEMA_VERSION === '20261215-c', 'G2 口径号 = 20261215-c');
     ok(typeof G2.FEED_SCHEMA_VERSION === 'undefined', 'G2 不新增 FEED_SCHEMA_VERSION 导出（导出面不变）');
     ok(G2.VERSION === 'r55-v1', 'G2.VERSION 仍 r55-v1');
     const weird = [undefined, null, {}, [], 0, NaN, '   ', 'sh', '６０１３１８'];
@@ -423,6 +423,80 @@ try {
     writeFix('T000091', f91);
     const r91 = FEED.decisionFeedOf('T000091');
     ok(r91.ageDays === 91 && r91.expired === true, '91 天 → 过期');
+  }
+
+  // ---------------------------------------------------------------- G27
+  // [第71条 B5] val.peers 四态矩阵 / 分数零变动 / 改名一致（13-任务卡 §三 断言 (a)–(g)）
+  console.log('\n[G27 PE 行业均值四态（第71条）]');
+  {
+    function peersPoint(g) {
+      var out = null;
+      (g.items || []).forEach(function (it) {
+        (it.points || []).forEach(function (p) { if (p.key === 'val.peers') out = p; });
+      });
+      return out;
+    }
+    function feedWith(verdict) {
+      return {
+        ok: true, expired: false, asOf: dayOffset(0), source: 'manual',
+        points: { 'val.peers': { verdict: verdict, confidence: 'mid', sourceUrl: 'https://example.com/peers' } }
+      };
+    }
+    var CONC = /估值偏低|估值偏高|利好|利空|偏贵|便宜/;
+
+    // (a) 内部有值 + 个股 pe 有效 → 不得出现「等外部供料」
+    var gA = G2.judge({ ext: { pe: 6.25, industryPe: 15.93, industryName: '证券Ⅱ' } });
+    var pA = peersPoint(gA);
+    ok(pA && pA.note.indexOf('等外部供料') === -1 && pA.note.indexOf('PE 6.25 倍') >= 0,
+      '(a) 内部行业均值有值 → 正常渲染不回落原文案（实测 ' + (pA && pA.note) + '）');
+
+    // (b) 分数零变动：无供料基线 vs 内部有值 vs 外部有值，逐位相同（Trae 附 R2 双情形）
+    var bBase = G2.judge({ ext: {} });
+    var bIn = G2.judge({ ext: { pe: 6.25, industryPe: 15.93 } });
+    var bEx = G2.judge({ ext: { pe: 6.25, feed: feedWith('18.30') } });
+    ok(bBase.score === bIn.score && bBase.judged === bIn.judged && bBase.total === bIn.total
+      && bBase.score === bEx.score && bBase.judged === bEx.judged && bBase.total === bEx.total,
+      '(b) score/judged/total 逐位相同（内部 ' + bIn.score + '/' + bIn.judged + '/' + bIn.total
+      + '，外部 ' + bEx.score + '/' + bEx.judged + '/' + bEx.total + '，基线 ' + bBase.score + '/' + bBase.judged + '/' + bBase.total + '）');
+
+    // (c) industryPe null → 回落原文案
+    var pC = peersPoint(G2.judge({ ext: { pe: 6.25, industryPe: null } }));
+    ok(!!pC && pC.note.indexOf('等外部供料') >= 0, '(c) industryPe null → 回落原文案');
+
+    // (d) industryPe 非数 / 0 / 负 → 回落原文案
+    var dOk = ['abc', 0, -1.2].every(function (v) {
+      var p = peersPoint(G2.judge({ ext: { pe: 6.25, industryPe: v } }));
+      return !!p && p.note.indexOf('等外部供料') >= 0;
+    });
+    ok(dOk, '(d) industryPe 非数/0/负 → 回落原文案');
+
+    // (e) 个股 pe null / ≤0 → 回落原文案（即便 industryPe 有值；M1/W1）
+    var eOk = [null, 0, -8.2].every(function (v) {
+      var p = peersPoint(G2.judge({ ext: { pe: v, industryPe: 15.93 } }));
+      return !!p && p.note.indexOf('等外部供料') >= 0;
+    });
+    ok(eOk, '(e) 个股 pe null/≤0 → 回落原文案（即使行业均值有值）');
+
+    // (f) 持平带 [0.95,1.05] → 「接近行业均值」，不渲染「相对低 1.0×」
+    var pF = peersPoint(G2.judge({ ext: { pe: 15.93, industryPe: 16.20 } }));
+    ok(!!pF && pF.note.indexOf('接近行业均值') >= 0 && pF.note.indexOf('相对低 1.') === -1,
+      '(f) ratio∈[0.95,1.05] → 接近行业均值（实测 ' + (pF && pF.note) + '）');
+
+    // (g) POINT_MAP label 与页面显示名双向一致
+    ok(FEED.POINT_MAP['val.peers'].label === pA.label && pA.label === 'PE 行业均值',
+      '(g) POINT_MAP label = 页面显示名 = PE 行业均值（实测 '
+      + FEED.POINT_MAP['val.peers'].label + ' / ' + pA.label + '）');
+
+    // 附检 1（B8）：文案禁写结论词
+    var pBoth = peersPoint(G2.judge({ ext: { pe: 6.25, industryPe: 15.93, feed: feedWith('18.30') } }));
+    ok(!CONC.test(pA.note) && !CONC.test(pBoth.note),
+      'B8 文案不含「估值偏低/利好/偏贵/利空」类结论词');
+
+    // 附检 2（态 1）：外部同行均值优先 + 内部尾注 + ratio 2.93（图二口径 18.30/6.25）
+    ok(pBoth.note.indexOf('同行均值 18.30') >= 0
+      && pBoth.note.indexOf('东财行业均值 15.93') >= 0
+      && pBoth.note.indexOf('相对低 2.93') >= 0,
+      '态 1 外部优先 + 内部尾注 + ratio 2.93（实测 ' + pBoth.note + '）');
   }
 
 } finally {

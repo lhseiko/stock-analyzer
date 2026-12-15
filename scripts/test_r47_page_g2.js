@@ -173,7 +173,7 @@ function ok(cond, name) { results.push({ name, pass: !!cond }); if (!cond) conso
     '折叠默认态（标题行）不含方法论框架词：渗透率 / 护城河 / 商业模式 / 资本开支');
   ok(!/<div class="sd-g2-row">[\s\S]{0,80}(低廉|深度分析页)/.test(html), '标题行不塞长解释（80 字内无额外长句）');
   ok(/sd-g2-meth/.test(html) && /判定口径（G2，代码级）/.test(html), '段② 口径长行仍在，且已收进默认收起的 sd-g2-meth 折叠');
-  ok(/口径 20261215-b/.test(html), '页面脚注带口径角标「口径 20261215-b」');
+  ok(/口径 20261215-c/.test(html), '页面脚注带口径角标「口径 20261215-c」');
 
   console.log('\n[A11 ⑥ 参考锚点块（AC6）]');
   ok(/sd-g2-anchor/.test(html), '段③ 内有 ⑥ 参考锚点折叠块');

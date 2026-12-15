@@ -538,7 +538,13 @@
       support: supPick,
       prosperityDrivers: (prosperityDetail && Array.isArray(prosperityDetail.drivers)) ? prosperityDetail.drivers : null,
       entryAnchor: null,   // 段③ 算好后回填，⑥ 块只读不算
-      // [第70条 S3-D] 外部供料：只新增这一个键（现有 20 键一个不动）；缺省 null，G2 侧按空值兜
+      // [第71条 S1] 内部行业均值：只读 ana.comparison（server.js:1169 顶层直出，无白名单裁剪）
+      //   缺省 null，G2 侧按「态 0 有效性闸」兜；industryName 目前是「证券Ⅱ」这类二级板块名
+      industryPe: (ana && ana.comparison && ana.comparison.industryAvg) ? num(ana.comparison.industryAvg.pe) : null,
+      industryName: (ana && ana.comparison && ana.comparison.industryName) ? String(ana.comparison.industryName) : null,
+      // [第70条 S3-D] 外部供料：缺省 null，G2 侧按空值兜
+      // [第71条 S1] 键数登记更正（M2/W5）：本对象实测 24 键（加 feed 后 22 + 本批 2）；
+      //   旧注释「现有 20 键」早于 entryAnchor 计数，别再照抄注释数
       feed: ex.feed || null
     };
     var g2Input = {

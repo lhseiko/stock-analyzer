@@ -53,7 +53,9 @@
   // [第69条 S1] 判定口径版本号：改「计分点身份 / 聚合规则 / 折叠模板」= 改口径，必须升这里。
   //   与 APP_VERSION（服务+页面缓存戳）、DECISION_SCHEMA_VERSION（决策链）三个版本号互不同步。
   // [第70条] 升 a→b：feed 点折叠模板从「恒 FEED_TEXT」变为「有供料值时显示值 + 日期 + 来源」。
-  var G2_DECISION_SCHEMA_VERSION = '20261215-b';
+  // [第71条] 升 b→c：val.peers 由「恒等外部供料」改为四态（外部同行均值 / 内部东财行业均值 / 双双无效回落），
+  //   显示名改「PE 行业均值」；折叠模板本身未变，改的是取值来源与文案口径。
+  var G2_DECISION_SCHEMA_VERSION = '20261215-c';
 
   // 三套枚举：逐字锚定既有模块，改这里=改口径，必须同步升 DECISION_SCHEMA_VERSION
   // [第53条] sameday 仅保留导出（其它模块口径），G2 判定不再读取
@@ -287,6 +289,58 @@
 
     var items = [];
 
+    // ---------------------------------------------------------------- [第71条 S1] PE 行业均值·四态显示矩阵
+    // 07 §三 3.1（显示矩阵）/ 3.2（算术公式钉死）/ 3.3（来源标签随数据源切换）/ 3.4（内部兜底不连坐 feed）。
+    // 定位：本点 role 仍是 'feed'、verdict 恒 null —— 不参与聚合、不进分母，分数零变动（§三 3.5）。
+    var PEERS_LABEL = 'PE 行业均值';
+    var PEERS_NOFEED = PEERS_LABEL + '：' + FEED_TEXT;
+
+    /** 有效正数才返回数值；null/非数/0/负 一律 null（态 0 有效性闸用，M1/W1） */
+    function peersPos(v) {
+      var n = numOf(v);
+      return (n == null || n <= 0) ? null : n;
+    }
+
+    /** 外部文案里抠第一个正数（抠不到返回 null，绝不替外部编数） */
+    function peersNumIn(text) {
+      var m = String(text == null ? '' : text).match(/-?\d+(?:\.\d+)?/);
+      return m ? peersPos(parseFloat(m[0])) : null;
+    }
+
+    /** 相对倍数：ratio = 行业均值 ÷ 个股 PE；持平带 [0.95,1.05] → 「接近行业均值」（§三 3.2，禁写「相对低 1.01×」）*/
+    function peersRelText(pe, avg) {
+      var ratio = avg / pe;
+      if (ratio >= 0.95 && ratio <= 1.05) return '接近行业均值';
+      return (pe < avg ? '相对低 ' : '相对高 ') + fmt2(ratio) + '×（约 ' + (pe / avg * 100).toFixed(0) + '%）';
+    }
+
+    /** val.peers 四态：态 0 闸 → 态 1/3 外部优先 → 态 2 内部兜底 → 原文案 */
+    function mkPeersPoint() {
+      var pe = peersPos(ext.pe);           // 个股 PE（g2Ext.pe ← fundamental.metrics.pe）
+      var avgIn = peersPos(ext.industryPe); // 内部东财行业均值（g2Ext.industryPe ← analysis.comparison）
+      var pEx = feedPointOf('val.peers');   // 外部同行样本（可能 null / 过期不连坐内部）
+      var exText = pEx ? pEx.verdict : '';
+      // 态 0：个股 PE 无效，或内外均值全无 → 原文案。优先级最高，禁渲染「PE -8.20 vs 15.93」
+      if (pe == null || (avgIn == null && !pEx)) {
+        return mkPoint('val.peers', PEERS_LABEL, 'feed', null, PEERS_NOFEED, '需外部供料');
+      }
+      // 态 1 / 3：外部优先（同行样本），内部有值则作尾注（不并列两行）
+      if (pEx) {
+        var exNum = peersNumIn(exText);
+        var noteEx = 'PE ' + fmt2(pe) + ' 倍 · 同行均值 ' + exText;
+        if (exNum != null) noteEx += ' · ' + peersRelText(pe, exNum);
+        noteEx += '（外部供料' + (feedAsOf ? ' · ' + feedAsOf : '') + '）';
+        if (avgIn != null) noteEx += ' · 东财行业均值 ' + fmt2(avgIn);
+        return mkPoint('val.peers', PEERS_LABEL, 'feed', null, noteEx, '外部供料 · 未经本系统核验', {
+          value: exText, asOf: feedAsOf, source: feedSource, url: pEx.sourceUrl || ''
+        });
+      }
+      // 态 2：内部有值、外部无 —— 只搬算术，不写任何结论词（§三 3.6）
+      var noteIn = 'PE ' + fmt2(pe) + ' 倍 · 行业均值 ' + fmt2(avgIn) + ' 倍（东财行业估值）· ' + peersRelText(pe, avgIn);
+      return mkPoint('val.peers', PEERS_LABEL, 'feed', null, noteIn, 'analysis · comparison.industryAvg（东财行业均值）');
+    }
+
+
     // ① 估值：位置法优先（第55条）→ 词表兜底 → 不可判。位置法解决「评级词被覆盖成买入/卖出导致整项作废」。
     var vpos = valuationByPosition(i.fairValueLow, i.fairValueHigh, i.currentPrice);
     var vPoints = [];
@@ -347,8 +401,9 @@
     } else {
       vPoints.push(mkPoint('val.dcf', 'DCF 保守锚', 'explain', null, 'DCF 明细未取到', 'deep-analysis · sections.dcf'));
     }
-    // 供料点：同行比较、增速修正（第70条起接 data/feed/decision/<symbol>.json；无值/过期一律回落原句）
-    vPoints.push(mkFeedPoint('val.peers', 'PE 同行比较', 'PE 同行比较：' + FEED_TEXT));
+    // 供料点：PE 行业均值（[第71条] 内部东财行业均值兜底）、增速修正
+    //   （第70条起接 data/feed/decision/<symbol>.json；无值/过期一律回落原句）
+    vPoints.push(mkPeersPoint());
     vPoints.push(mkFeedPoint('val.revise', '增速修正 / PEG 陷阱', '增速修正 / PEG 陷阱：' + FEED_TEXT));
     items.push(mkItem('①', 'valuation', '估值', vPoints, vNote, vSource));
 
