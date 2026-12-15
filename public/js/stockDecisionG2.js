@@ -55,7 +55,9 @@
   // [第70条] 升 a→b：feed 点折叠模板从「恒 FEED_TEXT」变为「有供料值时显示值 + 日期 + 来源」。
   // [第71条] 升 b→c：val.peers 由「恒等外部供料」改为四态（外部同行均值 / 内部东财行业均值 / 双双无效回落），
   //   显示名改「PE 行业均值」；折叠模板本身未变，改的是取值来源与文案口径。
-  var G2_DECISION_SCHEMA_VERSION = '20261215-c';
+  // [第72条] 升 c→d：tech.pattern 由「恒等外部供料（role=feed）」改为内部现成数据四态对拍，
+  //   role 静态改 'explain'（不进聚合分母，分数零变动）；两指标方向冲突不仲裁，走态 2'。
+  var G2_DECISION_SCHEMA_VERSION = '20261215-d';
 
   // 三套枚举：逐字锚定既有模块，改这里=改口径，必须同步升 DECISION_SCHEMA_VERSION
   // [第53条] sameday 仅保留导出（其它模块口径），G2 判定不再读取
@@ -149,7 +151,7 @@
    * [第70条 N7] feed 点另挂三个展示字段（feedValue / feedAsOf / feedSource）：
    *   **供料值绝不写进 verdict**（verdict 只收 ±1/0/null，口径不破）。
    */
-  function mkPoint(key, label, role, verdict, note, source, feedMeta) {
+  function mkPoint(key, label, role, verdict, note, source, feedMeta, title) {
     var fm = feedMeta || null;
     return {
       key: key, label: label, role: role,
@@ -159,7 +161,9 @@
       feedValue: (fm && fm.value != null) ? String(fm.value) : null,
       feedAsOf: (fm && fm.asOf) ? String(fm.asOf) : '',
       feedSource: (fm && fm.source) ? String(fm.source) : '',
-      feedUrl: (fm && fm.url) ? String(fm.url) : ''
+      feedUrl: (fm && fm.url) ? String(fm.url) : '',
+      // [第74条 S3] 悬停解释（只加属性不占版面）；缺省空串 → 渲染层不输出 title 属性
+      title: title == null ? '' : String(title)
     };
   }
 
@@ -340,6 +344,108 @@
       return mkPoint('val.peers', PEERS_LABEL, 'feed', null, noteIn, 'analysis · comparison.industryAvg（东财行业均值）');
     }
 
+    // ================= [第72条 20261215-d] 形态识别 × 多指标金叉对拍 =================
+    // 定位：④ 技术面第 6 点由「恒等外部供料（role=feed）」改为内部现成数据四态对拍。
+    // 取数（全部只读现成字段，不新增请求、不新增计算）：
+    //   形态 ← price-action · shortTerm.pattern（实指 capitalFlow.computeVolumeIndicators 的
+    //          breakout.pattern，capitalFlow.js:700-706 四值；「（近20日）」是判定窗口说明，源值不带）
+    //   指标 ← analysis · technical.signals.macdSignal / kdjSignal（analysis.js:443-467）
+    // **方向取自源模块 trendScore 的符号，本处不自行解释**（下表即全部映射，禁临时加同义词）。
+    // role 恒 'explain'（静态，不随输入变）：不进 aggregatePoints 分母，分数零变动。
+    var PATTERN_TITLE = '形态识别与多指标金叉对拍';
+    var PATTERN_SRC = 'price-action · shortTerm.pattern + analysis · technical.signals';
+    var PATTERN_SIGN = { '放量突破前高': 1, '放量跌破前低': -1, '缩量新高': -1, '无显著形态': 0 };
+    var MACD_SIGN = { '金叉': 1, '多头': 1, '死叉': -1, '空头': -1, '中性': 0 };
+    var KDJ_SIGN = { '偏多': 1, '超卖': 1, '偏空': -1, '超买': -1, '中性': 0 };
+    // 三个非零形态枚举统一带「（近20日）」；「无显著形态」不加（它是结论，不是窗口描述）
+    var PATTERN_20D = { '放量突破前高': 1, '放量跌破前低': 1, '缩量新高': 1 };
+
+    function patternTextOf(raw) {
+      var s = String(raw);
+      return PATTERN_20D[s] ? (s + '（近20日）') : s;
+    }
+    /** 符号查表：不在表内返回 null（= 取值不在枚举内，绝不静默降级为 0） */
+    function signOf(map, raw) {
+      var v = map[String(raw)];
+      return (v == null) ? null : v;
+    }
+    /**
+     * 关系词（07 §三 3.2，2026-12-15 用户裁定后修正）：只说事实，不写「另一侧未给出方向」这类含糊话。
+     *   同向（共振）/ 方向相反（不写「背离」）/ 形态为中性，仅指标给出方向 / 指标为中性，仅形态给出方向 / 均为中性，无共振
+     */
+    function relTextOf(p, s) {
+      if (p === 0 && s === 0) return '形态与指标均为中性，无共振';
+      if (p === 0) return '形态为中性，仅指标给出方向';
+      if (s === 0) return '指标为中性，仅形态给出方向';
+      return (p === s) ? '同向（共振）' : '方向相反';
+    }
+
+    /**
+     * tech.pattern 四态 + 态 2'（07 §三 3.1）：
+     *   态 0  两侧全缺 → 逐字回落 FEED_TEXT（与其余 9 个 feed 点同一文案）；
+     *   态 1  形态 + 指标方向齐 → 对拍关系词；
+     *   态 2  只有一侧 → 缺的一侧写「无法对拍」；形态侧缺=「形态数据未取到」，
+     *         与源模块的「无显著形态」（明确结论）严格区分，禁互相退化；
+     *   态 2' 两指标方向相反 → 「指标内部方向不一致，无法对拍」，不仲裁、不给方向词。
+     */
+    function mkPatternPoint() {
+      var rawP = (ext.pattern == null) ? '' : String(ext.pattern);
+      var rawM = (ext.macdSignal == null) ? '' : String(ext.macdSignal);
+      var rawK = (ext.kdjSignal == null) ? '' : String(ext.kdjSignal);
+      var pHas = !!rawP;
+      var mHas = !!rawM;
+      var kHas = !!rawK;
+
+      // 态 0：全缺 → 原文案逐字（页面「等外部供料，未取到」字样因此点保留）
+      if (!pHas && !mHas && !kHas) {
+        return mkPoint('tech.pattern', PATTERN_TITLE, 'explain', null,
+          PATTERN_TITLE + '：' + FEED_TEXT, '需外部供料');
+      }
+
+      var pTxt = pHas ? patternTextOf(rawP) : '形态数据未取到';
+      var idxTxt = [mHas ? ('MACD ' + rawM) : '', kHas ? ('KDJ ' + rawK) : '']
+        .filter(function (x) { return !!x; }).join(' / ');
+
+      // 态 3：形态侧缺（指标有值也不冒充形态结论）
+      if (!pHas) {
+        var mS3 = mHas ? signOf(MACD_SIGN, rawM) : null;
+        var kS3 = kHas ? signOf(KDJ_SIGN, rawK) : null;
+        if (mS3 !== null && kS3 !== null && mS3 !== 0 && kS3 !== 0 && mS3 !== kS3) {
+          return mkPoint('tech.pattern', PATTERN_TITLE, 'explain', null,
+            PATTERN_TITLE + '：形态数据未取到；指标：' + idxTxt + ' → 指标内部方向不一致，无法对拍', PATTERN_SRC);
+        }
+        return mkPoint('tech.pattern', PATTERN_TITLE, 'explain', null,
+          PATTERN_TITLE + '：形态数据未取到；指标：' + (idxTxt || '未取到') + ' → 缺形态侧，无法对拍', PATTERN_SRC);
+      }
+
+      // 态 2（形态有、指标侧不齐，含全缺）：不臆测方向
+      if (!mHas || !kHas) {
+        var missTxt = (!mHas && !kHas) ? 'MACD / KDJ 均未取到' : ((mHas ? 'KDJ' : 'MACD') + ' 未取到');
+        return mkPoint('tech.pattern', PATTERN_TITLE, 'explain', null,
+          PATTERN_TITLE + '：形态：' + pTxt + '；指标：' + (idxTxt ? (idxTxt + '，' + missTxt) : missTxt)
+            + ' → 缺指标侧方向，无法对拍', PATTERN_SRC);
+      }
+
+      // 态 2'：两指标方向相反 → 不仲裁
+      var mS = signOf(MACD_SIGN, rawM);
+      var kS = signOf(KDJ_SIGN, rawK);
+      if (mS !== null && kS !== null && mS !== 0 && kS !== 0 && mS !== kS) {
+        return mkPoint('tech.pattern', PATTERN_TITLE, 'explain', null,
+          PATTERN_TITLE + '：形态：' + pTxt + '；指标：' + idxTxt + ' → 指标内部方向不一致，无法对拍', PATTERN_SRC);
+      }
+
+      // 态 1：指标侧聚合（同号取号，中性不参与方向）+ 与形态对拍
+      var pS = signOf(PATTERN_SIGN, rawP);
+      var iS = (mS !== null && mS !== 0) ? mS : kS;
+      if (pS === null || iS === null) {
+        return mkPoint('tech.pattern', PATTERN_TITLE, 'explain', null,
+          PATTERN_TITLE + '：形态：' + pTxt + '；指标：' + idxTxt + ' → 取值不在枚举内，无法对拍', PATTERN_SRC);
+      }
+      return mkPoint('tech.pattern', PATTERN_TITLE, 'explain', null,
+        PATTERN_TITLE + '：形态：' + pTxt + '；指标：' + idxTxt + ' → ' + relTextOf(pS, iS), PATTERN_SRC);
+    }
+    // ================= [第72条 结束] =================
+
 
     // ① 估值：位置法优先（第55条）→ 词表兜底 → 不可判。位置法解决「评级词被覆盖成买入/卖出导致整项作废」。
     var vpos = valuationByPosition(i.fairValueLow, i.fairValueHigh, i.currentPrice);
@@ -347,10 +453,21 @@
     var vScoreVerdict = null;
     var vNote;
     var vSource;
+    var vTitle = '';   // [第74条 S3] 悬停解释，只在位置法分支填
     if (vpos) {
       vScoreVerdict = vpos.score;
-      vNote = vpos.note;
-      vSource = 'deep-analysis · fairValueRange/currentPrice（位置法）';
+      // [第74条 S2] 主标签改「数据时点」，不再把快照价说成「现价」（07 v1.2 A-2 / W1）：
+      //   插入位置＝数值之后、「位于/低于/高于」之前；数字后的空格原样保留 → 恰好一个空格接关系词。
+      //   「收盘价」措辞前提：priceAsOf 早于今日；若生成发生在交易日盘中且 dataTime 就是当日，该价并非收盘价，
+      //   但此处仍按数据日标注（不猜盘中/收盘，只报「该价属于哪一天」）。
+      var asOfTxt = i.priceAsOf ? (String(i.priceAsOf).slice(5) + ' 收盘价') : '数据时点未取到';
+      vNote = vpos.note.replace(/^现价 ([\d.]+)/, '深析快照价 $1（' + asOfTxt + '）');
+      // [第74条 R2] 时点不进来源串（只在主标签出现一次）；但必须保留「位置法」字样——
+      //   test_r55_val_position 有「source 标注位置法，便于追溯与词表路径区分」的守卫断言（R2 的边界）
+      vSource = 'deep-analysis · 深析快照价（位置法，非实时）';
+      // 口径理由 + 生成时刻（生成时刻只此一处，不进主标签）
+      vTitle = '判定与综合估值卡同源（第 55 条 S2），故用深析快照价'
+        + (i.genAt ? ('；生成于 ' + i.genAt) : '');
     } else if (!rating) {
       vNote = '深度分析未就绪';
       vSource = 'deep-analysis · overallRating';
@@ -362,7 +479,7 @@
       vNote = '取值不在枚举内：' + rating;
       vSource = 'deep-analysis · overallRating';
     }
-    vPoints.push(mkPoint('val.pos', '现价 vs 合理区间（位置法）', 'score', vScoreVerdict, vNote, vSource));
+    vPoints.push(mkPoint('val.pos', '现价 vs 合理区间（位置法）', 'score', vScoreVerdict, vNote, vSource, null, vTitle));
     // 解释点：PE 历史区间带（区间带描述，不发明分位百分数）
     if (numOf(ext.pe) != null) {
       var peBand = bandOf(ext.pe, ext.peStats);
@@ -545,8 +662,8 @@
     } else {
       tPoints.push(mkPoint('tech.break', '放量跌破支撑', 'explain', null, '量比未取到，无法判', 'price-action · shortTerm'));
     }
-    tPoints.push(mkPoint('tech.pattern', '形态识别与多指标金叉对拍', 'feed', null,
-      '形态识别与多指标金叉对拍：' + FEED_TEXT, '需外部供料'));
+    // [第72条] 原「恒等外部供料（role=feed）」→ 内部现成数据四态对拍（role 恒 explain，不进聚合分母）
+    tPoints.push(mkPatternPoint());
     items.push(mkItem('④', 'tech', '技术面', tPoints, tNote, 'price-action · data.longTerm.verdict'));
 
     // ⑤ 长期走势（[第52条 S6-c] 三态分开说：计算中 / 未取到（数据不足）/ 未就绪）
@@ -759,7 +876,7 @@
       return '<div class="sd-g2-ptline">'
         + '<span class="sd-g2-ptv ' + m.cls + '">' + esc(m.text) + '</span>'
         + '<span class="sd-g2-ptl">' + esc(p.label) + '：</span>'
-        + '<span class="sd-g2-ptn">' + esc(p.note) + '</span>'
+        + '<span class="sd-g2-ptn"' + (p.title ? ' title="' + esc(p.title) + '"' : '') + '>' + esc(p.note) + '</span>'
         + (p.source ? '<span class="sd-g2-ptsrc">' + esc(p.source) + '</span>' : '')
         + feedMetaHtml(p)
         + '</div>';

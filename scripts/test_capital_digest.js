@@ -274,7 +274,7 @@ console.log('\n=== A8 前端静态断言 ===');
 
   // 版本锚点
   const hr = read('routes/healthRoutes.js');
-  ok(/APP_VERSION = '20261214d'/.test(hr), 'healthRoutes APP_VERSION 已升 20261214d');
+  ok(/APP_VERSION = '20261215a'/.test(hr), 'healthRoutes APP_VERSION 已升 20261215a');
   ok(!/20261211k/.test(read('public/index.html')), 'index.html 资源戳已同步 20261214d（无残留旧戳）');
 }
 

@@ -195,7 +195,7 @@ console.log('\n[用例10 单点等价性：仅某一条可判时，项分必须�
 
 console.log('\n[用例10b 口径版本号（第69条 S1 / AC7）]');
 {
-  ok(G2.G2_DECISION_SCHEMA_VERSION === '20261215-c', 'G2 导出口径版本号 20261215-c');
+  ok(G2.G2_DECISION_SCHEMA_VERSION === '20261215-d', 'G2 导出口径版本号 20261215-d');
   ok(G2.VERSION === 'r55-v1', 'G2.VERSION 仍 r55-v1（4 支守卫硬断言；本条不动它，只新增口径版本号）');
   ok(typeof G2.aggregatePoints === 'function' && typeof G2.buildAnchorBlock === 'function', '新增函数已导出（聚合 / 锚点块）');
   ok(G2.FEED_TEXT === '等外部供料，未取到', '缺口文案常量逐字一致（不许改成 0 / 估算）');

@@ -542,17 +542,38 @@
       //   缺省 null，G2 侧按「态 0 有效性闸」兜；industryName 目前是「证券Ⅱ」这类二级板块名
       industryPe: (ana && ana.comparison && ana.comparison.industryAvg) ? num(ana.comparison.industryAvg.pe) : null,
       industryName: (ana && ana.comparison && ana.comparison.industryName) ? String(ana.comparison.industryName) : null,
+      // [第72条 S1] 形态 × 指标对拍原料（只读现成字段，不新增请求、不新增计算）：
+      //   pattern ← price-action · shortTerm.pattern（capitalFlow breakout.pattern 四值，含「无显著形态」结论）
+      //   macdSignal / kdjSignal ← analysis · technical.signals（analysis.js:514-519）
+      pattern: (paST && paST.pattern != null) ? String(paST.pattern) : null,
+      macdSignal: (ana && ana.technical && ana.technical.signals && ana.technical.signals.macdSignal != null)
+        ? String(ana.technical.signals.macdSignal) : null,
+      kdjSignal: (ana && ana.technical && ana.technical.signals && ana.technical.signals.kdjSignal != null)
+        ? String(ana.technical.signals.kdjSignal) : null,
       // [第70条 S3-D] 外部供料：缺省 null，G2 侧按空值兜
       // [第71条 S1] 键数登记更正（M2/W5）：本对象实测 24 键（加 feed 后 22 + 本批 2）；
       //   旧注释「现有 20 键」早于 entryAnchor 计数，别再照抄注释数
+      // [第72条 S1] 再 +3 键（pattern / macdSignal / kdjSignal）→ 本对象实测 27 键（含 feed）
       feed: ex.feed || null
     };
+    // [第74条 S1] 数据时点与生成时刻分开取（07 v1.2 A-1 / W1）：
+    //   priceAsOf = 该价所属的行情日（sections.quoteRules.latest.price.dataTime → '2026-12-14'），进主标签；
+    //   genAt     = 本次计算生成时刻（fmtTime(timestamp) → '12-15 00:51'），只进 title。
+    //   **禁止** priceAsOf 取 timestamp / cachedAt / deepTime——那三个是生成/落盘时刻，
+    //   会把 12-14 的收盘价说成 12-15 的价，A 档目的只达成一半（W1 指出的错位）。
+    var deepQr = (deep && deep.sections && deep.sections.quoteRules) ? deep.sections.quoteRules : null;
+    var deepDataTime = (deepQr && deepQr.latest && deepQr.latest.price) ? deepQr.latest.price.dataTime : null;
+    var deepGenAt = deep ? fmtTime(deep.timestamp) : null;
+
     var g2Input = {
       rating: rating,
       // [第55条] ① 位置法（区间与现价都来自 deep-analysis 原始字段）
       fairValueLow: (range && range.length >= 2) ? num(range[0]) : null,
       fairValueHigh: (range && range.length >= 2) ? num(range[1]) : null,
       currentPrice: valPrice,
+      // [第74条 S1] 只加到 g2Input 顶层；**不得**放进 ext（第72条 27 键守卫基线，加键必红）
+      priceAsOf: deepDataTime,
+      genAt: deepGenAt,
       fundamentalScore: anaScore,
       techVerdict: techVerdict,
       prosperityTone: prosperityTone,

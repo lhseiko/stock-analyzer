@@ -87,6 +87,36 @@ for (const f of htmls) {
   }
 }
 
+// ---- 4b. [第74条] 其它服务端模块的同名版本常量：routes/*.js、lib/*.js ----
+// 起因：routes/healthRoutes.js:22 另有一份 `const APP_VERSION`（与 server.js 同值），
+//   旧脚本只改 server.js / public/*.html / scripts/test_*.js，漏了它 →
+//   test_r47_wiring「healthRoutes.js 与 server.js 同版本」、test_capital_card_summary「S8 server.js 版本」、
+//   test_capital_digest「healthRoutes APP_VERSION 已升」三条守卫同时红（73 条同类盲区的又一实例）。
+// 只认白名单里的常量名，不碰 SCHEMA_VERSION 等其它版本常量。
+// WATCH_VERSION：lib/marketEmotionWatch.js 自带注释「随 APP_VERSION 同步（观察层守卫断言两者必须一致）」。
+const SYNCED_VER_CONSTS = ['APP_VERSION', 'WATCH_VERSION'];
+for (const d of ['routes', 'lib']) {
+  const dir = path.join(ROOT, d);
+  if (!fs.existsSync(dir)) continue;
+  for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.js'))) {
+    const p = path.join(dir, f);
+    const src = read(p);
+    let out = src;
+    for (const name of SYNCED_VER_CONSTS) {
+      const re = new RegExp(`const ${name} = '(\\d{8}[a-z])'`);
+      const mm = out.match(re);
+      if (mm && mm[1] !== nextVer) {
+        out = out.replace(re, `const ${name} = '${nextVer}'`);
+        report.push(`${d}/${f}: ${name} ${mm[1]} → ${nextVer}`);
+      }
+    }
+    if (out !== src) {
+      if (!dryRun) write(p, out);
+      changed++;
+    }
+  }
+}
+
 // ---- 4. scripts/test_*.js：行级限定替换（仅 APP_VERSION / ?v= 语境行）----
 const testDir = path.join(ROOT, 'scripts');
 const tests = fs.readdirSync(testDir).filter(f => /^test_.*\.js$/.test(f));

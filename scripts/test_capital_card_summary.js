@@ -156,8 +156,12 @@ check('S7 总结样式已定义', () => assert(
   css.includes('.ve-summary-text') && css.includes('.ve-card-reads') && css.includes('.ve-verdict.is-summarized'), 'CSS 缺失'));
 
 // ---------------- S8 版本锚点 ----------------
-// [第68条 20261214d] 全站锚点升 d；提示词版本常量（CAPITAL_CARD_SUMMARY_VERSION）属第 66 条模块自身版本，仍为 c，不动。
-const ver = '20261214d';
+// [第74条 20261215a] 改为动态读 server.js 的 APP_VERSION：旧写法把版本钉死在本地常量，
+//   每次 bump 都要改这里，且 bump 的行级替换会把「不含旧戳」的否定断言一起改成新版本 →
+//   出现「既要求有当前戳、又要求不含当前戳」的自相矛盾（本次：S8 三条同时红）。
+//   提示词版本常量 CAPITAL_CARD_SUMMARY_VERSION 属第 66 条模块自身版本，不随站点版本走。
+const ver = (read('server.js').match(/const APP_VERSION = '(\d{8}[a-z])'/) || [])[1];
+check('S8 server.js 版本可见', () => assert(!!ver, '未从 server.js 读到 APP_VERSION'));
 check('S8 server.js 版本', () => assert(read('server.js').includes(`const APP_VERSION = '${ver}'`), 'server 版本未升'));
 check('S8 healthRoutes 版本', () => assert(read('routes/healthRoutes.js').includes(`const APP_VERSION = '${ver}'`), 'health 版本未升'));
 check('S8 marketEmotionWatch 版本', () => assert(read('lib/marketEmotionWatch.js').includes(`const WATCH_VERSION = '${ver}'`), 'watch 版本未升'));
@@ -165,7 +169,8 @@ check('S8 八个页面资源戳同步且无旧戳', () => {
   ['index', 'accuracy', 'daily-review', 'etf-flow', 'judgments', 'logic-model', 'notes', 'volume-map'].forEach(h => {
     const html = read(`public/${h}.html`);
     assert(html.includes(`?v=${ver}`), `${h}.html 缺新戳`);
-    assert(!html.includes('?v=20261214a') && !html.includes('?v=20261214b'), `${h}.html 残留旧戳`);
+    const stale = (html.match(/\?v=(\d{8}[a-z])/g) || []).filter(s => s !== `?v=${ver}`);
+    assert(stale.length === 0, `${h}.html 残留旧戳 ${stale.slice(0, 2).join(',')}`);
   });
 });
 

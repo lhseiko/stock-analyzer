@@ -228,8 +228,8 @@ try {
     const g = G2.judge({ ext: {} });
     const feedPoints = [];
     g.items.forEach(function (it) { it.points.forEach(function (p) { if (p.role === 'feed') feedPoints.push(p); }); });
-    ok(feedPoints.length === 10, 'G2 内 role=feed 的点共 10 个');
-    ok(feedPoints.every(function (p) { return /等外部供料，未取到/.test(p.note) && !p.feedValue; }), '10 个点全部回落 FEED_TEXT（无 feedValue）');
+    ok(feedPoints.length === 9, 'G2 内 role=feed 的点共 9 个（tech.pattern 第72条起为 explain）');
+    ok(feedPoints.every(function (p) { return /等外部供料，未取到/.test(p.note) && !p.feedValue; }), '9 个点全部回落 FEED_TEXT（无 feedValue；tech.pattern 走本条四态，不在此列）');
     const ge = G2.judge({ ext: { feed: { ok: true, expired: true, points: { 'pro.stage': { verdict: '加速期', confidence: 'mid' } } } } });
     const st = ge.items[1].points.filter(function (p) { return p.key === 'pro.stage'; })[0];
     ok(!st.feedValue, 'expired:true 时即使点有值也不消费');
@@ -324,7 +324,7 @@ try {
     const g100 = G2.judge({ ext: { feed: r100 } });
     const fp100 = [];
     g100.items.forEach(function (it) { it.points.forEach(function (p) { if (p.role === 'feed') fp100.push(p); }); });
-    ok(fp100.every(function (p) { return /等外部供料，未取到/.test(p.note); }), '过期时 10 点全回落 FEED_TEXT');
+    ok(fp100.every(function (p) { return /等外部供料，未取到/.test(p.note); }), '过期时 9 点全回落 FEED_TEXT（tech.pattern 四态与供料过期无关）');
     const html100 = G2.buildChecklistHtml(g100);
     ok(/供料已过期（\d{4}-\d{2}-\d{2}）/.test(html100), '页面「供料已过期（YYYY-MM-DD）」一行');
     ok(!/项字段无效/.test(html100), '过期行优先，不再显示字段无效行');
@@ -361,13 +361,13 @@ try {
   }
 
   // ---------------------------------------------------------------- G23
-  console.log('\n[G23 三态映射（POINT_MAP 8 ∪ EXPLICIT_UNMAPPED 2 = 10，互斥、反向全覆盖）]');
+  console.log('\n[G23 三态映射（POINT_MAP 8 键 ∪ 条件 feed 1 键 = 9 个 feed 点；tech.pattern 第72条起已由内部承接）]');
   {
     const g = G2.judge({ ext: {} });
     const feedKeys = [];
     g.items.forEach(function (it) { it.points.forEach(function (p) { if (p.role === 'feed') feedKeys.push(p.key); }); });
     const uniq = Array.from(new Set(feedKeys));
-    ok(uniq.length === 10, 'G2 内 feed 点键共 10 个（实测 ' + uniq.length + '：' + uniq.join(',') + '）');
+    ok(uniq.length === 9, 'G2 内 feed 点键共 9 个（实测 ' + uniq.length + '：' + uniq.join(',') + '）');
     const mapped = Object.keys(FEED.POINT_MAP);
     const unmapped = Object.keys(FEED.EXPLICIT_UNMAPPED);
     ok(mapped.length === 8 && unmapped.length === 2, 'POINT_MAP 8 键 / EXPLICIT_UNMAPPED 2 键');
@@ -401,7 +401,7 @@ try {
   {
     ok(FEED.FEED_SCHEMA_VERSION === 'feed-1', "FEED_SCHEMA_VERSION = 'feed-1'");
     ok(FEED.decisionFeedOf('601318').schemaVersion === 'feed-1', '返回体 schemaVersion = feed-1');
-    ok(typeof G2.G2_DECISION_SCHEMA_VERSION === 'string' && G2.G2_DECISION_SCHEMA_VERSION === '20261215-c', 'G2 口径号 = 20261215-c');
+    ok(typeof G2.G2_DECISION_SCHEMA_VERSION === 'string' && G2.G2_DECISION_SCHEMA_VERSION === '20261215-d', 'G2 口径号 = 20261215-d');
     ok(typeof G2.FEED_SCHEMA_VERSION === 'undefined', 'G2 不新增 FEED_SCHEMA_VERSION 导出（导出面不变）');
     ok(G2.VERSION === 'r55-v1', 'G2.VERSION 仍 r55-v1');
     const weird = [undefined, null, {}, [], 0, NaN, '   ', 'sh', '６０１３１８'];
@@ -497,6 +497,120 @@ try {
       && pBoth.note.indexOf('东财行业均值 15.93') >= 0
       && pBoth.note.indexOf('相对低 2.93') >= 0,
       '态 1 外部优先 + 内部尾注 + ratio 2.93（实测 ' + pBoth.note + '）');
+  }
+
+  // ---------------------------------------------------------------- G28
+  // [第72条 B7] tech.pattern 四态 + 态 2' + 枚举闭集 + 分数零变动 + 词表红线 + role 静态（13-任务卡 §三）
+  console.log('\n[G28 形态识别 × 多指标对拍四态（第72条）]');
+  {
+    function patPoint(g) {
+      var out = null;
+      (g.items || []).forEach(function (it) {
+        (it.points || []).forEach(function (p) { if (p.key === 'tech.pattern') out = p; });
+      });
+      return out;
+    }
+    // 词表红线：负向结论词 + 「背离」（第72条关系词只许「方向相反」）
+    var NEG = /买入|卖出|加仓|减仓|建议|目标价|评级|看多|看空|可跟进|背离/;
+    var baseScore = G2.judge({ ext: {} });
+
+    // 态 1：形态 + 两指标方向齐 → 形态名 + 两指标原词 + 对拍词
+    var g1 = G2.judge({ ext: { pattern: '放量突破前高', macdSignal: '多头', kdjSignal: '偏多' } });
+    var p1 = patPoint(g1);
+    ok(!!p1 && p1.note.indexOf('放量突破前高（近20日）') >= 0 && p1.note.indexOf('MACD 多头') >= 0
+      && p1.note.indexOf('KDJ 偏多') >= 0 && p1.note.indexOf('同向（共振）') >= 0
+      && p1.note.indexOf('等外部供料') === -1,
+      '(1) 态1 形态名（近20日）+ 两指标原词 + 同向（实测 ' + (p1 && p1.note) + '）');
+
+    // 态 1 负向同号 → 同向；异号 → 方向相反（禁「背离」）
+    var g1b = G2.judge({ ext: { pattern: '放量跌破前低', macdSignal: '空头', kdjSignal: '偏空' } });
+    ok(patPoint(g1b).note.indexOf('同向（共振）') >= 0, '(1b) 负向同号也是同向（实测 ' + patPoint(g1b).note + '）');
+    var g1c = G2.judge({ ext: { pattern: '放量突破前高', macdSignal: '空头', kdjSignal: '偏空' } });
+    ok(patPoint(g1c).note.indexOf('方向相反') >= 0 && patPoint(g1c).note.indexOf('背离') === -1,
+      '(1c) 异号写「方向相反」，不写「背离」（实测 ' + patPoint(g1c).note + '）');
+
+    // 态 2：只有形态，且形态是「无显著形态」结论 → 不退化成 FEED_TEXT，含「无法对拍」
+    var g2 = G2.judge({ ext: { pattern: '无显著形态' } });
+    var p2 = patPoint(g2);
+    ok(!!p2 && p2.note.indexOf('无显著形态') >= 0 && p2.note.indexOf('无法对拍') >= 0
+      && p2.note.indexOf('等外部供料') === -1,
+      '(2) 态2「无显著形态」是结论，不退化成未取到（实测 ' + (p2 && p2.note) + '）');
+
+    // 态 3：只有指标 → 「形态数据未取到」，与「无显著形态」措辞严格区分
+    var g3 = G2.judge({ ext: { macdSignal: '多头', kdjSignal: '偏多' } });
+    var p3 = patPoint(g3);
+    ok(!!p3 && p3.note.indexOf('形态数据未取到') >= 0 && p3.note.indexOf('无显著形态') === -1
+      && p3.note.indexOf('无法对拍') >= 0,
+      '(3) 态3 只有指标 → 「形态数据未取到」（实测 ' + (p3 && p3.note) + '）');
+
+    // 态 0：全缺 → 逐字回落
+    var p0 = patPoint(baseScore);
+    ok(!!p0 && p0.note === '形态识别与多指标金叉对拍：等外部供料，未取到',
+      '(4) 态0 全缺逐字回落 FEED_TEXT（实测 ' + (p0 && p0.note) + '）');
+
+    // 态 2'：指标冲突 → 不仲裁、无方向词
+    var g2p = G2.judge({ ext: { pattern: '放量突破前高', macdSignal: '多头', kdjSignal: '偏空' } });
+    var p2p = patPoint(g2p);
+    ok(!!p2p && p2p.note.indexOf('指标内部方向不一致，无法对拍') >= 0
+      && !/同向|方向相反|单边/.test(p2p.note),
+      '(5) 态2\' 指标冲突不仲裁（实测 ' + (p2p && p2p.note) + '）');
+
+    // role 四态 + 态 2' 恒 explain（静态断言，防回退成动态 role）
+    var roles = [baseScore, g1, g2, g3, g2p].map(function (g) { return patPoint(g).role; });
+    ok(roles.every(function (r) { return r === 'explain'; }), '(6) role 四态+2\' 恒 explain（实测 ' + roles.join(',') + '）');
+
+    // 枚举闭集：capitalFlow.js 的 breakoutPattern 字面量 ⊆ 本条映射键集
+    var cfSrc = fs.readFileSync(path.join(ROOT, 'lib', 'capitalFlow.js'), 'utf8');
+    var enumLits = Array.from(new Set((cfSrc.match(/breakoutPattern = '([^']+)'/g) || []).map(function (s) {
+      return s.replace(/^breakoutPattern = '/, '').replace(/'$/, '');
+    })));
+    var g2Src = fs.readFileSync(path.join(ROOT, 'public', 'js', 'stockDecisionG2.js'), 'utf8');
+    var mapKeys = (((g2Src.match(/var PATTERN_SIGN = \{([^}]*)\}/) || [])[1]) || '')
+      .split(',').map(function (s) { return (s.match(/'([^']+)'/) || [])[1]; }).filter(Boolean);
+    ok(enumLits.length >= 4 && mapKeys.length >= 4 && enumLits.every(function (k) { return mapKeys.indexOf(k) >= 0; }),
+      '(7) pattern 枚举闭集：源码 ' + enumLits.join('/') + ' ⊆ 映射键 ' + mapKeys.join('/'));
+
+    // 分数零变动：4 种输入组合 + 外部 feed 存在态，score/judged/total 逐位相同
+    var combos = [
+      {},                                                             // 全缺
+      { pattern: '放量突破前高' },                                       // 单边形态
+      { macdSignal: '金叉', kdjSignal: '偏多' },                          // 单边指标
+      { pattern: '缩量新高', macdSignal: '金叉', kdjSignal: '超买' }        // 齐 + 指标冲突
+    ];
+    var same = combos.every(function (ext) {
+      var g = G2.judge({ ext: ext });
+      return g.score === baseScore.score && g.judged === baseScore.judged && g.total === baseScore.total;
+    });
+    ok(same, '(8-11) 分数零变动 ×4 组合（score ' + baseScore.score + '/judged ' + baseScore.judged + '/total ' + baseScore.total + ' 逐位相同）');
+    var gWithFeed = G2.judge({ ext: { pattern: '放量突破前高', macdSignal: '多头', kdjSignal: '偏多', feed: { ok: true, expired: false, asOf: dayOffset(0), source: 'manual', points: {} } } });
+    ok(gWithFeed.score === baseScore.score && gWithFeed.judged === baseScore.judged && gWithFeed.total === baseScore.total,
+      '(8-11b) 外部 feed 存在时分数仍逐位相同');
+
+    // 负向词表零命中（态 0/1/2/2'/3 全测）
+    var negHit = [p0, p1, p2, p2p, p3].filter(function (p) { return p && NEG.test(p.note); });
+    ok(negHit.length === 0, '(12) 五种态文案零负向词（命中 ' + negHit.length + '）');
+
+    // EXPLICIT_UNMAPPED 理由带第 72 条标记
+    ok(typeof FEED.EXPLICIT_UNMAPPED['tech.pattern'] === 'string'
+      && FEED.EXPLICIT_UNMAPPED['tech.pattern'].indexOf('第 72 条') >= 0,
+      '(13) EXPLICIT_UNMAPPED.tech.pattern 理由标注第 72 条');
+
+    // 双夹具：pattern=null / 键缺失 → 都走态 3，不冒充「无显著形态」
+    var gPaNull = G2.judge({ ext: { pattern: null, macdSignal: '多头', kdjSignal: '偏多' } });
+    var gMiss = G2.judge({ ext: { macdSignal: '多头', kdjSignal: '偏多' } });
+    ok(patPoint(gPaNull).note.indexOf('形态数据未取到') >= 0 && patPoint(gMiss).note.indexOf('形态数据未取到') >= 0,
+      '(14) pattern=null 与键缺失两种缺法都走态 3');
+
+    // 关系词剩余两档：单侧中性（2026-12-15 用户裁定：直说事实，不写「另一侧未给出方向」）
+    var gSingle = G2.judge({ ext: { pattern: '无显著形态', macdSignal: '多头', kdjSignal: '偏多' } });
+    ok(patPoint(gSingle).note.indexOf('形态为中性，仅指标给出方向') >= 0
+      && patPoint(gSingle).note.indexOf('未给出方向') === -1,
+      '(15) 形态中性 + 指标有向 → 「形态为中性，仅指标给出方向」（实测 ' + patPoint(gSingle).note + '）');
+    var gSingle2 = G2.judge({ ext: { pattern: '放量突破前高', macdSignal: '中性', kdjSignal: '中性' } });
+    ok(patPoint(gSingle2).note.indexOf('指标为中性，仅形态给出方向') >= 0,
+      '(15b) 指标双中性 + 形态有向 → 「指标为中性，仅形态给出方向」（实测 ' + patPoint(gSingle2).note + '）');
+    var gNeu = G2.judge({ ext: { pattern: '无显著形态', macdSignal: '中性', kdjSignal: '中性' } });
+    ok(patPoint(gNeu).note.indexOf('均为中性，无共振') >= 0, '(16) 全中性 → 均为中性无共振（实测 ' + patPoint(gNeu).note + '）');
   }
 
 } finally {

@@ -113,8 +113,12 @@ console.log('\n[A5] S0/S3/S4/哈希/版本接线');
   ok('isProxy 点显示 ⚠', charts.includes('⚠ 近似'));
   const hashSrc = fs.readFileSync(path.join(ROOT, 'lib/valuationModelHash.js'), 'utf8');
   ok('哈希扫描已纳入 lib/deep/*.js', hashSrc.includes("'lib', 'deep'"));
-  ok('APP_VERSION = 20261214d', fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8').includes("const APP_VERSION = '20261214d'"));
-  ok('healthRoutes 版本同步', fs.readFileSync(path.join(ROOT, 'routes/healthRoutes.js'), 'utf8').includes("20261214d"));
+  // [第74条] 改为动态读当前版本：旧写法把版本钉死在断言里（且「healthRoutes 版本同步」那条
+  //   写的是旧串），每次 bump 都要手改、漏改必红——这是 73 条那类「版本串分散、改动看不见」的又一实例。
+  const _srvSrc = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  const _curVer = (_srvSrc.match(/const APP_VERSION = '(\d{8}[a-z])'/) || [])[1];
+  ok('APP_VERSION 已是当前版本', !!_curVer && _srvSrc.includes(`const APP_VERSION = '${_curVer}'`));
+  ok('healthRoutes 版本同步', !!_curVer && fs.readFileSync(path.join(ROOT, 'routes/healthRoutes.js'), 'utf8').includes(`const APP_VERSION = '${_curVer}'`));
   ok('无 20261209c 残留（server/routes/public/scripts）', !['server.js', 'routes/healthRoutes.js', 'public/index.html', 'scripts/r40_verify.js'].some(p => fs.readFileSync(path.join(ROOT, p), 'utf8').includes('20261209c')));
 }
 
