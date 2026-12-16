@@ -12,14 +12,26 @@
 输出 JSON（写 --out 指定的文件，同时把摘要打到 stdout）：
 {
   "fetchedAt": "2026-12-08T03:25:00Z",
+  "updatedAt": "2026-12-08T03:25:00Z",
+  "runScope": "all" | "only:801053.SI,801081.SI" | "index-only",
   "source": "legulegu:sw-industry-overview(level=2) + index-composition",
   "industries": [
     {"code":"801053.SI","name":"贵金属","rawName":"贵金属(11)[有色金属]","count":11,
-     "members":[{"code":"002716","name":"湖南白银"}],"rowCount":11,"match":true},
+     "members":[{"code":"002716","name":"湖南白银"}],"rowCount":11,"match":true,
+     "membersFetchedAt":"2026-12-08T03:25:00Z"},
     ...
   ],
-  "failed": [{"code":"...","reason":"..."}]
+  "failed": [{"code":"...","reason":"..."}],
+  "failedAt": "2026-12-08T03:25:00Z"   # 仅 failed 非空时写
 }
+
+`failed` 口径三条（第 88 条 S1，见 dialogue/88-申万重试成功后撤failed/07 v1.1 §四）：
+  1. `failed` = **本次运行实际尝试过、且失败的行业**，不是历史总账。
+     旧实现写 `(base.get("failed") or []) + failed`，成功后旧记录也不消失，已删。
+  2. 出现在 `failed` 里**不代表该行业当前不可用**——成员可能是上一版旧值，
+     新鲜度看该行业的 `membersFetchedAt`（index-only 跑过则为 null）。
+  3. `failed` 为空**不代表未跑的行业没有失败**——本次跑了哪些范围看 `runScope`；
+     index-only 不抓成员，自然不会产生成员级失败。
 
 用法：
   python scripts/sw_constituents.py --out data/sw_constituents/2026-12-08.json
@@ -50,11 +62,15 @@ except ImportError:
     sys.exit(2)
 
 INDEX_URL = "https://legulegu.com/stockdata/sw-industry-overview/items?level=2"
+SOURCE = "legulegu:sw-industry-overview(level=2) + index-composition"
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
     "X-Requested-With": "XMLHttpRequest",
     "Referer": "https://legulegu.com/stockdata/sw-industry-overview",
 }
+
+RUN_SCOPE_ALL = "all"
+RUN_SCOPE_INDEX_ONLY = "index-only"
 
 
 def fetch_index(retries=3):
@@ -107,6 +123,97 @@ def fetch_members(code, retries=2):
     raise last if last else ValueError("UNKNOWN")
 
 
+def _utc_now():
+    """统一时点串：UTC 秒级 ISO（与第 86 条 / sync_facts 口径一致）。"""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def merge_industry(item, old, run_scope, stamp):
+    """按字段合并单个行业（第 88 条 S2 / 07 §三 M3·W3）。
+
+    `members` 与 `membersFetchedAt` **同生同死**：
+      - 本次抓到成员（run_scope != index-only）→ members/rowCount/match 以本次为准，
+        membersFetchedAt = 本次时点；
+      - 本次只抓清单（index-only）→ count/name/rawName 用本次（官方清单会更新），
+        members 族继承旧值；旧值也没有则 members=[]、rowCount=0、match=None、
+        membersFetchedAt=None（=未抓取，不是 0 家）。
+    这样「缺文件先 index-only、再 members」的顺序里，index-only 那一跑
+    不会把已有的成员时点抹成 null。
+    """
+    out = {
+        "code": item.get("code"),
+        "name": item.get("name"),
+        "rawName": item.get("rawName"),
+        "count": item.get("count"),
+    }
+    old = old or {}
+    if run_scope == RUN_SCOPE_INDEX_ONLY:
+        if old.get("members"):
+            out["members"] = old.get("members")
+            out["rowCount"] = old.get("rowCount", len(old.get("members") or []))
+            out["match"] = old.get("match")
+            out["membersFetchedAt"] = old.get("membersFetchedAt")
+        else:
+            out["members"] = []
+            out["rowCount"] = 0
+            out["match"] = None
+            out["membersFetchedAt"] = None
+    else:
+        members = item.get("members") or []
+        out["members"] = members
+        out["rowCount"] = item.get("rowCount", len(members))
+        out["match"] = item.get("match")
+        out["membersFetchedAt"] = stamp
+    return out
+
+
+def build_payload(base, industries, failed, mode, t0):
+    """组装落盘 payload（纯函数，第 88 条 S3 / 07 §三 W4）。
+
+    不联网、不读盘，守卫可直接喂假数据调用：
+      base       上一版 JSON（可为 None）
+      industries 本次跑出来的行业条目（index-only 时 members 为空）
+      failed     本次失败的行业列表（只装本次，累积逻辑已删）
+      mode       本次运行范围：'all' / 'only:<逗号分隔代码>' / 'index-only'
+      t0         time.time() 起点，用于 elapsedMs
+    """
+    base = base or {}
+    stamp = _utc_now()
+
+    by_code = {}
+    for x in (base.get("industries") or []):
+        code = x.get("code")
+        if code:
+            by_code[code] = x
+
+    merged = {}
+    for it in industries:
+        code = it.get("code")
+        if not code:
+            continue
+        merged[code] = merge_industry(it, by_code.get(code), mode, stamp)
+    for code, old in by_code.items():
+        if code not in merged:
+            merged[code] = old        # 本次没跑到的行业：原样保留（含旧 members 与旧时点）
+
+    out_industries = sorted(merged.values(), key=lambda x: x.get("code") or "")
+
+    payload = {
+        "fetchedAt": base.get("fetchedAt") or stamp,
+        "updatedAt": stamp,
+        "runScope": mode,
+        "source": SOURCE,
+        "industryCount": len(out_industries),
+        "membersFilled": sum(1 for x in out_industries if x.get("members")),
+        "industries": out_industries,
+        "failed": list(failed or []),
+        "elapsedMs": int((time.time() - t0) * 1000) if t0 else 0,
+    }
+    if payload["failed"]:
+        payload["failedAt"] = stamp
+    return payload
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
@@ -126,6 +233,13 @@ def main():
     if not index:
         print(json.dumps({"error": "INDEX_EMPTY", "detail": "二级行业清单为空（站点改版？）"}), file=sys.stderr)
         sys.exit(3)
+
+    if args.index_only:
+        run_scope = RUN_SCOPE_INDEX_ONLY
+    elif only:
+        run_scope = "only:" + ",".join(only)     # 本次实际尝试的范围，读文件的人据此判断 failed 覆盖面
+    else:
+        run_scope = RUN_SCOPE_ALL
 
     failed = []
     industries = []
@@ -155,8 +269,6 @@ def main():
                 except Exception as e:
                     failed.append({"code": it[0], "name": it[1], "reason": f"{type(e).__name__}: {str(e)[:120]}"})
 
-    industries.sort(key=lambda x: x["code"])
-
     base = None
     if args.merge_into:
         try:
@@ -165,21 +277,8 @@ def main():
         except Exception as e:
             print(json.dumps({"error": "MERGE_BASE_UNREADABLE", "detail": str(e)[:120]}), file=sys.stderr)
             sys.exit(4)
-        by_code = {x.get("code"): x for x in (base.get("industries") or []) if x.get("code")}
-        for it in industries:
-            by_code[it["code"]] = it
-        industries = sorted(by_code.values(), key=lambda x: x.get("code") or "")
 
-    payload = {
-        "fetchedAt": (base.get("fetchedAt") if base else None) or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "updatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "source": "legulegu:sw-industry-overview(level=2) + index-composition",
-        "industryCount": len(industries),
-        "membersFilled": sum(1 for x in industries if x.get("members")),
-        "industries": industries,
-        "failed": (base.get("failed") if base else []) + failed,
-        "elapsedMs": int((time.time() - t0) * 1000),
-    }
+    payload = build_payload(base, industries, failed, run_scope, t0)
 
     out = args.out
     tmp = out + ".tmp"
@@ -188,9 +287,10 @@ def main():
     import os
     os.replace(tmp, out)
 
-    mismatch = [x for x in industries if x.get("match") is False]
+    mismatch = [x for x in payload["industries"] if x.get("match") is False]
     print(json.dumps({
-        "ok": True, "out": out, "industryCount": len(industries), "failed": len(failed),
+        "ok": True, "out": out, "runScope": run_scope,
+        "industryCount": payload["industryCount"], "failed": len(failed),
         "membersFilled": payload["membersFilled"], "indexOnly": bool(args.index_only),
         "mismatch": [{"code": x["code"], "name": x["name"], "count": x["count"], "rowCount": x["rowCount"]} for x in mismatch],
         "elapsedMs": payload["elapsedMs"],
