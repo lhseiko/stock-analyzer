@@ -562,7 +562,7 @@
     //   **禁止** priceAsOf 取 timestamp / cachedAt / deepTime——那三个是生成/落盘时刻，
     //   会把 12-14 的收盘价说成 12-15 的价，A 档目的只达成一半（W1 指出的错位）。
     var deepQr = (deep && deep.sections && deep.sections.quoteRules) ? deep.sections.quoteRules : null;
-    var deepDataTime = (deepQr && deepQr.latest && deepQr.latest.price) ? deepQr.latest.price.dataTime : null;
+    var deepDataTime = (deepQr && deepQr.latest && deepQr.latest.price) ? deepQr.latest.price.dataTime : null; var deepFetchAt = (deepQr && deepQr.latest && deepQr.latest.price) ? deepQr.latest.price.fetchTime : null; // [第79条 A] 抓取时刻（UTC ISO），G2 侧据此换算 UTC+8 钟点判盘中/收盘（07 §2.1）
     var deepGenAt = deep ? fmtTime(deep.timestamp) : null;
 
     var g2Input = {
@@ -573,7 +573,7 @@
       currentPrice: valPrice,
       // [第74条 S1] 只加到 g2Input 顶层；**不得**放进 ext（第72条 27 键守卫基线，加键必红）
       priceAsOf: deepDataTime,
-      genAt: deepGenAt,
+      genAt: deepGenAt, priceFetchAt: deepFetchAt, // [第79条 A] 抓取时刻单传（禁 dataTime/genAt 顶替）
       fundamentalScore: anaScore,
       techVerdict: techVerdict,
       prosperityTone: prosperityTone,
@@ -686,7 +686,7 @@
         + '总分 3~5→建议买入；0~2→审慎买入；-5~-1→不建议买入。'
         + '<b>高估</b>只记 -1 分（不再一票否决）；无申万二级/接口未就绪的项记「不可判」，不进总分。'
         // [第55条 S2] ① 估值改位置法（不再只认三档评级词），口径长行同步说明，避免与综合估值卡评级打架
-        + '估值按「现价 vs 合理区间」位置判定：低于下沿=低估、区间内=合理、高于上沿=高估；无可用区间时回退评级词。'
+        + '估值按「深析快照价 vs 合理区间」位置判定：低于下沿=低估、区间内=合理、高于上沿=高估；无可用区间时回退评级词。'
         + '本判定为经验计分表，非模型输出，仅供参考。</div></details></section>');
     } else {
       html.push('<section class="sd-sec"><h3 class="sd-h">② 为什么：四维理由（G2 未加载降级）</h3>' + dims.join('') + '</section>');

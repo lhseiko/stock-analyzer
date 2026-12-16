@@ -33,8 +33,16 @@ function write(p, s) { fs.writeFileSync(p, s, 'utf8'); }
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const noteIdx = args.indexOf('--note');
+// [20261217a 第79条 C] `--note` 的值以 `--` 开头会被误当成下一个参数，显式报错、不静默吞（07 §2.3）
+if (noteIdx >= 0 && typeof args[noteIdx + 1] === 'string' && args[noteIdx + 1].startsWith('--')) {
+  console.error(`✗ --note 的值不能以 "--" 开头（会被当成参数）：${args[noteIdx + 1]}`);
+  console.error('用法: node scripts/bump_version.js <新版本 YYYYMMDDx> [--note "说明"] [--dry-run]');
+  process.exit(1);
+}
 const note = noteIdx >= 0 ? String(args[noteIdx + 1] || '') : '';
-const nextVer = args.find(a => !a.startsWith('--') && args.indexOf(a) !== noteIdx + 1);
+// [20261217a 第79条 C] 按下标排除 note 值：原式 `args.indexOf(a) !== noteIdx + 1` 在无 `--note` 时
+// noteIdx+1 = 0，会把 index 0 的版本号排掉（与现行 bug 等价）；改用 (noteIdx < 0 || i !== noteIdx + 1)（07 §2.3 修正式）
+const nextVer = args.find((a, i) => !a.startsWith('--') && (noteIdx < 0 || i !== noteIdx + 1));
 if (!nextVer || !VER_RE.test(nextVer)) {
   console.error('用法: node scripts/bump_version.js <新版本 YYYYMMDDx> [--note "说明"] [--dry-run]');
   process.exit(1);

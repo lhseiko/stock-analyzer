@@ -1026,7 +1026,7 @@ const App = {
       setTimeout(() => this.loadValuationAICache(), 60);
     }
 
-    // 概览补充卡片：行业前景 / 股东户数变化 / 最大亮点雷点（异步加载，不随切换页面中断）
+    // 概览补充卡片：行业政策 / 股东户数变化 / 最大亮点雷点（异步加载，不随切换页面中断）
     if (this.currentSymbol) {
       setTimeout(() => this.loadOverviewExtras(data), 70);
     }
@@ -1058,7 +1058,7 @@ const App = {
     }
   },
 
-  // ---- 概览补充卡片：行业前景评分 / 股东户数变化 / 最大亮点雷点 ----
+  // ---- 概览补充卡片：行业政策评分 / 股东户数变化 / 最大亮点雷点 ----
   // 这三个请求都只按元素 id 填充固定卡片，与当前激活的 tab 无关，
   // 因此切换页面/标签不会中断；返回时若已切换股票则丢弃结果，避免串数据。
   loadOverviewExtras(mainData) {
@@ -1106,7 +1106,7 @@ const App = {
     } catch (e) {
       if (this.overviewExtraSymbol !== symbol) return;
       v.textContent = '—'; v.className = 'score-value neutral';
-      d.textContent = '行业前景加载失败';
+      d.textContent = '行业政策加载失败';
     }
   },
 
@@ -2167,7 +2167,7 @@ const App = {
     const logic = document.getElementById('longtermLogic');
     const note = document.getElementById('longtermNote');
     if (v) { v.textContent = '分析中…'; v.className = 'score-value sameday-verdict neutral'; }
-    if (d) d.textContent = '正在联网抓取基本面/行业前景/期货/指数长期走势…';
+    if (d) d.textContent = '正在联网抓取基本面/行业政策/期货/指数长期走势…';
     if (conf) { conf.textContent = ''; conf.className = 'sameday-badge'; }
     if (title) title.textContent = '长期行情';
     if (sub) sub.textContent = '';

@@ -375,6 +375,10 @@ router.post('/api/ai/deep-summary', async (req, res) => {
 router.get('/api/ai/deep-summary/:symbol', (req, res) => {
   const symbol = String(req.params.symbol || '').trim();
   if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL' });
+  // [第79条 B] 补读缓存：原 handler 直接用了未声明的 `cached`（ReferenceError → GET 必然 500，
+  //   已生成的总结在页面初始 payload 不带 summary 时读不出来）。`readDeepSummaryCache` 在 :364 已 import、此前从未调用。
+  //   形状对齐：返回体字段（summary / reportPeriod / date / stale / expired）由 serveReadonlyCache 原样展开，与下游读法一致。
+  const cached = readDeepSummaryCache(symbol);
   // [第73条] 过时效闸：7 天。无 summary 即无内容（原逻辑就是「没有 summary 不给」）。
   return serveReadonlyCache(res, {
     policyKey: 'ai.deep-summary',

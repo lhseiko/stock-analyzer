@@ -51,6 +51,19 @@ async function main() {
   require.cache[stockDataPath] = { id: stockDataPath, filename: stockDataPath, loaded: true, exports: mockStockData };
   require.cache[scraperPath] = { id: scraperPath, filename: scraperPath, loaded: true, exports: { searchAnnouncementsByCode: async () => ({ ok: true, items: [] }) } };
 
+  // [第82条 20261219d] R3 夹具前置：守卫不得依赖真实 DB。
+  // 本地日K（daily_bars 表）改由内存桩提供，两个分支显式可控；守卫结果从此与 DB 能否打开无关。
+  const dailyBarsPath = require.resolve('../lib/dailyBars');
+  const originalDailyBars = require.cache[dailyBarsPath];
+  state.localBars = [];
+  state.localReads = 0;
+  require.cache[dailyBarsPath] = {
+    id: dailyBarsPath, filename: dailyBarsPath, loaded: true,
+    exports: {
+      readBars: (sym, n) => { state.localReads += 1; return state.localBars; },
+    },
+  };
+
   try {
     console.log('\n[S3] 同花顺新鲜：首选且单位=股');
     state.thsDate = latest;
@@ -71,9 +84,28 @@ async function main() {
     assert.strictEqual(tencent.bars[tencent.bars.length - 1].close, 10.59);
     pass += 1;
     console.log('  ✓ 切源不改变同日 close');
+    console.log('\n[S3+] 本地日K可用且末根不落后：优先本地、单位=股');
+    state.thsDate = previous;            // 远端最新只剩腾讯
+    state.localBars = fixture(latest, 1000000);
+    state.calls = [];
+    state.localReads = 0;
+    const localWin = await VE.analyzeVolume('601318', '中国平安', {});
+    ok(localWin.barsSource === 'local-daily-bars', '本地新鲜时 barsSource=local-daily-bars（实际 ' + localWin.barsSource + '）');
+    ok(localWin.volumeUnit === '股', '本地 volumeUnit=股（实际 ' + localWin.volumeUnit + '）');
+    ok(state.localReads > 0, '本地表被读取（' + state.localReads + ' 次）');
+
+    console.log('\n[S3+] 反向断言：本地末根落后 >3 交易日 → 必回退远端');
+    state.thsDate = previous;
+    state.localBars = fixture('2026-11-02', 1000000);  // 相对 latest 落后远超 3 个交易日
+    state.calls = [];
+    const staleLocal = await VE.analyzeVolume('601318', '中国平安', {});
+    ok(staleLocal.barsSource === 'tencent', '本地过期必回退远端腾讯（实际 ' + staleLocal.barsSource + '）');
+    ok(staleLocal.volumeUnit === '手', '回退后单位=手（实际 ' + staleLocal.volumeUnit + '）');
   } finally {
     if (originalStockData) require.cache[stockDataPath] = originalStockData;
     else delete require.cache[stockDataPath];
+    if (originalDailyBars) require.cache[dailyBarsPath] = originalDailyBars;
+    else delete require.cache[dailyBarsPath];
     if (originalScraper) require.cache[scraperPath] = originalScraper;
     else delete require.cache[scraperPath];
   }

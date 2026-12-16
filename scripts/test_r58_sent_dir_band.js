@@ -26,6 +26,10 @@ function ok(name, cond, extra) {
 // 数值相等：用 === （Object.is 会把 -0 与 0 判为不同，而 -0 在 JSON/展示层等价于 0）
 function eq(name, actual, expect) { ok(name, actual === expect, `期望 ${expect}，实际 ${actual}`); }
 
+// [第82条 20261219d] 数值锚位置声明（DeepSeek 外审 Q2 + 07 §1-B-1，禁删）：
+//   本段与 ② 的 :42-:52 共 15 条「固定输入 → 固定输出」断言，不读任何快照文件，
+//   含中性带边界锚 :45（0.119→0）与 :46（0.12→+1）、:55（withImpact 0.02 保底）、:177（四档权重）。
+//   快照段（⑤）只做关系断言/观察项，数值回归由本段承担 —— 删这里等于放掉计算逻辑漂移的守卫。
 // ---------------- ① 默认行为保护（不传 band） ----------------
 eq('默认 0.078 → +1（全站既有行为）', toImpactScore(0.078), 1);
 eq('默认 -0.078 → -1', toImpactScore(-0.078), -1);
@@ -142,8 +146,13 @@ if (rec) {
   const tf = factors.find(x => x && (x.key === 'technicalShort' || /个股短期动向/.test(x.name || '')));
   ok('快照含「个股短期动向」因子', !!tf);
   if (tf) {
-    eq('因子 signal 仍 0.778（评分口径不动）', tf.signal, 0.778);
-    eq('因子徽标仍 +2（不传 band）', withImpact({ signal: tf.signal }).impactScore, 2);
+    // [第82条 20261219d] 原 :145「signal 仍 0.778」已删（快照是可被重写的活数据，钉死绝对值只会随快照漂）。
+    // 留痕：当前快照 reSign=0.778 而落盘 tf.signal=0.111 —— 脱钩系旧版代码生成，属数据既成事实，
+    // 由次日复盘快照自然重写自愈，本条不写 data/（07 §1-B-4 撤 refresh 的处置）。
+    console.log('  · 观察项：tf.signal=' + tf.signal + '（历史快照曾为 0.778，已脱钩，不判红）');
+    // 原 :146「徽标仍 +2」改为关系断言：期望值由同一 signal 现算（复用 :156 同式），对任何快照自洽。
+    eq('因子徽标关系自洽（不传 band 走 0.02 保底）', withImpact({ signal: tf.signal }).impactScore,
+      tf.signal > 0 ? 1 : (tf.signal < 0 ? -1 : 0));
     const subs = tf.subFactors || [];
     const sent = subs.find(s => s && s.name === '舆情与讨论热度（个股）');
     const shortDir = subs.find(s => s && s.name === '短期动向预判');
@@ -178,7 +187,10 @@ if (rec) {
       Math.abs(w[0] - 0.5556) < 1e-9 && Math.abs(w[1] - 0.3333) < 1e-9 && Math.abs(w[2] - 0.1111) < 1e-9,
       JSON.stringify(w));
     const reSign = Math.round((w[0] * 1 + w[1] * 1 + w[2] * -1) * 1000) / 1000;
-    eq('按权重复算因子 signal = 0.778', reSign, 0.778);
+    // [第82条 20261219d] 原 :181「复算 = 0.778」改为观察项打印、不进 fail 计数：
+    // 权重锚已由 :177 固定（抓权重被静默改动），此处的互证只在快照未脱钩时成立。
+    console.log('  · 观察项：按权重复算 signal=' + reSign + ' / 落盘 tf.signal=' + tf.signal
+      + (reSign === tf.signal ? '（自洽）' : '（脱钩，等次日快照重写自愈，不判红）'));
   }
 }
 

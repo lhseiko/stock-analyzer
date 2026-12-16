@@ -26,7 +26,7 @@
  *   - 段③ 进场锚仍用 G1 的 SAFETY_MARGIN（常量留在 G1），G2 不碰价位计算（⑥ 块只读它算好的值）。
  *
  * 五标准（每一项三值打分或不可判，不可判的**不进总分也不进分母**，绝不默认给 0 分）：
- *   ① 估值      **位置法优先**（第55条）：现价 vs 合理区间 → 低于下沿 +1 / 区间内 0 / 高于上沿 -1
+ *   ① 估值      **位置法优先**（第55条）：深析快照价 vs 合理区间 → 低于下沿 +1 / 区间内 0 / 高于上沿 -1
  *               回退：overallRating ∈ {低估,合理,高估} → +1/0/-1（无区间的老路径行为不变）
  *               两者都不可用 → 不可判
  *   ② 行业景气   industry-prosperity verdict.tone：bull +1 / neutral 0 / bear -1（NO_SW2_SECTOR 等 → 不可判）
@@ -88,7 +88,7 @@
   var LOGIC_STOP_LIST = ['业绩证伪', '行业逻辑逆转', '护城河实质性侵蚀', '估值透支需减仓', '盈利达标分批兑现', '行业集中度超限'];
 
   /**
-   * [第55条] 估值位置法：现价 vs 合理区间。
+   * [第55条] 估值位置法：深析快照价 vs 合理区间。
    *   price <  low        → 低估 +1
    *   low ≤ price ≤ high  → 合理  0
    *   price >  high       → 高估 -1
@@ -458,9 +458,24 @@
       vScoreVerdict = vpos.score;
       // [第74条 S2] 主标签改「数据时点」，不再把快照价说成「现价」（07 v1.2 A-2 / W1）：
       //   插入位置＝数值之后、「位于/低于/高于」之前；数字后的空格原样保留 → 恰好一个空格接关系词。
-      //   「收盘价」措辞前提：priceAsOf 早于今日；若生成发生在交易日盘中且 dataTime 就是当日，该价并非收盘价，
-      //   但此处仍按数据日标注（不猜盘中/收盘，只报「该价属于哪一天」）。
-      var asOfTxt = i.priceAsOf ? (String(i.priceAsOf).slice(5) + ' 收盘价') : '数据时点未取到';
+      // [第79条 A] 盘中/收盘判定（07 §2.1 A1 修正表）——按**抓取时刻**判，不猜本机时钟：
+      //   ① 当日抓当日价（fetchTime 日 == dataTime 日）：fetchTime 的 UTC+8 钟点 ≥ 15:00 → 收盘价，< 15:00 → 盘中价（取等归收盘）
+      //   ② 跨日抓（fetchTime 日 > dataTime 日）：价已冻结（收盘后不再变，停牌冻结价同为最后收盘）→ 收盘价
+      //   ③ fetchTime 日 < dataTime 日（未来价不可信）/ fetchTime 缺失或解析失败 → 退 A3 中立文案「数据时点」
+      //   实现钉死：fetchTime 是 UTC ISO，阈值用 UTC 07:00 表示（07:00Z ≡ 15:00 北京），**禁止** getHours()（浏览器本地时区）
+      //   与 new Date() 当前时刻参与判定（07 §2.1 实现约束）。
+      var asOfTxt = (function () {
+        if (!i.priceAsOf) return '数据时点未取到';
+        var day = String(i.priceAsOf).slice(0, 10);
+        var dayTxt = String(i.priceAsOf).slice(5) + ' ';
+        var ft = i.priceFetchAt ? String(i.priceFetchAt) : '';
+        var ftDay = /^\d{4}-\d{2}-\d{2}/.test(ft) ? ft.slice(0, 10) : '';
+        var ftHm = ftDay ? ft.slice(11, 16) : '';
+        if (!ftDay || !/^\d{2}:\d{2}$/.test(ftHm)) return dayTxt + '数据时点';   // 缺失/不可解析 → A3
+        if (ftDay > day) return dayTxt + '收盘价';                                // 跨日抓 → 已冻结
+        if (ftDay < day) return dayTxt + '数据时点';                              // 未来价 → A3
+        return dayTxt + (ftHm >= '07:00' ? '收盘价' : '盘中价');                  // 同日按时点分（15:00 取等归收盘）
+      })();
       vNote = vpos.note.replace(/^现价 ([\d.]+)/, '深析快照价 $1（' + asOfTxt + '）');
       // [第74条 R2] 时点不进来源串（只在主标签出现一次）；但必须保留「位置法」字样——
       //   test_r55_val_position 有「source 标注位置法，便于追溯与词表路径区分」的守卫断言（R2 的边界）
@@ -479,7 +494,7 @@
       vNote = '取值不在枚举内：' + rating;
       vSource = 'deep-analysis · overallRating';
     }
-    vPoints.push(mkPoint('val.pos', '现价 vs 合理区间（位置法）', 'score', vScoreVerdict, vNote, vSource, null, vTitle));
+    vPoints.push(mkPoint('val.pos', '深析快照价 vs 合理区间（位置法）', 'score', vScoreVerdict, vNote, vSource, null, vTitle));
     // 解释点：PE 历史区间带（区间带描述，不发明分位百分数）
     if (numOf(ext.pe) != null) {
       var peBand = bandOf(ext.pe, ext.peStats);

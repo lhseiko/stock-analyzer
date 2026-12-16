@@ -16,6 +16,13 @@ const os = require('os');
 const assert = require('assert');
 const vm = require('vm');
 
+// [第82条 20261219d] 施工更正（实测推翻原定性）：本条 R1 的红因**不是**「缺模型密钥」，
+// 而是环境变量 FEED_FALLBACK_MODE=feed 让 news 源改走站内供料（feedFallback.readNews），
+// 于是 mock 的 newsSearch 不被使用、Context 里 news[0].title 变成供料标题，断言必红。
+// 本守卫测的是「复盘链路契约」，不该随供料模式变红 → 守卫内固定 internal_only（隔离环境，
+// 不改断言、不 skip）。feed 模式下的供料链路另有 R2/供料侧守卫覆盖。
+delete process.env.FEED_FALLBACK_MODE;
+
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-review-llm-test-'));
 process.env.SA_REVIEW_DIR = path.join(TMP, 'reviews');
 process.env.SA_TRADE_CALENDAR_DB = path.join(TMP, 'trade_calendar.db');

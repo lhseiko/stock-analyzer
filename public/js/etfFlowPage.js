@@ -184,7 +184,7 @@ function etfTrendAxisRange(stock, cash, selected) {
       + '② 按各 ETF 总市值（净值 × 份额）加权汇总；'
       + '③ 快照磁盘仅保留最近 10 个交易日，本趋势经历史文件持久累积、不受清理影响；'
       + '④ 标「盘中参考值」的日期为未定稿读数，收盘定稿后自动修正；周末 / 法定节假日无数据；'
-      + '⑤ 数据日 = 份额披露日（T+1）：点标签 D 的持仓 / 现金结构为 D-1 收盘口径（清单每日开市前公布、数值按前一交易日收盘计算），10-29 的点反映的是 10-28 收盘。</div>';
+      + '⑤ 数据日 = 份额披露日；每点结构取自当日采到的申赎清单，清单现金按清单交易日前一收盘计算，故结构日可能比点标签早 1 个交易日——点标签相邻不代表结构日相邻，遇快照缺失还会跳空（缺口见本图上方黄条）；⑥ 净申购＝宽基 ETF 份额的净变化（申购 − 赎回，资金流量）；持仓 / 现金比例＝申赎清单一篮子股票的现金占比结构。两者各算各的——份额净增时，现金占比照样可升可降。</div>';
 
     // ③ 家族汇总
     // [20261214 第60条] 降级态 groups 是五家族骨架、netAmount 恒 null：只画家族名 + "当日净申赎不可算"，不出任何数字。
@@ -361,20 +361,25 @@ function etfTrendAxisRange(stock, cash, selected) {
     renderTrendChart();
   }
 
-  // [20261204a 第17条 S3] 缺口黄条：只报 shareDate 口径的 missingTradingDays；
-  // 运维口径 missingSnapshotDates 不进页面（12-01 已有点，报缺会与图上点位矛盾）。
+  // [20261218a 第78条 S1'] 缺口黄条：口径已合一——黄条 = 清单（申赎清单落盘）口径 = 运维口径，
+  // 只报 missingTradingDays（后端已按「清单未落盘」单一判据计算）；清单在、点被剔除属数据质量问题，
+  // 走上方「数据缺口」明细（gaps），不进黄条。报警窗口：最近 10 个交易日逐一报日期，更早折叠为「另有 N 天」。
   function renderTrendGap() {
     const gapEl = document.getElementById('etfTrendGap');
     if (!gapEl) return;
-    const days = (trendData && Array.isArray(trendData.missingTradingDays)) ? trendData.missingTradingDays : [];
-    if (!days.length) {
+    const all = (trendData && Array.isArray(trendData.missingTradingDays)) ? trendData.missingTradingDays : [];
+    const recent = (trendData && Array.isArray(trendData.missingTradingRecentDays)) ? trendData.missingTradingRecentDays : all;
+    const older = (trendData && typeof trendData.missingTradingOlderCount === 'number') ? trendData.missingTradingOlderCount : 0;
+    if (!all.length && !recent.length) {
       gapEl.textContent = '';
       gapEl.hidden = true;
       gapEl.style.display = 'none';
       return;
     }
-    const txt = days.map(d => String(d).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3')).join('、');
-    gapEl.textContent = `⚠ 数据缺口：${txt} 未落盘（趋势图无对应点；按口径不做推算填充）`;
+    const fmt = d => String(d).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+    const txt = recent.map(fmt).join('、');
+    const tail = older > 0 ? `；另有 ${older} 天结构缺失（10 个交易日以前，折叠）` : '';
+    gapEl.textContent = `⚠ 结构缺口：${txt || '（近 10 个交易日无需报）'} 的申赎清单未落盘（该日结构缺失）${tail}`;
     gapEl.hidden = false;
     gapEl.style.display = '';
   }
@@ -397,6 +402,15 @@ function etfTrendAxisRange(stock, cash, selected) {
     const dates = pts.map(p => String(p.date).slice(4, 6) + '-' + String(p.date).slice(6));
     const stock = pts.map(p => p.stockRatioPct);
     const cash = pts.map(p => p.cashRatioPct);
+    // [20261218a 第78条 S2'] shareShifted 前端即时派生（零落盘）：点日期 === 溯源清单日 ⇔ 份额已前进到标签日。
+    // 为 false 的点用空心 symbol（份额未前进到标签日，读数属推断/盘中），不写归因、不新增后端字段。
+    // 轴范围计算仍用数值数组 stock/cash；series.data 用对象数组承载逐点样式（value 即数值，tooltip/scale 不变）。
+    const shifted = pts.map(p => String(p.date) === String(p.snapshotDate || p.date));
+    const withStyle = (vals, color) => vals.map((v, i) => (shifted[i]
+      ? { value: v, symbol: 'circle', symbolSize: 7, itemStyle: { color } }
+      : { value: v, symbol: 'emptyCircle', symbolSize: 7, itemStyle: { color: '#0D1117', borderColor: color, borderWidth: 2 } }));
+    const stockSeries = withStyle(stock, '#3B82F6');
+    const cashSeries = withStyle(cash, '#F5A524');
     const unsettled = new Set(trendData.unsettledDates || []);
     // y 轴贴近数据区间（两线恒和 100%，固定 0~100 会把趋势压平看不出变化）
     // [20261125c] 改用纯函数算初始范围（两线可见时与旧算法等价），图例切换时按可见线重算
@@ -416,6 +430,8 @@ function etfTrendAxisRange(stock, cash, selected) {
           if (!p) return '';
           let s = `${p.date.slice(0, 4)}-${p.date.slice(4, 6)}-${p.date.slice(6)}`;
           if (unsettled.has(p.date)) s += '（盘中参考值，收盘定稿后修正）';
+          // [20261218a 第78条 S2'] 推断分支：份额未前进到标签日（点日期≠溯源清单日）。文案只陈述事实，不写归因。
+          if (String(p.date) !== String(p.snapshotDate || p.date)) s += '<br/><span style="color:#8B949E">推断：份额未前进到标签日（置信度未记录）</span>';
           params.forEach(x => { s += `<br/>${x.marker}${esc(x.seriesName)}：<b>${x.value}%</b>`; });
           s += `<br/><span style="color:#8B949E">有效 ETF ${p.etfCount} 只</span>`;
           return s;
@@ -432,9 +448,9 @@ function etfTrendAxisRange(stock, cash, selected) {
       },
       series: [
         // [20261114a] 持仓比例 / 现金比例是「结构占比序列」，不是利好/利空 → 方案 A 亮蓝 / 琥珀橙
-        { name: '持仓比例', type: 'line', data: stock, symbolSize: 7,
+        { name: '持仓比例', type: 'line', data: stockSeries, symbolSize: 7,
           lineStyle: { width: 2, color: '#3B82F6' }, itemStyle: { color: '#3B82F6' } },
-        { name: '现金比例', type: 'line', data: cash, symbolSize: 7,
+        { name: '现金比例', type: 'line', data: cashSeries, symbolSize: 7,
           lineStyle: { width: 2, color: '#F5A524' }, itemStyle: { color: '#F5A524' } },
       ],
     });
