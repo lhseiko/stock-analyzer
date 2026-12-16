@@ -1,0 +1,17 @@
+{
+  "fetchedAt": "2026-12-16T07:00:00.000Z",
+  "updatedAt": "2026-12-16T07:01:00.000Z",
+  "source": "fixture:r86-guard（非真实抓取，仅供守卫）",
+  "industryCount": 7,
+  "membersFilled": 6,
+  "industries": [
+    { "code": "801053.SI", "name": "贵金属", "count": 2, "members": [{ "symbol": "600547", "name": "山东黄金", "changePct": 1.2 }, { "symbol": "600489", "name": "中金黄金", "changePct": 0.8 }], "rowCount": 2, "match": true },
+    { "code": "801081.SI", "name": "半导体", "count": 3, "members": [{ "symbol": "688981", "name": "中芯国际", "changePct": 2.0 }, { "symbol": "603501", "name": "韦尔股份", "changePct": -0.4 }, { "symbol": "002371", "name": "北方华创", "changePct": 1.1 }], "rowCount": 3, "match": true },
+    { "code": "801125.SI", "name": "白酒", "count": 2, "members": [{ "symbol": "600519", "name": "贵州茅台", "changePct": 0.5 }, { "symbol": "000858", "name": "五粮液", "changePct": -0.2 }], "rowCount": 2, "match": true },
+    { "code": "801153.SI", "name": "医疗器械", "count": 2, "members": [{ "symbol": "300760", "name": "迈瑞医疗", "changePct": 1.4 }, { "symbol": "300003", "name": "乐普医疗", "changePct": -1.0 }], "rowCount": 2, "match": true },
+    { "code": "801193.SI", "name": "证券Ⅱ", "count": 1, "members": [{ "symbol": "600030", "name": "中信证券", "changePct": 0.3 }], "rowCount": 1, "match": true },
+    { "code": "801194.SI", "name": "保险Ⅱ", "count": 1, "members": [{ "symbol": "601318", "name": "中国平安", "changePct": 0.1 }], "rowCount": 1, "match": true },
+    { "code": "801011.SI", "name": "林业", "count": 4, "members": [], "rowCount": 0, "match": null }
+  ],
+  "failed": []
+}

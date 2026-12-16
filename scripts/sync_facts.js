@@ -27,6 +27,12 @@ const MAP = {
   bvps: ['valuation_input', 'valuation_input.bvps'],
 };
 
+// [第84条] asof 口径：date-only（如 2026-12-07）归一为北京秒级 00:00:00，其余原样（不把 ISO 塞进 quote 行）
+function bjAsofOf(v) {
+  const a = String(v == null ? "" : v).trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(a) ? a + " 00:00:00" : a;
+}
+
 function run(opts) {
   const limit = (opts && opts.limit) || 500;
   // 观察期修复 D2（2026-12-08）：只搬「近 N 天」的快照，避免把两个月前的旧 as_of 当当日供料写进表。
@@ -46,7 +52,9 @@ function run(opts) {
     if (!freshOk(r.as_of || r.fetched_at)) { stale += 1; continue; }
     const res = feedIngest.ingestSync({
       symbol: r.symbol, data_type: m[0], key_path: m[1],
-      value_json: JSON.stringify(r.value), three_state: 'observed', asof: r.as_of || r.fetched_at,
+      // [第84条] asof 口径：date-only（如 2026-12-07）归一为北京秒级 00:00:00，其余原样（禁把 ISO 塞进 quote 行）
+      value_json: JSON.stringify(r.value), three_state: 'observed',
+      asof: bjAsofOf(r.as_of || r.fetched_at),
     });
     if (res.ok) wrote += 1; else rejected += 1;
   }

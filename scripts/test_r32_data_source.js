@@ -144,24 +144,43 @@ function readLib(name) { return fs.readFileSync(path.join(ROOT, 'lib', name), 'u
     ok(sw.normalizeIndustryName('保险Ⅲ') === '保险', 'S4 名称规范化：保险Ⅲ → 保险');
     ok(sw.normalizeIndustryName('贵金属(11)') === '贵金属', 'S4 名称规范化：剥离括号注记');
 
-    // 读最近一份本地落盘（当日文件可能尚未生成，按最新文件核对；无文件则明确失败，不假绿）
+    // [第86条 20261219d] 基准改「最近交易日」（复用 lib/cnTradingCalendar，不新造日历）：
+    // 旧写法读「文件名最新」→ 当日文件未生成时读到昨天那份，属于假绿（Trae M3）。
+    // 该日文件不存在 → fail 并打印补抓命令；若回退到别的日期则 warn 不判红（E1 备选）。
     const dir = sw.DATA_DIR;
-    let latest = null;
-    try {
-      const files = fs.readdirSync(dir).filter(f => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();
-      if (files.length) latest = files[files.length - 1];
-    } catch (_) { /* 目录不存在 */ }
-    ok(!!latest, `B4 存在申万二级落盘文件（${latest || '无'}）`);
-    if (latest) {
-      const raw = JSON.parse(fs.readFileSync(path.join(dir, latest), 'utf8'));
-      const byCode = new Map((raw.industries || []).map(it => [String(it.code), it]));
-      const expect = { '801053.SI': 11, '801081.SI': 182, '801125.SI': 19, '801153.SI': 129 };
-      for (const [code, n] of Object.entries(expect)) {
-        const it = byCode.get(code);
-        if (!it) { ok(false, `B4 ${code} 在落盘里缺失`); continue; }
-        ok(it.members.length === n && it.count === n && it.match === true,
-          `B4 ${code} ${it.name} 行数 ${it.members.length} = 官方 ${n}`);
+    const cal = require(path.join(ROOT, 'lib', 'cnTradingCalendar'));
+    const baseDate = cal.asOfTradingDate(sw.todayStr());
+    const baseFile = path.join(dir, baseDate + '.json');
+    const hasBase = fs.existsSync(baseFile);
+    ok(hasBase, `B4 最近交易日 ${baseDate} 落盘文件存在（缺失：node scripts/warm-sw.js）`);
+    let useDate = hasBase ? baseDate : null;
+    if (!hasBase) {
+      let files = [];
+      try { files = fs.readdirSync(dir).filter(f => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort(); } catch (_) { /* 目录不存在 */ }
+      if (files.length) {
+        useDate = files[files.length - 1].replace('.json', '');
+        console.warn(`B4 warn：最近交易日 ${baseDate} 无文件，回退 ${useDate} 核对（不判红，rank 见 STATUS）`);
       }
+    }
+    if (useDate) {
+      const raw = JSON.parse(fs.readFileSync(path.join(dir, useDate + '.json'), 'utf8'));
+      const byCode = new Map((raw.industries || []).map(it => [String(it.code), it]));
+      const WARM = ['801053.SI', '801081.SI', '801125.SI', '801153.SI', '801193.SI', '801194.SI'];
+      for (const code of WARM) {
+        const it = byCode.get(code);
+        if (!it) { ok(false, `B4 ${code} 在 ${useDate} 落盘里缺失（补抓：node scripts/warm-sw.js）`); continue; }
+        const count = Number(it.count) || 0;
+        const members = Array.isArray(it.members) ? it.members : [];
+        ok(count >= 1, `B4 ${code} ${it.name} 官方 count=${count} >= 1`);
+        if (!members.length) { ok(false, `B4 ${code} ${it.name} members 为空（补抓：node scripts/warm-sw.js，或等 15:25 预热槽）`); continue; }
+        ok(members.length === count, `B4 ${code} ${it.name} 行数 ${members.length} = 官方 ${count}`);
+        ok(it.match === true, `B4 ${code} ${it.name} match=true`);
+      }
+      // 真值锚（WB）：区间断言，防「文件自洽地错」；不写死官方精确值（官方会漂，如 801081 已 182→185）
+      const c53 = Number((byCode.get('801053.SI') || {}).count);
+      const c81 = Number((byCode.get('801081.SI') || {}).count);
+      ok(c53 > 0 && c53 < 50, `B4 真值锚 801053 官方个数 ${c53} ∈ (0,50)`);
+      ok(c81 > 100, `B4 真值锚 801081 官方个数 ${c81} > 100`);
     }
 
     const ia = require(path.join(ROOT, 'lib', 'industryAnalysis'));

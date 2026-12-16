@@ -127,7 +127,9 @@
       "quote.turnover",
       "quote.market_cap",
       "quote.timestamp",
-      "quote.tp_note"
+      "quote.tp_note",
+      "quote.asof_source",
+      "quote.asof_stale"
     ],
     "kline_daily": [
       "kline_daily.open",
@@ -215,6 +217,7 @@
     "fairvalue_local 虽在 deterministic_output 下，但含 blacklist token fairvalue，external_agent 写入必被黑名单拦下，实际只有本机可写",
     "key_path 只允许 ASCII [A-Za-z0-9._-]；任何中文字符即 400（防 sector_hot.强烈看多.A.news_raw 这类把方向词塞进路径段）",
     "P2-6 施工补丁：quote.tp_note 加入 quote 前缀（对外审 P2 第 6 条的落地；08 包与 08-附件 JSON 均未改动）",
+    "[第84条 20261216] quote 行 asof 口径改为行情时点：新增两个**独立标记键** quote.asof_source（兜底时=collected）/ quote.asof_stale（跨交易日=1），禁写进 value_json（会把裸数字变对象）；写入闸只对 external_agent 的 quote.* 叶子校验北京秒级格式，sync 路径 date-only 由 sync_facts 归一 00:00:00",
     "[第39条 20261209c] 新增 data_type='sentiment' 四个键（A 股吧热度进白名单）：heat/sample_count 为硬值，bull_ratio 只由固定词表产出、标「词表口径」，不进任何判断；sentiment 双源对照不计入 23 号 K3 门禁（另立观测行），见 23 号常设节。键名刻意避开黑名单 token（不含 score/bullish/direction），数值键走 numeric_keys"
   ],
   "value_type_rule": "白名单内 key 再判值类型（先于方向词扫）：numeric_keys 必须为 JSON number，或 {\"value\":number,…} 包装对象；text_keys 才允许文本；两边都没登记的 key 默认只收 number（默认拒文本）。数值叶子写成散文（macro_event.actual=\"CPI 5.2%，显著超预期\"）直接 400，不靠词表穷举",
@@ -267,6 +270,8 @@
     "deterministic_output.fairvalue_local"
   ],
   "text_keys": [
+    "quote.asof_source",
+    "quote.asof_stale",
     "news.title",
     "news.text",
     "news.source",
