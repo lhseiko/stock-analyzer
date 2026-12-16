@@ -41,7 +41,7 @@ function call(method, path, body, token) {
   });
 }
 
-const ASOF = '2026-12-09T02:00:00.000Z';
+const ASOF = '2026-12-09 02:00:00'; // [第84条 20261216] 改北京秒级：21-供料模板.md:22 钉死该格式，quote 写入闸对 ISO 直接 400（原 ISO 是夹具违规，非口径放宽）
 const ROW = { symbol: '600000', data_type: 'quote', key_path: 'quote.price', value_json: 12.34, asof: ASOF };
 
 (async () => {

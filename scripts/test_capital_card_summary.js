@@ -156,7 +156,7 @@ check('S7 总结样式已定义', () => assert(
   css.includes('.ve-summary-text') && css.includes('.ve-card-reads') && css.includes('.ve-verdict.is-summarized'), 'CSS 缺失'));
 
 // ---------------- S8 版本锚点 ----------------
-// [第74条 20261215a] 改为动态读 server.js 的 APP_VERSION：旧写法把版本钉死在本地常量，
+// [第74条 20261219e] 改为动态读 server.js 的 APP_VERSION：旧写法把版本钉死在本地常量，
 //   每次 bump 都要改这里，且 bump 的行级替换会把「不含旧戳」的否定断言一起改成新版本 →
 //   出现「既要求有当前戳、又要求不含当前戳」的自相矛盾（本次：S8 三条同时红）。
 //   提示词版本常量 CAPITAL_CARD_SUMMARY_VERSION 属第 66 条模块自身版本，不随站点版本走。

@@ -141,7 +141,7 @@ function writeSnap(dir, file, date, shareDate) {
       getTradingDays: (q) => { seenEnd = q.end; return rows; },
     });
     ok(seenEnd === '20261203', '未到 15:35 → 缺口窗口截止 20261203（不把今天算缺口）');
-    ok(same(r.missingTradingDays, ['20261203']), "chart 口径 missingTradingDays=['20261203']（12-01 已有点，不误报）");
+    ok(same(r.missingTradingDays, ['20261201', '20261203']), "[20261218a 第78条] 双口径合一后 missingTradingDays 与运维口径同值=['20261201','20261203']（12-01 清单未落盘→报，原错报点变真缺口）");
     ok(same(r.missingSnapshotDates, ['20261201', '20261203']), "运维口径 missingSnapshotDates=['20261201','20261203']");
     ok(r.ok === true && r.points.length === 3, '合并点数 3，未新增推算点');
 
@@ -150,7 +150,7 @@ function writeSnap(dir, file, date, shareDate) {
       now: bjNoon('07:30'),
       getTradingDays: () => rows.map(x => ({ date: x.date, is_trading_day: true })),
     });
-    ok(same(rb.missingTradingDays, ['20261203']), 'getRange 归一后的 boolean true 同样识别为交易日');
+    ok(same(rb.missingTradingDays, ['20261201', '20261203']) && same(rb.missingSnapshotDates, ['20261201', '20261203']), '[20261218a 第78条] boolean true 同样识别为交易日，且两口径同值');
 
     const r0 = isolated.cashPositionTrend({
       now: bjNoon('07:30'), getTradingDays: () => [],
