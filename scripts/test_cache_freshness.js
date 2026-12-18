@@ -73,7 +73,7 @@ section('G1 跨自然日即过期（当日驱动面）');
 section('G2 口径：全部 natural-day，trading-day 仅保留档');
 {
   const keys = Object.keys(FRESHNESS_POLICY);
-  ok(keys.length === 9, `策略面登记 9 个（实测 ${keys.length}）`, keys.join(','));
+  ok(keys.length === 10, `策略面登记 10 个（实测 ${keys.length}）`, keys.join(','));
   const trading = keys.filter(k => FRESHNESS_POLICY[k].basis === 'trading-day');
   ok(trading.length === 0, '无任何面声明 trading-day（Q3★ 统一跨自然日）', trading.join(','));
   ok(FRESHNESS_REASONS.indexOf('cross-trading-day') >= 0, 'reason 闭集保留 cross-trading-day 档位');

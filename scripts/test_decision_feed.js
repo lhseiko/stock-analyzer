@@ -62,7 +62,7 @@ try {
     ok(r.ok === false, 'ok:false');
     ok(r.problems.length === 1 && r.problems[0].code === 'file-missing', 'problems = file-missing');
     ok(Object.keys(r.points).length === 0, 'points 为空');
-    ok(r.schemaVersion === 'feed-1', '返回带 schemaVersion=feed-1');
+    ok(r.schemaVersion === 'feed-4', '返回带 schemaVersion=feed-4');
   }
 
   // ---------------------------------------------------------------- G02
@@ -124,7 +124,7 @@ try {
     ok(r.ok === true && r.expired === false, 'ok:true + expired:false');
     ok(r.asOf === dayOffset(0) && r.source === 'placeholder', 'asOf / source 原样读出');
     const keys = Object.keys(FEED.POINT_MAP);
-    ok(keys.length === 8, 'POINT_MAP 恰 8 键');
+    ok(keys.length === 20, 'POINT_MAP 恰 20 键（第92条起含 ivd 6 键）');
     ok(keys.every(function (k) { return r.points[k] && r.points[k].verdict === null; }), '每个已接点 verdict 全为 null');
     ok(keys.every(function (k) {
       const p = r.points[k];
@@ -200,7 +200,7 @@ try {
   console.log('\n[G13 缓存/force 补给（降级：源码断言，未起 vm 沙箱）]');
   {
     const src = fs.readFileSync(path.join(ROOT, 'public/js/newStockDecision.js'), 'utf8');
-    ok(/cache\[symbol\] = \{ at: Date\.now\(\), res: res, prosperity: prosperity, feed: feed \}/.test(src), 'cache[symbol] 条目含 feed');
+    ok(/cache\[symbol\] = \{ at: Date\.now\(\), res: res, prosperity: prosperity, feed: feed, insurance: !!ins, securities: !!sec, ivd: !!ivd \}/.test(src), 'cache[symbol] 条目含 feed（第90条起带 insurance，第91条起带 securities，第92条起带 ivd）');
     ok(/feed: hit\.feed \|\| null/.test(src), '缓存命中分支返回 feed');
   }
 
@@ -210,8 +210,8 @@ try {
     const src = fs.readFileSync(path.join(ROOT, 'public/js/newStockDecision.js'), 'utf8');
     ok(/feed: hit\.feed \|\| null/.test(src), ':323 缓存命中返回对象含 feed');
     ok(/feed: snap\.feed \|\| null/.test(src), '快照秒开分支含 feed: snap.feed');
-    ok(/loadFull\(symbol, onSettle, force, snap \? \(snap\.feed \|\| null\) : null\)/.test(src), '实拉分支把快照 feed 传进 loadFull');
-    ok(/if \(!force\) return settle\(feedIn \|\| null\);[\s\S]{0,400}loadSnapshot\(symbol\)\.then\(function \(s2\)/.test(src), 'force 分支补一次 loadSnapshot 只取 feed');
+    ok(/loadFull\(symbol, onSettle, force, snap \? \(snap\.feed \|\| null\) : null, !!\(snap && snap\.insurance === true\), !!\(snap && snap\.securities === true\), !!\(snap && snap\.ivd === true\)\)/.test(src), '实拉分支把快照 feed（与 insurance、securities、ivd）传进 loadFull');
+    ok(/if \(!force\) return settle\(feedIn \|\| null, !!insIn, !!secIn, !!ivdIn\);[\s\S]{0,400}loadSnapshot\(symbol\)\.then\(function \(s2\)/.test(src), 'force 分支补一次 loadSnapshot 只取 feed');
     ok(/extra\.feed = r\.feed \|\| null/.test(src), 'extra.feed 透传');
     ok(!/供料未读|本次实拉，供料未读/.test(src), '全文不含「供料未读」类文案（禁止把缺陷写成预期）');
   }
@@ -241,7 +241,7 @@ try {
     const src = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
     ok(/let feed = null;\s*\n\s*try \{\s*\n\s*feed = decisionFeed\.decisionFeedOf\(req\.params\.symbol\);/.test(src), 'decisionFeedOf 调用被独立 try 包裹');
     ok(/catch \(e\) \{\s*\n\s*console\.error\('\[DecisionFeed\] error:', e\.message\);\s*\n\s*feed = null;/.test(src), 'catch 内只置 feed=null + 日志');
-    ok(/feed,\n\s*schemaVersion: decisionSnapshot\.DECISION_SCHEMA_VERSION/.test(src), 'res.json 顶层含 feed 键');
+    ok(/feed,\s*insurance,\s*securities,\s*ivd,\s*schemaVersion: decisionSnapshot\.DECISION_SCHEMA_VERSION/.test(src), 'res.json 顶层含 feed、insurance、securities 与 ivd 键');
     const route = src.slice(src.indexOf("app.get('/api/decision-snapshot/:symbol'"), src.indexOf("app.post('/api/decision-snapshot/:symbol'"));
     ok(!/catch \(e\)[\s\S]{0,200}feed[\s\S]{0,200}success: false/.test(route), 'feed 异常不冒泡成 success:false');
     ok(!/fingerprintsOf\([^)]*feed/.test(src) && !/decisionSnapshot\.save\([^)]*feed/.test(src) && !/patchSource\([^)]*feed/.test(src), 'feed 不进 fingerprintsOf()/save()/patchSource() 的入参');
@@ -361,16 +361,26 @@ try {
   }
 
   // ---------------------------------------------------------------- G23
-  console.log('\n[G23 三态映射（POINT_MAP 8 键 ∪ 条件 feed 1 键 = 9 个 feed 点；tech.pattern 第72条起已由内部承接）]');
+  console.log('\n[G23 三态映射（POINT_MAP 20 键 ∪ 条件 feed 1 键 = 21 个供料点；tech.pattern 第72条起已由内部承接；ins.* 第90条新增；sec.* 第91条新增；ivd.* 第92条新增）]');
   {
     const g = G2.judge({ ext: {} });
+    // [第90条] 保险三关是 feedscore 点，只在保险分支出现 → 追加一次保险入参取键
+    const gIns = G2.judge({ insurance: true, ext: {} });
+    // [第91条] 证券三关是 feedscore 点，只在证券分支出现 → 追加一次证券入参取键（否则反向断言红）
+    const gSec = G2.judge({ securities: true, ext: {} });
+    // [第92条] IVD 六维是 feedscore 点，只在 IVD 分支出现 → 追加一次 IVD 入参取键
+    const gIvd = G2.judge({ ivd: true, ext: {} });
     const feedKeys = [];
-    g.items.forEach(function (it) { it.points.forEach(function (p) { if (p.role === 'feed') feedKeys.push(p.key); }); });
+    [g, gIns, gSec, gIvd].forEach(function (gg) {
+      gg.items.forEach(function (it) {
+        it.points.forEach(function (p) { if (p.role === 'feed' || p.role === 'feedscore') feedKeys.push(p.key); });
+      });
+    });
     const uniq = Array.from(new Set(feedKeys));
-    ok(uniq.length === 9, 'G2 内 feed 点键共 9 个（实测 ' + uniq.length + '：' + uniq.join(',') + '）');
+    ok(uniq.length === 21, 'G2 内供料点键共 21 个（实测 ' + uniq.length + '：' + uniq.join(',') + '）');
     const mapped = Object.keys(FEED.POINT_MAP);
     const unmapped = Object.keys(FEED.EXPLICIT_UNMAPPED);
-    ok(mapped.length === 8 && unmapped.length === 2, 'POINT_MAP 8 键 / EXPLICIT_UNMAPPED 2 键');
+    ok(mapped.length === 20 && unmapped.length === 2, 'POINT_MAP 20 键 / EXPLICIT_UNMAPPED 2 键');
     ok(uniq.every(function (k) { return mapped.indexOf(k) >= 0 || unmapped.indexOf(k) >= 0; }), '每个 feed 点都落在三态之一（无「两边都不在」）');
     ok(!mapped.some(function (k) { return unmapped.indexOf(k) >= 0; }), 'POINT_MAP 与 EXPLICIT_UNMAPPED 互斥');
     ok(mapped.every(function (k) { return uniq.indexOf(k) >= 0; }), '反向：POINT_MAP 每键都是 G2 真实 feed 点（无悬空映射）');
@@ -379,7 +389,7 @@ try {
     const allPaths = [];
     mapped.forEach(function (k) { FEED.POINT_MAP[k].paths.forEach(function (p) { allPaths.push(p); }); });
     ok(allPaths.every(function (p) { return schemaPaths.indexOf(p) >= 0; }), 'POINT_MAP 的每个 JSON 路径都在 FEED_SCHEMA 里');
-    ok(allPaths.length === 10, 'POINT_MAP 路径共 10 条（8 点，其中 fun.m4 占 3 段）');
+    ok(allPaths.length === 22, 'POINT_MAP 路径共 22 条（20 点，其中 fun.m4 占 3 段）');
   }
 
   // ---------------------------------------------------------------- G24
@@ -399,9 +409,9 @@ try {
   // ---------------------------------------------------------------- G25
   console.log('\n[G25 版本 + 永不抛]');
   {
-    ok(FEED.FEED_SCHEMA_VERSION === 'feed-1', "FEED_SCHEMA_VERSION = 'feed-1'");
-    ok(FEED.decisionFeedOf('601318').schemaVersion === 'feed-1', '返回体 schemaVersion = feed-1');
-    ok(typeof G2.G2_DECISION_SCHEMA_VERSION === 'string' && G2.G2_DECISION_SCHEMA_VERSION === '20261215-d', 'G2 口径号 = 20261215-d');
+    ok(FEED.FEED_SCHEMA_VERSION === 'feed-4', "FEED_SCHEMA_VERSION = 'feed-4'");
+    ok(FEED.decisionFeedOf('601318').schemaVersion === 'feed-4', '返回体 schemaVersion = feed-4');
+    ok(typeof G2.G2_DECISION_SCHEMA_VERSION === 'string' && G2.G2_DECISION_SCHEMA_VERSION === '20261215-g', 'G2 口径号 = 20261215-g');
     ok(typeof G2.FEED_SCHEMA_VERSION === 'undefined', 'G2 不新增 FEED_SCHEMA_VERSION 导出（导出面不变）');
     ok(G2.VERSION === 'r55-v1', 'G2.VERSION 仍 r55-v1');
     const weird = [undefined, null, {}, [], 0, NaN, '   ', 'sh', '６０１３１８'];
@@ -451,6 +461,18 @@ try {
       '(a) 内部行业均值有值 → 正常渲染不回落原文案（实测 ' + (pA && pA.note) + '）');
 
     // (b) 分数零变动：无供料基线 vs 内部有值 vs 外部有值，逐位相同（Trae 附 R2 双情形）
+    // (a2) [第91条补丁] 态 2 内部兜底：点带 internal，渲染为「说明」；态 0 真无数据仍「缺口」；态 1 外部有值仍「已供料」
+    var htmlA = G2.buildChecklistHtml(gA);
+    ok(pA && pA.internal === true && /sd-g2-ptv sd-g2-pt-na">说明<\/span><span class="sd-g2-ptl">PE 行业均值：/.test(htmlA),
+      '(a2) 内部东财行业均值兜底 → 徽标「说明」不显示「缺口」');
+    var gZero = G2.judge({ ext: { pe: 6.25, industryPe: null } });
+    var htmlZero = G2.buildChecklistHtml(gZero);
+    ok(/sd-g2-ptv sd-g2-pt-na">缺口<\/span><span class="sd-g2-ptl">PE 行业均值：/.test(htmlZero),
+      '(a3) 内外部均无数据 → 徽标仍「缺口」');
+    var gExtOnly = G2.judge({ ext: { pe: 6.25, feed: feedWith('18.30') } });
+    var htmlExtOnly = G2.buildChecklistHtml(gExtOnly);
+    ok(/sd-g2-ptv sd-g2-pt-feed">已供料<\/span><span class="sd-g2-ptl">PE 行业均值：/.test(htmlExtOnly),
+      '(a4) 外部供料有值（态 1/3）→ 徽标仍「已供料」');
     var bBase = G2.judge({ ext: {} });
     var bIn = G2.judge({ ext: { pe: 6.25, industryPe: 15.93 } });
     var bEx = G2.judge({ ext: { pe: 6.25, feed: feedWith('18.30') } });

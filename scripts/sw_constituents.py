@@ -22,7 +22,10 @@
     ...
   ],
   "failed": [{"code":"...","reason":"..."}],
-  "failedAt": "2026-12-08T03:25:00Z"   # 仅 failed 非空时写
+  "failedAt": "2026-12-08T03:25:00Z",  # 仅 failed 非空时写
+  "runError": {"at":"...","stage":"index|members|merge|uncaught","reason":"...","source":"python"}
+  # ^ 第 89 条 C4（Q2=甲，代第 88 条 M2① 补做）：仅「脚本级失败」时由 write_run_error 尽力写入顶层；
+  #   成功路径不写该键；Node 侧 run 失败后先读盘采纳它（不覆盖 source/reason）
 }
 
 `failed` 口径三条（第 88 条 S1，见 dialogue/88-申万重试成功后撤failed/07 v1.1 §四）：
@@ -40,6 +43,7 @@
 import argparse
 import io
 import json
+import os
 import re
 import sys
 import time
@@ -126,6 +130,34 @@ def fetch_members(code, retries=2):
 def _utc_now():
     """统一时点串：UTC 秒级 ISO（与第 86 条 / sync_facts 口径一致）。"""
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def write_run_error(targets, stage, reason):
+    """第 89 条 C4（Q2=甲，代第 88 条 M2① 补做）：脚本级失败尽力把顶层 runError 原子写进目标 JSON。
+
+    runError = {at, stage, reason, source:'python'}，与 failed / runScope 同层（仅脚本级失败才写，成功路径不写该键）。
+    写盘本身失败只 stderr 告警，绝不改变原 exit code；目标文件不存在时就地写最小骨架 {runError:...}。
+    """
+    rec = {"at": _utc_now(), "stage": stage, "reason": str(reason)[:300], "source": "python"}
+    seen = set()
+    for path in targets or []:
+        if not path or path in seen:
+            continue
+        seen.add(path)
+        try:
+            base = {}
+            if os.path.exists(path):
+                with open(path, "r", encoding="utf-8") as f:
+                    base = json.load(f) or {}
+            if not isinstance(base, dict):
+                base = {}
+            base["runError"] = rec
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(base, f, ensure_ascii=False)
+            os.replace(tmp, path)
+        except Exception as e:  # noqa: BLE001 —— 尽力而为，不改 exit code
+            print("write_run_error failed: %s: %s" % (type(e).__name__, str(e)[:120]), file=sys.stderr)
 
 
 def merge_industry(item, old, run_scope, stamp):
@@ -224,13 +256,29 @@ def main():
     ap.add_argument("--merge-into", default="",
                     help="把本次抓到的行业合并进已有 JSON（其余行业原样保留），用于按需补齐单行业成分")
     args = ap.parse_args()
+    try:
+        _run(args)
+    except SystemExit:
+        raise
+    except Exception as e:  # noqa: BLE001 —— 未捕获异常（含 fetch_index 重试耗尽）→ 尽力落 runError，再按原样抛出（exit 1）
+        write_run_error([args.out, args.merge_into], "uncaught", "%s: %s" % (type(e).__name__, str(e)[:200]))
+        raise
 
+
+def _run(args):
     t0 = time.time()
-    index = fetch_index()
+    try:
+        index = fetch_index()
+    except Exception as e:  # noqa: BLE001 —— 第 89 条 C4：脚本级失败落 runError 后按原 exit code（1）退出
+        reason = "%s: %s" % (type(e).__name__, str(e)[:200])
+        write_run_error([args.out, args.merge_into], "index", reason)
+        print(json.dumps({"error": "INDEX_FETCH_FAILED", "detail": reason[:120]}), file=sys.stderr)
+        sys.exit(1)
     only = [s.strip() for s in args.only.split(",") if s.strip()]
     if only:
         index = [x for x in index if x[0] in only]
     if not index:
+        write_run_error([args.out, args.merge_into], "index", "INDEX_EMPTY: 二级行业清单为空（站点改版？）")
         print(json.dumps({"error": "INDEX_EMPTY", "detail": "二级行业清单为空（站点改版？）"}), file=sys.stderr)
         sys.exit(3)
 
@@ -275,6 +323,7 @@ def main():
             with open(args.merge_into, "r", encoding="utf-8") as f:
                 base = json.load(f)
         except Exception as e:
+            write_run_error([args.out, args.merge_into], "merge", "MERGE_BASE_UNREADABLE: %s" % str(e)[:120])
             print(json.dumps({"error": "MERGE_BASE_UNREADABLE", "detail": str(e)[:120]}), file=sys.stderr)
             sys.exit(4)
 
@@ -284,7 +333,6 @@ def main():
     tmp = out + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False)
-    import os
     os.replace(tmp, out)
 
     mismatch = [x for x in payload["industries"] if x.get("match") is False]

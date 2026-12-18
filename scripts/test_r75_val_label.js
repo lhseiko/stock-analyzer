@@ -33,10 +33,10 @@ ok('A1 点标签严格等于「' + LABEL + '」',
 // A2 点标签不含「现价 vs」（防漂回）
 ok('A2 点标签不含「现价 vs」', !!m && !m[1].includes('现价 vs'), m ? '实际=' + m[1] : '');
 
-// A3 口径长行双向
-const line689 = (nd.split(/\r?\n/)[688] || '');
-ok('A3 长行含「深析快照价 vs 合理区间」', line689.includes('深析快照价 vs 合理区间'));
-ok('A3b 长行不含「现价 vs 合理区间」', !line689.includes('现价 vs 合理区间'));
+// A3 口径长行双向（第90条起长行分保险/非保险两套，行号锚点改为内容锚点，避免插行即红）
+const methBlock = (nd.match(/判定口径（G2，代码级）：正面[\s\S]{0,900}/) || [''])[0];
+ok('A3 长行含「深析快照价 vs 合理区间」', methBlock.includes('深析快照价 vs 合理区间'));
+ok('A3b 长行不含「现价 vs 合理区间」', !methBlock.includes('现价 vs 合理区间'));
 
 // A4 public/js 全目录计数
 let oldHit = 0;

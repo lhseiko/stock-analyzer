@@ -419,6 +419,40 @@ router.get('/api/ai/capital-card-summary/:symbol', (req, res) => {
   });
 });
 
+// [20261217a 第93条] 技术面页「技术面总结」：两阶段（12 卡逐卡解读 → 一段整页总结）。
+// POST 仅在用户点「生成/重新生成」时调用；GET 只读缓存，不耗额度。provider 硬闸在 analyze 内（仅 volc）。
+const {
+  analyzeTechCardSummary,
+  TECH_CARD_SUMMARY_VERSION,
+  _readCache: readTechCardSummaryCache,
+} = require('../lib/ai/techCardSummary');
+router.post('/api/ai/tech-card-summary', async (req, res) => {
+  try {
+    const { symbol, stockName, cards, context, force } = req.body || {};
+    if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL', message: '缺少股票代码' });
+    const data = await analyzeTechCardSummary({ symbol, stockName, cards, context, force: !!force });
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+// [第73条] 只读缓存三态：不带 hash（一期常规打开）→ 新鲜/跨自然日过期保留旧内容；
+//   ?cardsHash= 保留「按当前输入精确索取」strict 能力（二期前端启用，一期不传）。
+router.get('/api/ai/tech-card-summary/:symbol', (req, res) => {
+  const symbol = String(req.params.symbol || '').trim();
+  if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL' });
+  const cached = readTechCardSummaryCache(symbol);
+  const qHash = req.query && req.query.cardsHash ? String(req.query.cardsHash) : '';
+  return serveReadonlyCache(res, {
+    policyKey: 'ai.tech-card-summary',
+    payload: cached,
+    hasContent: !!(cached && cached.overall),
+    versionOk: !cached || cached.promptVersion === TECH_CARD_SUMMARY_VERSION,
+    fingerprint: qHash || null,
+    strictHash: !!qHash,
+  });
+});
+
 // ========== 东方财富「妙想」数据（股东户数 / 机构评级 / 业绩预告 / 龙虎榜 / 资讯）==========
 // 开始授权：返回 authUrl 供用户扫码/打开授权；已授权则直接 authed
 router.get('/api/miaoxiang/auth', async (req, res) => {

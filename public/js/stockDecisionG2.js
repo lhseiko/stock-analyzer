@@ -57,7 +57,13 @@
   //   显示名改「PE 行业均值」；折叠模板本身未变，改的是取值来源与文案口径。
   // [第72条] 升 c→d：tech.pattern 由「恒等外部供料（role=feed）」改为内部现成数据四态对拍，
   //   role 静态改 'explain'（不进聚合分母，分数零变动）；两指标方向冲突不仲裁，走态 2'。
-  var G2_DECISION_SCHEMA_VERSION = '20261215-d';
+  // [第90条] 升 d→e：保险股分支 7 项（①②③ 三关 feedscore、④–⑦ 原四项）、前置否决 gateVeto、
+  //   ±7 档位表、长文本原文照登；非保险股输出不变（仅本版本号变化）。
+  // [第91条] 升 e→f：证券股分支 7 项（①②③ 三关 feedscore、④–⑦ 原四项；删 ⑤ 长期走势）、
+  //   ① hollow 前置否决 gateVeto、±7 档位表、Q6 三关全缺落「观察」、长文本原文照登；保险/非证券输出不变。
+  // [第92条] 升 f→g：IVD（圣湘生物）分支 10 项（六维 ①–⑥ feedscore + 原四项 ⑦–⑩；删 ⑤ 长期走势）、
+  //   六维统一 confirm/watch/risk 各 ±1、±10 档位表、不设 gateVeto、六维全缺落「观察」；非 IVD 输出不变。
+  var G2_DECISION_SCHEMA_VERSION = '20261215-g';
 
   // 三套枚举：逐字锚定既有模块，改这里=改口径，必须同步升 DECISION_SCHEMA_VERSION
   // [第53条] sameday 仅保留导出（其它模块口径），G2 判定不再读取
@@ -81,6 +87,95 @@
   var VALUATION_SCORE = { '低估': 1, '合理': 0, '高估': -1 };
   var TECH_SCORE = { '上行': 1, '震荡': 0, '下行': -1 };
   var LONGTERM_SCORE = { '看多': 1, '中性': 0, '看空': -1 };
+
+  // ---------------------------------------------------------------- [第90条] 保险股专属分支
+  // 只对「自选股里的保险股」（input.insurance === true）生效；缺省/false 走原五标准路径，一字不改。
+  // 三套枚举逐字锚定 decisionFeed.js 的 INSURANCE_*_ENUM（不做同义词映射，未知 token 一律 null = 不可判）。
+  var INSURANCE_ENUMS = {
+    spread: ['safe', 'observe', 'veto'],
+    nbv: ['pass', 'slow', 'shrink'],
+    pev: ['confirm', 'watch', 'trap']
+  };
+  var INSURANCE_SCORE = {
+    spread: { safe: 1, observe: 0, veto: -1 },
+    nbv: { pass: 1, slow: 0, shrink: -1 },
+    pev: { confirm: 1, watch: 0, trap: -1 }
+  };
+  // [第90条 Q4] 保险档位表：7 项全 ±1，总分 −7~+7；④ 利差 verdict=veto 时由 gateVeto 覆盖本表
+  var INSURANCE_SCORE_TABLE = [
+    { min: 4, max: 7, verdictText: '建议买入', tone: 'yes' },
+    { min: 0, max: 3, verdictText: '审慎买入', tone: 'watch' },
+    { min: -7, max: -1, verdictText: '不建议买入', tone: 'no' }
+  ];
+  var INSURANCE_SCORE_MIN = -7;
+  var INSURANCE_SCORE_MAX = 7;
+  // 标准释义条文（07 v3 §3 逐字；页面放各关折叠「标准释义」行，每只保险股共用）
+  var INSURANCE_STD_TEMPLATES = {
+    spread: '① 利差安全垫——买入的前置否决项：核心看「净投资收益率 − 负债刚性成本（预定利率 / 新业务刚性负债成本）」的轧差。+1 安全：轧差为正且趋势改善或企稳。0 观察但不否决：轧差仍为正但安全垫薄或趋势恶化，不给通过确认。−1 否决：覆盖为负且没有明确的负债成本下行路径（预定利率下调 / 分红险替代 / 存量业务自然到期）→ 直接否决，P/EV 再低也不构成买入理由。',
+    nbv: '② NBV 增速——增量价值是否在创造：+1 通过：增速方向与可持续性可验证（量补价、CSM 正增）。0 观察：方向不明或增速放缓待验。−1 不通过：NBV 连续多期负增长，且看不到负债端产品结构或渠道效率改善的路径。',
+    pev: '③ P/EV 估值——价格是否已反映足够悲观的情形：+1 确认：P/EV 处历史较低分位，且利差安全垫未击穿、NBV 增速企稳或转正。0 折价合理：低估值成立但部分折价是合理的。−1 价值陷阱：低 P/EV 是因为利差安全垫正在消失。'
+  };
+  var INSURANCE_VETO_TEXT = '第一关否决：利差安全垫为负且无负债成本下行路径（P/EV 再低亦不构成买入理由）';
+
+  // ---------------------------------------------------------------- [第91条] 证券股专属分支
+  // 只对「自选股里的证券股」（input.securities === true）生效；缺省/false 走原路径，一字不改。
+  // 三套枚举逐字对齐 decisionFeed.js 的 SECURITIES_*_ENUM（未知 token 一律 null = 不可判）。
+  // 注意：pb 的 trap 与保险 ③ 的 trap 同名不同义，禁跨表复用（按 (dim,token) 查本表）
+  var SECURITIES_ENUMS = {
+    roe: ['solid', 'watch', 'hollow'],      // ① ROE 含金量
+    pb: ['confirm', 'watch', 'trap'],       // ② PB-ROE 匹配
+    struct: ['advance', 'watch', 'stall']   // ③ 业务结构演进
+  };
+  var SECURITIES_SCORE = {
+    roe: { solid: 1, watch: 0, hollow: -1 },
+    pb: { confirm: 1, watch: 0, trap: -1 },
+    struct: { advance: 1, watch: 0, stall: -1 }
+  };
+  // [第91条 Q4＝甲] 证券档位表：7 项全 ±1，总分 −7~+7；① verdict=hollow 时由 gateVeto 覆盖本表
+  var SECURITIES_SCORE_TABLE = [
+    { min: 4, max: 7, verdictText: '建议买入', tone: 'yes' },
+    { min: 0, max: 3, verdictText: '审慎买入', tone: 'watch' },
+    { min: -7, max: -1, verdictText: '不建议买入', tone: 'no' }
+  ];
+  var SECURITIES_SCORE_MIN = -7;
+  var SECURITIES_SCORE_MAX = 7;
+  // 标准释义条文（00-原话 第 1 轮程序化抽取；α 原字符、不可见字符零删改）
+  // 静态摘要（「证券股判定摘要」表 + 「最典型的误判」段）：只作说明文案，不单独计分
+  var SECURITIES_STD_TEMPLATES = {"roe":"第一关：ROE 的可持续性——拆解“含金量”，而非只看水平\n \n券商 ROE 的绝对水平容易产生误导。2025年上市券商加权平均 ROE 约6.91%，头部券商如国泰海通、中信证券、招商证券分别达到11.1%、9.8%、9.2%。但同样是10%的 ROE，如果主要由自营方向性收益驱动，与主要由经纪、资管、投行等轻资本业务驱动，其可持续性和应得的估值倍数完全不同。\n \n判定核心是轻资本业务收入占比与 ROE 稳定性的关系。2025年券商板块轻资本业务收入占比约47%，但近15年轻资本业务 CAGR 仅约4.0%，远低于净资产12.6%的增速，这意味着行业整体 ROE 中枢被重资本扩张所摊薄。轻资本业务占比高且增速能跟上净资产扩张的公司，ROE 的“含金量”更高；反之，重资本业务占比越高、盈利越依赖市场方向，ROE 的可持续性折价应越大。‌￼\n \n否决条件：ROE 的改善主要来自自营方向性收益或一次性投资收益，轻资本业务收入停滞或费率持续下行，且没有明确的业务结构转型路径。这类 ROE 在方向逆转时会迅速回吐，对应的低 PB 是合理的。","pb":"第二关：PB 与 ROE 的匹配——低 PB 本身不是理由\n \n券商的估值锚是 PB，但 PB 必须与 ROE 的结构和质量联合解读。历史经验提供了一个参照：当上市券商年化 ROE 处于7%—8%区间时，证券指数 PB 通常在1.75—2倍；ROE 预期上行时靠近上沿，反之靠近下沿。当前（2026年初）板块 PB 约1.39倍，对应 ROE 约8.7%，明显低于历史同 ROE 水平下的1.62—2.15倍区间。这一背离本身说明：市场定价的不是“ROE 有多高”，而是“这个 ROE 能持续多久、有多少是运气”。‌￼‌￼\n \n买入确认信号：PB 处于历史低位，同时 ROE 的构成中轻资本业务贡献在提升、自营非方向化转型有可验证的进展、或杠杆利用效率在改善。低 PB 只有在 ROE 质量同步改善的背景下，才构成买入意义上的“错配”；若低 PB 对应的是 ROE 质量持续恶化，则背离可以长期存在。","struct":"第三关：业务结构的演进方向——α 的来源\n \n在板块 β 属性减弱的背景下，券商个股的可识别性实际上在增强。买入判定需要确认公司正在做的事情是否指向更高的 ROE 稳定性或更高的资本效率，而非仅仅等待市场成交额放大。‌￼\n \n可验证的方向包括：财富管理与国际业务的收入占比提升（降低对通道佣金和本土方向性自营的依赖）、自营非方向化转型的进展（做市、衍生品等资本消耗型但收益相对可预测的业务）、以及杠杆利用效率——头部券商在资本约束边际放松后，能否将增量杠杆配置到高 ROE 方向，而非低效扩张。‌￼‌￼\n \n否决条件：业务结构长期停留在“经纪通道 + 方向性自营”的同质化模式，轻资本业务增速持续跑输净资产增速，且没有可见的转型抓手。这类公司即使 PB 跌破1倍，其折价也可能是结构性的而非周期性的。"};
+  var SECURITIES_SUMMARY_TEXT = "证券股判定摘要\n层级 核心问题 买入确认条件 否决条件\nROE 含金量 盈利中有多少是可持续的 轻资本占比提升或自营非方向化有进展 ROE 改善靠方向性自营，轻资本停滞\nPB-ROE 匹配 低 PB 是否对应被低估的 ROE 质量 低 PB + ROE 质量在改善 低 PB 对应 ROE 质量持续恶化\n业务结构演进 是否在构建更高的 ROE 稳定性 财富管理/国际/做市等方向收入占比提升 停留在同质化通道+方向性模式\n \n最典型的误判：看到 PB 处于历史低位就判定“便宜”，却忽略了市场对“看天吃饭”的 ROE 给予结构性折价可能是理性的；低 PB 只有在 ROE 的可持续性出现可验证改善时，才转化为买入依据。";
+  var SECURITIES_VETO_TEXT = '第一关否决：ROE 含金量不通过（改善主要来自自营方向性收益或一次性投资收益，轻资本停滞或费率持续下行），低 PB 亦不构成买入理由';
+
+  // ---------------------------------------------------------------- [第92条] IVD（圣湘生物）专属分支
+  // 只对「自选股里的 IVD 白名单股」（input.ivd === true）生效；缺省/false 走原路径，一字不改。
+  // 六维统一枚举 confirm/watch/risk，按 (dim,token) 查 IVD_SCORE，严禁与保险/证券表复用或跨表流转。
+  var IVD_ENUMS = {
+    install: ['confirm', 'watch', 'risk'],
+    price: ['confirm', 'watch', 'risk'],
+    volume: ['confirm', 'watch', 'risk'],
+    localization: ['confirm', 'watch', 'risk'],
+    cashflow: ['confirm', 'watch', 'risk'],
+    overseas: ['confirm', 'watch', 'risk']
+  };
+  var IVD_SCORE = {
+    install: { confirm: 1, watch: 0, risk: -1 },
+    price: { confirm: 1, watch: 0, risk: -1 },
+    volume: { confirm: 1, watch: 0, risk: -1 },
+    localization: { confirm: 1, watch: 0, risk: -1 },
+    cashflow: { confirm: 1, watch: 0, risk: -1 },
+    overseas: { confirm: 1, watch: 0, risk: -1 }
+  };
+  // [第92条 Q2=甲] IVD 档位表：六维各 ±1 + 原四项各 ±1，总分 −10~+10；不设 gateVeto
+  var IVD_TABLE = [
+    { min: 6, max: 10, verdictText: '建议买入', tone: 'yes' },
+    { min: 0, max: 5, verdictText: '审慎买入', tone: 'watch' },
+    { min: -10, max: -1, verdictText: '不建议买入', tone: 'no' }
+  ];
+  var IVD_SCORE_MIN = -10;
+  var IVD_SCORE_MAX = 10;
+  // 标准释义条文（00-原话 第 1 轮通用框架，程序化抽取；URL 原样保留）
+  var IVD_STD_TEMPLATES = {"install":"装机与单机产出：用“存量装机 × 单机产出”量化收入基础\nIVD的收入高度后置到试剂复购环节，装机是先行指标，单机产出是质量指标。两者都可量化：\n单机试剂产出是迈克生物等公司在调研中直接披露的经营指标。其披露的口径是：免疫单机平均试剂产出约20万元，流水线平均超100万元，大型流水线可达150万元。这意味着“装机增长但单机产出下滑”可以被直接计算和识别——如果一家公司中大型机占比在提升但整体单机产出停滞，说明新增装机可能集中在低产出场景，收入基础在质量上并未加固。https://basic.10jqka.com.cn/300463/#7211024030765996167\n装机结构同样可量化。2025年国内化学发光装机1462台，大型机占比79.14%；面向市场销售的试剂覆盖250项，服务三级医院1930家。迈瑞对“突破大客户”的定义本身就是量化的：试剂量至少要达到医院使用总量的30%以上才算突破，其定位的2200多家双大客户中，截至三季度末突破70家；TLA流水线国内装机180套，发光高速机CL-8000i装机超700台，全年预计超1000台。这些数字直接构成了“装机质量”的量化分母。https://basic.10jqka.com.cn/300760/#11464769633427455544 https://www.leadleo.com/wiki/brief/692822550701357bc6a2607f#2\n另一个可计算的先行指标是仪器收入与试剂收入的增速差。迈克生物2026年上半年大型仪器出库1856台，仪器销售收入同比+54.46%，而自主试剂收入同比-8.08%。仪器先行、试剂滞后的缺口，本身就是一个量化信号：它提示装机正在发生，但试剂放量尚未兑现，后续需要观察这个增速差的收敛节奏。https://basic.10jqka.com.cn/300463/#7211024030765996167","price":"集采与价格：不只看降幅，要看“量价对冲后的毛利率残值”\n集采降幅是公开数字——化学发光肿标+甲功联盟集采平均降幅50%以上，江西生化集采平均降幅约70%，HPV核酸检测试剂集采后销量小幅上升但营业收入大幅下降。但真正可量化的判定，不是降幅本身，而是降价发生的位置和集采后仍能保留的毛利率。https://paper.cnstock.com/html/2026-06/09/content_2229129.htm#1 https://www.leadleo.com/mobile/wiki/brief/692822550701357bc6a2607f#3\n迈克生物提供了一个可直接对照的量化截面：自主试剂毛利率77.46%，在集采大背景下仅下降2.35个百分点；同时核心原料自给率提升至70%以上，成本管控对冲了价格压力。这意味着“集采对利润的冲击”可以被量化为：（集采后毛利率 − 刚性费用率）是否仍为正，以及毛利率降幅是否在收窄。迈克2026年上半年自主试剂出厂价同比仍为下降，但降幅较2025年全年明显收窄，这也是一个可追踪的边际量化信号。https://basic.10jqka.com.cn/300463/#7211024030765996167\n更底层的量化指标是核心原料自给率。化学发光试剂的成本结构高度受制于抗原抗体、诊断酶、磁珠等上游原料，原料自主程度直接决定试剂成本与质量的可控程度。迈瑞已覆盖从生物原材料到试剂产品的完整环节，多个免疫试剂项目使用自产原料。自给率每提升一个台阶，就是在集采降价环境中多保留一块毛利率缓冲，这是一个可以逐期追踪的量化变量。https://www.leadleo.com/wiki/brief/692822550701357bc6a2607f#2","volume":"量端压力：DRG/DIP的量化传导，可以用“测试量增速 vs. 收入增速”来度量\nDRG/DIP从量端独立施压，但“量”本身是可以量化的。一个可直接构造的指标是试剂测试量增速。迈克生物2026年上半年免疫试剂测试量同比+7.56%，临检+5.83%，仅生化因集采影响-2.96%；而同期自主试剂收入是-8.08%。测试量为正、收入为负的“剪刀差”，精确地分离出了两个因素：量端在集采和DRG下仍有真实临床需求支撑（免疫测试量仍在增长），收入下滑的主因是价格而非需求消失。https://basic.10jqka.com.cn/300463/#7211024030765996167\n行业层面的对照数据同样可量化：2025年国内免疫诊断市场规模302亿元，同比-20.00%，但化学发光试剂销量仍增长3.20%——收入承压源于价格下行，而非需求坍塌。集采地区的住院检查检验费用对照研究显示较未改革地区下降19.00%，这是DRG/DIP对单次检验费用量级的量化锚点。https://www.leadleo.com/wiki/brief/692822550701357bc6a2607f#2\n因此，量端压力的量化判定不是“DRG有没有影响”，而是：测试量增速是否转负、以及测试量增速与收入增速的剪刀差是在收窄还是在走阔。如果测试量维持正增长而收入降幅收窄，说明价格端的边际改善在传导；如果测试量本身转负，则量价双杀，判定应直接降级。","localization":"国产替代深度：从“装机台数占比”下沉到“试剂份额”和“高速机单机产出”\n装机占比是一个容易获得的量化数字，但框架反复提示它不充分。真正可量化的替代深度指标是试剂收入份额和高速机/流水线的单机产出。\n迈瑞的量化目标直接给出了可追踪的刻度：核心IVD业务（化学发光、生化、凝血）国内市占率要从10%提升至20%（三年目标）；进口品牌在化学发光领域占有率仍超过60%，凝血更高，且份额高度集中在大样本量医院。国产全自动化学发光系统已占国内检测量约55%—65%，约五年前为35%—45%；二级及三级医院的国产与进口装机比已从约四比六转向六比四。行业化学发光国产化率目前约20%，进口品牌在三级医院高端市场仍占主要份额。https://basic.10jqka.com.cn/300760/#11464769633427455544 https://www.leadleo.com/mobile/wiki/brief/692822550701357bc6a2607f#3 https://www.indexbox.io/zh-hans/store/china-automatic-chemiluminescence-immunoassay-system-market-analysis-forecast-size-trends-and-insights/#1\n这些数字构成了一个可计算的替代进度条：国产试剂收入份额是否在向国产化率的上限收敛、进口品牌在三级医院的试剂份额是否在下降、国产高速机在高端客户中的单机试剂产出是否在向上追赶。迈瑞在上海某头部三甲医院替换进口品牌后，一套免疫流水线加凝血流水线预计带来的年化试剂产出超千万，这就是“替代深度”的一个可量化样本，而不仅仅是“又装了一台机器”。https://basic.10jqka.com.cn/300760/#11464769633427455544","cashflow":"渠道现金流：应收账款周转天数是IVD最刚性的量化预警\n上一轮提到的渠道风险，在量化上是最直接可计算的。应收账款周转天数和经营性现金流与净利润的匹配度，是IVD框架中门槛最清晰的量化指标。\n安图生物的披露提供了一个可参照的分层基准：整体应收账款周转天数103天，其中经销业务52天，直销业务361天。经销与直销的周转天数差异巨大，意味着应收账龄的恶化程度高度取决于渠道结构，不能只看合并数字。行业层面的压力同样可量化：IVD上市公司经营现金流净额2024年较2022年缩水37%，应收账款周转率降至1.67次，回款周期延长至216天。https://www.bseinfo.net/disclosure/2026/2026-03-13/1773387018_675677.pdf#22 https://www.caclp.com/article/?detail_13560.html#1\n个股层面的极端值展示了量化的预警效力：明德生物应收账款周转天数843天（约2.3年），远超百家医疗器械企业136天的平均水平，周转率仅0.45次/年，这是利润表尚未充分反映、但现金流已经确认的实质性恶化。积极的边际信号同样可量化：万孚生物2026年Q2应收账款周转天数缩短39天至127天，经营性现金流由负转正至4.24亿元。https://www.sohu.com/a/960844743_115362#1 https://vipwt1.cfi.net.cn/p20261001000095.html#1\n可操作的量化阈值：应收账款周转天数是否持续走阔、经销/直销渠道的周转天数是否出现结构性恶化、经营性现金流净额/归母净利润是否持续低于1。任一条件持续成立，买入判定应直接降级。","overseas":"出海质量：注册证数量、海外收入占比、区域分散度\n出海的量化不只看海外收入增速，而要看准入资产的积累和收入的地理分布。\n迈克生物2026年上半年海外收入1.39亿元，同比+28.80%；经销商从370余家扩展至430余家，覆盖国家从近100个扩展至102个；新增注册证从2025年全年的106项大幅增至上半年的251项。但海外当前以仪器销售为主，海外毛利率降至24.97%（2025年全年为51.38%），这是“装机先行、试剂滞后”在海外重演的一个可量化截面——仪器先出海，试剂复购的毛利率要等装机存量积累到一定程度才能兑现。https://basic.10jqka.com.cn/300463/#7211024030765996167\n基蛋生物的量化口径是：覆盖约130个国家和地区，超过500家经销商，累计取得近4600个产品入境许可。理邦仪器的数据显示迈瑞国际收入占比首次冲到53%，海外反超国内，这是收入结构位移的一个清晰量化节点。https://cnfin.com/announ/detail/index.html?announ=lc&code=603387&dannoun=lcdetail&id=842807857670#1 https://synapse.zhihuiya.com/organization/25be55af28610a94b3a650382abfa22d#2\n可构造的量化指标：海外收入占比及其趋势、新增注册证数量与存量注册证的比值（反映准入加速还是放缓）、经销商数量增速、以及海外毛利率与国内毛利率的差值（反映海外是停留在低毛利仪器销售还是正在向试剂复购迁移）。"};
+  // 静态摘要（仪表盘 + 总结段 + 免责声明；只作说明文案，不单独计分）
+  var IVD_SUMMARY_TEXT = "一个可量化的IVD判定仪表盘\n维度 | 可量化指标 | 量化观察方向\n装机质量 | 单机试剂产出（免疫/流水线分层）、大型机占比、仪器收入 vs 试剂收入增速差 | 单机产出稳定或上升；增速差收敛\n集采传导 | 集采后自主试剂毛利率及降幅、核心原料自给率、出厂价降幅收窄幅度 | 毛利率残值覆盖刚性费用；自给率提升\n量端压力 | 试剂测试量增速、测试量增速与收入增速的剪刀差 | 测试量维持正增长，剪刀差收窄\n国产替代深度 | 国产试剂收入份额、进口品牌三级医院份额、高速机单机产出 | 份额向国产化率上限收敛，单机产出追赶\n渠道现金流 | 应收账款周转天数（分经销/直销）、经营现金流/净利润 | 周转天数稳定或缩短，现金流匹配利润\n出海质量 | 海外收入占比、新增注册证数量、经销商数量增速、海外毛利率趋势 | 注册覆盖加速，毛利率向试剂复购迁移\nIVD框架不是没有量化角度，而是量化指标需要从经营披露的经营数据中构造，而不是直接取自通用财务比率。单机产出、测试量增速、原料自给率、分渠道应收周转天数、新增注册证数量——这些都是可以逐季追踪、可以跨公司比较、可以设定通过/否决阈值的硬数字。定性判断只发生在最后一步：这些量化信号组合在一起，指向的是“存量价值在加固”还是“在侵蚀”。\n说明：以上量化指标及数据来自公开披露和行业研究，不构成对任何具体个股的买入或卖出建议。不同公司的指标披露口径存在差异（如单机产出的统计范围、测试量的口径），跨公司比较时需先校准口径。";
 
   // [第69条] 「等外部供料」统一文案：一个字都不许改成 0 / 「未取数」/ 估算
   var FEED_TEXT = '等外部供料，未取到';
@@ -114,11 +209,13 @@
     return { score: 0, note: '现价 ' + p + ' 位于' + tag + '（分位 ' + pct + '%）', pct: pct, tier: '合理' };
   }
 
-  function tierOfScore(score) {
-    for (var t = 0; t < SCORE_TABLE.length; t++) {
-      if (score >= SCORE_TABLE[t].min && score <= SCORE_TABLE[t].max) return SCORE_TABLE[t];
+  // [第90条] 第二参 table 可换保险档位表；缺省仍走 SCORE_TABLE（非保险口径一字不变）
+  function tierOfScore(score, table) {
+    var tb = Array.isArray(table) ? table : SCORE_TABLE;
+    for (var t = 0; t < tb.length; t++) {
+      if (score >= tb[t].min && score <= tb[t].max) return tb[t];
     }
-    return { verdictText: '观察', tone: 'watch' };   // 理论不可达：score ∈ [-5,5]
+    return { verdictText: '观察', tone: 'watch' };   // 理论不可达：档位表必须覆盖全区间
   }
 
   function fmtScore(n) {
@@ -182,7 +279,8 @@
     var list = Array.isArray(points) ? points : [];
     var scoring = [];
     for (var k = 0; k < list.length; k++) {
-      if (list[k] && list[k].role === 'score') scoring.push(list[k]);
+      // [第90条] feedscore = 外部供料判定转写来的 ±1，按计分点同等对待（非保险股无此 role）
+      if (list[k] && (list[k].role === 'score' || list[k].role === 'feedscore')) scoring.push(list[k]);
     }
     if (!scoring.length) return null;
     var nullCount = 0;
@@ -255,6 +353,12 @@
     var lt = i.longTermVerdict == null ? null : String(i.longTermVerdict);
     var fscore = numOf(i.fundamentalScore);
     var tone = i.prosperityTone == null ? null : String(i.prosperityTone);
+    // [第90条] 保险股分支开关：缺省/false → 走原五标准路径（输出一字不变）
+    var isIns = !!(i && i.insurance === true);
+    // [第91条] 证券股分支开关：缺省/false → 走原路径（输出一字不变）
+    var isSec = !!(i && i.securities === true);
+    // [第92条] IVD 分支开关：缺省/false → 走原路径（输出一字不改）
+    var isIvd = !!(i && i.ivd === true);
 
     // ---------------------------------------------------------------- [第70条] 外部供料消费
     // 消费条件（WB-C3）：ext.feed 可能整体缺失（服务端 READ_FAILED 响应无该键），
@@ -282,6 +386,22 @@
       return p;
     }
 
+    /** [第90条] 取 longtext 原文（verdictLine / footNote）：只展示、不进计分 */
+    function insTextOf(dotted) {
+      if (!feedOn || !feed || !feed.texts) return null;
+      var t = feed.texts[dotted];
+      if (!t || typeof t.text !== 'string' || !t.text) return null;
+      return t;
+    }
+
+    /** [第92条] 取 IVD longtext 原文（verdictLine）：只展示、不进计分 */
+    function ivdTextOf(dotted) {
+      if (!feedOn || !feed || !feed.texts) return null;
+      var t = feed.texts[dotted];
+      if (!t || typeof t.text !== 'string' || !t.text) return null;
+      return t;
+    }
+
     /** 造一个 feed 点：有供料值 → 值 + 日期/来源三字段；否则**一个字不改**回落原 FEED_TEXT 文案 */
     function mkFeedPoint(key, label, noFeedNote) {
       var p = feedPointOf(key);
@@ -291,7 +411,261 @@
       });
     }
 
+    // ---------------------------------------------------------------- [第90条] 保险三关（feedscore）
+    // 供料判定 token → ±1（INSURANCE_SCORE）；未知 token / 缺供料 / 过期 → null（不可判）。
+    // 供料原文 p.text 另挂 longText 只做展示，**绝不写进 verdict**（第70条口径不破）。
+    var INSURANCE_NOTE = {
+      spread: {
+        safe: '安全（轧差为正且趋势企稳或改善）',
+        observe: '观察但不否决（轧差为正但安全垫薄或趋势收窄）',
+        veto: '前置否决 · 不建议买入'
+      },
+      nbv: {
+        pass: '通过（增速企稳/转正，量补价成立）',
+        slow: '放缓（仍为正但增速收窄）',
+        shrink: '不通过（连续多期负增长且无改善路径）'
+      },
+      pev: {
+        confirm: '确认（低分位＋利差安全＋NBV企稳）',
+        watch: '折价合理（低分位但前两关未同时成立）',
+        trap: '价值陷阱（低 P/EV 且利差安全垫消失）'
+      }
+    };
+    var INSURANCE_TITLE = {
+      spread: '净投资收益率 − 负债刚性成本（新业务预定利率/刚性负债成本）的轧差',
+      nbv: 'NBV 增速：量补价是否成立、增量的可持续性',
+      pev: '历史分位口径（非 pevLow/pevHigh 模型参数）'
+    };
+
+    /** 三关之一 → 计分点（role:'feedscore'）：verdict 收 ±1/0/null，供料原文另存 longText */
+    function mkInsPoint(no, dim, label, feedKey) {
+      var p = feedPointOf(feedKey);
+      var token = (p && typeof p.verdict === 'string' && p.verdict) ? p.verdict : null;
+      var sc = (token != null && Object.prototype.hasOwnProperty.call(INSURANCE_SCORE[dim], token))
+        ? INSURANCE_SCORE[dim][token] : null;
+      var note = (token != null && INSURANCE_NOTE[dim][token]) ? INSURANCE_NOTE[dim][token] : FEED_TEXT;
+      var pt = mkPoint(feedKey, label, 'feedscore', sc, note,
+        token == null ? '需外部供料' : '外部供料 · 未经本系统核验',
+        token == null ? null : { value: token + '（' + p.confidence + '）', asOf: feedAsOf, source: feedSource, url: p.sourceUrl || '' },
+        INSURANCE_TITLE[dim]);
+      pt.longText = (p && typeof p.text === 'string') ? p.text : '';
+      pt.stdText = INSURANCE_STD_TEMPLATES[dim];
+      return pt;
+    }
+
+    var insSpreadToken = null;
+    if (isIns) {
+      var _sp = feedPointOf('ins.spread');
+      insSpreadToken = (_sp && typeof _sp.verdict === 'string') ? _sp.verdict : null;
+    }
+
+    // ---------------------------------------------------------------- [第91条] 证券三关（feedscore）
+    // 供料判定 token → ±1（SECURITIES_SCORE，按 (dim,token) 查本表，严禁跨表流转）；
+    // 未知 token / 缺供料 / 过期 → null（不可判）。供料原文另挂 longText 只做展示，绝不写进 verdict。
+    var SECURITIES_NOTE = {
+      roe: {
+        solid: '通过（轻资本占比高且增速跟得上净资产扩张 / 自营非方向化有进展）',
+        watch: '中性（数据未分化）',
+        hollow: '前置否决 · 不建议买入'
+      },
+      pb: {
+        confirm: '确认（PB 历史低位且轻资本贡献提升 / 非方向化可验证 / 杠杆效率改善）',
+        watch: '低 PB 但 ROE 质量未同步改善（背离可长期存在）',
+        trap: '低 PB 对应 ROE 质量持续恶化'
+      },
+      struct: {
+        advance: '推进（财富管理 / 国际 / 做市等方向收入占比提升、非方向化进展、杠杆配到高 ROE）',
+        watch: '方向不明或混合',
+        stall: '停滞（长期停留「经纪通道＋方向性自营」同质化，轻资本增速持续跑输净资产增速且无转型抓手）'
+      }
+    };
+    var SECURITIES_TITLE = {
+      roe: '轻资本业务收入占比与 ROE 稳定性：ROE 的改善是否来自可持续的轻资本业务',
+      pb: 'PB 与 ROE 的结构和质量联合解读（历史分位口径）',
+      struct: 'α 的来源：业务结构是否指向更高的 ROE 稳定性或资本效率'
+    };
+
+    /** 三关之一 → 计分点（role:'feedscore'）：verdict 收 ±1/0/null，供料原文另存 longText */
+    function mkSecPoint(no, dim, label, feedKey) {
+      var p = feedPointOf(feedKey);
+      var token = (p && typeof p.verdict === 'string' && p.verdict) ? p.verdict : null;
+      var sc = (token != null && Object.prototype.hasOwnProperty.call(SECURITIES_SCORE[dim], token))
+        ? SECURITIES_SCORE[dim][token] : null;
+      var note = (token != null && SECURITIES_NOTE[dim][token]) ? SECURITIES_NOTE[dim][token] : FEED_TEXT;
+      var pt = mkPoint(feedKey, label, 'feedscore', sc, note,
+        token == null ? '需外部供料' : '外部供料 · 未经本系统核验',
+        token == null ? null : { value: token + '（' + p.confidence + '）', asOf: feedAsOf, source: feedSource, url: p.sourceUrl || '' },
+        SECURITIES_TITLE[dim]);
+      pt.longText = (p && typeof p.text === 'string') ? p.text : '';
+      pt.stdText = SECURITIES_STD_TEMPLATES[dim];
+      return pt;
+    }
+
+    var secRoeToken = null;
+    var secPbToken = null;
+    var secStructToken = null;
+    if (isSec) {
+      var _sr = feedPointOf('sec.roe');
+      var _spb = feedPointOf('sec.pb');
+      var _sst = feedPointOf('sec.struct');
+      secRoeToken = (_sr && typeof _sr.verdict === 'string') ? _sr.verdict : null;
+      secPbToken = (_spb && typeof _spb.verdict === 'string') ? _spb.verdict : null;
+      secStructToken = (_sst && typeof _sst.verdict === 'string') ? _sst.verdict : null;
+    }
+
+    // ---------------------------------------------------------------- [第92条] IVD 六维（feedscore）
+    // 供料判定 token → ±1（IVD_SCORE，按 (dim,token) 查本表，严禁跨表流转）；
+    // 未知 token / 缺供料 / 过期 → null（不可判）。供料原文另挂 longText 只做展示，绝不写进 verdict。
+    var IVD_NOTE = {
+      install: {
+        confirm: '确认（装机与单机产出同步验证）',
+        watch: '观察（前置指标通过，质量指标待验证）',
+        risk: '风险（装机或单机产出走弱）'
+      },
+      price: {
+        confirm: '确认（集采后毛利率残值覆盖刚性费用且降幅收窄）',
+        watch: '观察（毛利率残值尚可，需观察企稳）',
+        risk: '风险（集采与价格挤压超预期）'
+      },
+      volume: {
+        confirm: '确认（测试量正增长且剪刀差收窄）',
+        watch: '观察（间接信号偏正但核心量化缺失）',
+        risk: '风险（测试量转负，量价双杀）'
+      },
+      localization: {
+        confirm: '确认（国产试剂份额提升可验证）',
+        watch: '观察（装机推进，份额深度待验证）',
+        risk: '风险（份额深度验证失败）'
+      },
+      cashflow: {
+        confirm: '确认（应收周转稳定且现金流匹配利润）',
+        watch: '观察（应收/利润偏高但经营现金流转正中）',
+        risk: '风险（应收/利润偏高叠加经营现金流为负）'
+      },
+      overseas: {
+        confirm: '确认（海外占比与增速形成第二曲线）',
+        watch: '观察（高毛利但低体量低增速）',
+        risk: '风险（海外占比与增速走弱）'
+      }
+    };
+    var IVD_TITLE = {
+      install: '存量装机 × 单机产出：装机先行指标与单机产出质量指标',
+      price: '集采与价格：量价对冲后的毛利率残值',
+      volume: '量端压力：测试量增速 vs. 收入增速',
+      localization: '国产替代深度：试剂份额与高速机单机产出',
+      cashflow: '渠道现金流：应收账款周转天数与经营现金流匹配度',
+      overseas: '出海质量：注册证数量、海外收入占比、区域分散度'
+    };
+
+    /** IVD 六维之一 → 计分点（role:'feedscore'）：verdict 收 ±1/0/null，供料原文另存 longText */
+    function mkIvdPoint(no, dim, label, feedKey) {
+      var p = feedPointOf(feedKey);
+      var token = (p && typeof p.verdict === 'string' && p.verdict) ? p.verdict : null;
+      var sc = (token != null && Object.prototype.hasOwnProperty.call(IVD_SCORE[dim], token))
+        ? IVD_SCORE[dim][token] : null;
+      var note = (token != null && IVD_NOTE[dim][token]) ? IVD_NOTE[dim][token] : FEED_TEXT;
+      var pt = mkPoint(feedKey, label, 'feedscore', sc, note,
+        token == null ? '需外部供料' : '外部供料 · 未经本系统核验',
+        token == null ? null : { value: token + '（' + p.confidence + '）', asOf: feedAsOf, source: feedSource, url: p.sourceUrl || '' },
+        IVD_TITLE[dim]);
+      pt.longText = (p && typeof p.text === 'string') ? p.text : '';
+      pt.stdText = IVD_STD_TEMPLATES[dim];
+      return pt;
+    }
+
+    var ivdInstallToken = null;
+    var ivdPriceToken = null;
+    var ivdVolumeToken = null;
+    var ivdLocalizationToken = null;
+    var ivdCashflowToken = null;
+    var ivdOverseasToken = null;
+    if (isIvd) {
+      var _ivI = feedPointOf('ivd.install');
+      var _ivP = feedPointOf('ivd.price');
+      var _ivV = feedPointOf('ivd.volume');
+      var _ivL = feedPointOf('ivd.localization');
+      var _ivC = feedPointOf('ivd.cashflow');
+      var _ivO = feedPointOf('ivd.overseas');
+      ivdInstallToken = (_ivI && typeof _ivI.verdict === 'string') ? _ivI.verdict : null;
+      ivdPriceToken = (_ivP && typeof _ivP.verdict === 'string') ? _ivP.verdict : null;
+      ivdVolumeToken = (_ivV && typeof _ivV.verdict === 'string') ? _ivV.verdict : null;
+      ivdLocalizationToken = (_ivL && typeof _ivL.verdict === 'string') ? _ivL.verdict : null;
+      ivdCashflowToken = (_ivC && typeof _ivC.verdict === 'string') ? _ivC.verdict : null;
+      ivdOverseasToken = (_ivO && typeof _ivO.verdict === 'string') ? _ivO.verdict : null;
+    }
+
     var items = [];
+
+    // [第92条] IVD 分支：六维 ①②③④⑤⑥ 排在原四项之前（原四项顺延为 ⑦–⑩；第 ⑤ 长期走势整项不构造）
+    if (isIvd) {
+      items.push(mkItem('①', 'install', '装机与单机产出',
+        [mkIvdPoint('①', 'install', '装机与单机产出', 'ivd.install')],
+        ivdInstallToken == null ? FEED_TEXT : (IVD_NOTE.install[ivdInstallToken] || FEED_TEXT),
+        '外部供料 · 未经本系统核验'));
+      items.push(mkItem('②', 'price', '集采与价格',
+        [mkIvdPoint('②', 'price', '集采与价格', 'ivd.price')],
+        ivdPriceToken == null ? FEED_TEXT : (IVD_NOTE.price[ivdPriceToken] || FEED_TEXT),
+        '外部供料 · 未经本系统核验'));
+      items.push(mkItem('③', 'volume', '量端压力',
+        [mkIvdPoint('③', 'volume', '量端压力', 'ivd.volume')],
+        ivdVolumeToken == null ? FEED_TEXT : (IVD_NOTE.volume[ivdVolumeToken] || FEED_TEXT),
+        '外部供料 · 未经本系统核验'));
+      items.push(mkItem('④', 'localization', '国产替代深度',
+        [mkIvdPoint('④', 'localization', '国产替代深度', 'ivd.localization')],
+        ivdLocalizationToken == null ? FEED_TEXT : (IVD_NOTE.localization[ivdLocalizationToken] || FEED_TEXT),
+        '外部供料 · 未经本系统核验'));
+      items.push(mkItem('⑤', 'cashflow', '渠道现金流',
+        [mkIvdPoint('⑤', 'cashflow', '渠道现金流', 'ivd.cashflow')],
+        ivdCashflowToken == null ? FEED_TEXT : (IVD_NOTE.cashflow[ivdCashflowToken] || FEED_TEXT),
+        '外部供料 · 未经本系统核验'));
+      items.push(mkItem('⑥', 'overseas', '出海质量',
+        [mkIvdPoint('⑥', 'overseas', '出海质量', 'ivd.overseas')],
+        ivdOverseasToken == null ? FEED_TEXT : (IVD_NOTE.overseas[ivdOverseasToken] || FEED_TEXT),
+        '外部供料 · 未经本系统核验'));
+    }
+
+    // [第91条] 证券分支：①②③ 三关排在最前（原四项顺延为 ④–⑦；第 ⑤ 长期走势整项不构造）
+    if (isSec) {
+      items.push(mkItem('①', 'roeQuality', 'ROE 的可持续性（含金量）',
+        [mkSecPoint('①', 'roe', 'ROE 的可持续性（含金量）', 'sec.roe')],
+        secRoeToken == null ? FEED_TEXT : (SECURITIES_NOTE.roe[secRoeToken] || FEED_TEXT),
+        '外部供料 · 未经本系统核验'));
+      items.push(mkItem('②', 'pbRoeMatch', 'PB 与 ROE 的匹配',
+        [mkSecPoint('②', 'pb', 'PB 与 ROE 的匹配', 'sec.pb')],
+        secPbToken == null ? FEED_TEXT : (SECURITIES_NOTE.pb[secPbToken] || FEED_TEXT),
+        '外部供料 · 未经本系统核验'));
+      items.push(mkItem('③', 'bizStructure', '业务结构的演进方向',
+        [mkSecPoint('③', 'struct', '业务结构的演进方向', 'sec.struct')],
+        secStructToken == null ? FEED_TEXT : (SECURITIES_NOTE.struct[secStructToken] || FEED_TEXT),
+        '外部供料 · 未经本系统核验'));
+    }
+
+    // [第90条] 保险分支：①②③ 三关排在最前（原四项顺延为 ④–⑦）
+    if (isIns) {
+      items.push(mkItem('①', 'spreadCushion', '利差安全垫（前置否决）',
+        [mkInsPoint('①', 'spread', '利差安全垫', 'ins.spread')],
+        insSpreadToken == null ? FEED_TEXT : (INSURANCE_NOTE.spread[insSpreadToken] || FEED_TEXT),
+        '外部供料 · 未经本系统核验'));
+      var _nbv = feedPointOf('ins.nbv');
+      var _nbvTok = (_nbv && typeof _nbv.verdict === 'string') ? _nbv.verdict : null;
+      items.push(mkItem('②', 'nbvGrowth', 'NBV 增速',
+        [mkInsPoint('②', 'nbv', 'NBV 增速', 'ins.nbv')],
+        _nbvTok == null ? FEED_TEXT : (INSURANCE_NOTE.nbv[_nbvTok] || FEED_TEXT),
+        '外部供料 · 未经本系统核验'));
+      var _pev = feedPointOf('ins.pev');
+      var _pevTok = (_pev && typeof _pev.verdict === 'string') ? _pev.verdict : null;
+      items.push(mkItem('③', 'pevValuation', 'P/EV 估值',
+        [mkInsPoint('③', 'pev', 'P/EV 估值', 'ins.pev')],
+        _pevTok == null ? FEED_TEXT : (INSURANCE_NOTE.pev[_pevTok] || FEED_TEXT),
+        '外部供料 · 未经本系统核验'));
+    }
+
+    /** 原 ①–④ 的序号：保险/证券分支顺延为 ④–⑦，IVD 分支顺延为 ⑦–⑩，其余原样；三表互不复用 */
+    function noFor(n) {
+      if (!isIns && !isSec && !isIvd) return n;
+      if (isIvd) return ({ '①': '⑦', '②': '⑧', '③': '⑨', '④': '⑩' })[n] || n;
+      return ({ '①': '④', '②': '⑤', '③': '⑥', '④': '⑦' })[n] || n; // 保险/证券原表不动
+    }
 
     // ---------------------------------------------------------------- [第71条 S1] PE 行业均值·四态显示矩阵
     // 07 §三 3.1（显示矩阵）/ 3.2（算术公式钉死）/ 3.3（来源标签随数据源切换）/ 3.4（内部兜底不连坐 feed）。
@@ -341,7 +715,10 @@
       }
       // 态 2：内部有值、外部无 —— 只搬算术，不写任何结论词（§三 3.6）
       var noteIn = 'PE ' + fmt2(pe) + ' 倍 · 行业均值 ' + fmt2(avgIn) + ' 倍（东财行业估值）· ' + peersRelText(pe, avgIn);
-      return mkPoint('val.peers', PEERS_LABEL, 'feed', null, noteIn, 'analysis · comparison.industryAvg（东财行业均值）');
+      var ptIn = mkPoint('val.peers', PEERS_LABEL, 'feed', null, noteIn, 'analysis · comparison.industryAvg（东财行业均值）');
+      // [第91条补丁] 态 2 为内部东财行业均值兜底（非外部供料）：标 internal，渲染为「说明」而非「缺口」
+      ptIn.internal = true;
+      return ptIn;
     }
 
     // ================= [第72条 20261215-d] 形态识别 × 多指标金叉对拍 =================
@@ -537,7 +914,7 @@
     //   （第70条起接 data/feed/decision/<symbol>.json；无值/过期一律回落原句）
     vPoints.push(mkPeersPoint());
     vPoints.push(mkFeedPoint('val.revise', '增速修正 / PEG 陷阱', '增速修正 / PEG 陷阱：' + FEED_TEXT));
-    items.push(mkItem('①', 'valuation', '估值', vPoints, vNote, vSource));
+    items.push(mkItem(noFor('①'), 'valuation', '估值', vPoints, vNote, vSource));
 
     // ② 行业景气（[第52条 S3] 双层判定：note 由后端合成表给出，前端不再二次判断）
     var pPoints = [];
@@ -569,7 +946,7 @@
     pPoints.push(mkFeedPoint('pro.tech', '技术路线替代风险', '技术路线替代风险：' + FEED_TEXT));
     pPoints.push(mkFeedPoint('pro.chain', '产业链位置与利润分配', '产业链位置与利润分配：' + FEED_TEXT));
     pPoints.push(mkFeedPoint('pro.trend', '真趋势 vs 一次性主题', '真趋势 vs 一次性主题：' + FEED_TEXT));
-    items.push(mkItem('②', 'prosperity', '行业景气', pPoints, pNote,
+    items.push(mkItem(noFor('②'), 'prosperity', '行业景气', pPoints, pNote,
       'industry-prosperity · verdict.tone（合成档）'));
 
     // ③ 基本面：≥60 记 +1，<60 记 -1（第53条保留「低于 60 记 -1」）
@@ -628,7 +1005,7 @@
       fPoints.push(mkPoint('fun.m4', '商业模式 / 护城河 / 管理层', 'feed', null, m4txt,
         '外部供料 · 未经本系统核验', { value: m4txt, asOf: feedAsOf, source: feedSource, url: m4url }));
     }
-    items.push(mkItem('③', 'fundamental', '基本面', fPoints, fNote, 'analysis · fundamental.score'));
+    items.push(mkItem(noFor('③'), 'fundamental', '基本面', fPoints, fNote, 'analysis · fundamental.score'));
 
     // ④ 技术面：只看技术面长期（上行 +1 / 震荡 0 / 下行 -1）；当日方向不进判定/note/source
     var tPoints = [];
@@ -679,9 +1056,13 @@
     }
     // [第72条] 原「恒等外部供料（role=feed）」→ 内部现成数据四态对拍（role 恒 explain，不进聚合分母）
     tPoints.push(mkPatternPoint());
-    items.push(mkItem('④', 'tech', '技术面', tPoints, tNote, 'price-action · data.longTerm.verdict'));
+    items.push(mkItem(noFor('④'), 'tech', '技术面', tPoints, tNote, 'price-action · data.longTerm.verdict'));
 
     // ⑤ 长期走势（[第52条 S6-c] 三态分开说：计算中 / 未取到（数据不足）/ 未就绪）
+    // [第90条] 保险分支整项不构造（含 lt.cross 互证解释点），不留空壳
+    // [第91条] 证券分支同样整项不构造（删第 ⑤ 项长期走势，含 lt.cross）
+    // [第92条] IVD 分支同样整项不构造（删第 ⑤ 项长期走势，含 lt.cross）
+    if (!isIns && !isSec && !isIvd) {
     var lPoints = [];
     var lVerdict = null;
     var lNote;
@@ -715,6 +1096,7 @@
       '本页 ①–④ 项分（本地拼句）'));
     items.push(mkItem('⑤', 'longTerm', '长期走势', lPoints, lNote,
       'long-term-judgment · judgment.verdict'));
+    }
 
     var judged = 0;
     var score = 0;
@@ -732,16 +1114,47 @@
     }
     var total = items.length;
 
+    // [第90条 Q2＝乙] 前置否决：只认 ① 利差 ins.spread.verdict==='veto'（②shrink / ③trap 只记 −1，不压档）
+    // [第91条 Q2＝乙] 证券前置否决：只认 ① ROE 含金量 sec.roe.verdict==='hollow'（②trap / ③stall 只记 −1，不压档）
+    var gateVeto = ((isIns && insSpreadToken === 'veto') || (isSec && secRoeToken === 'hollow'))
+      ? (isIns && insSpreadToken === 'veto'
+        ? { key: 'spreadCushion', label: '第一关否决', reason: '利差安全垫为负且无负债成本下行路径' }
+        : { key: 'roeQuality', label: '第一关否决', reason: 'ROE 含金量不通过（改善主要来自自营方向性收益或一次性投资收益，轻资本停滞或费率持续下行）' })
+      : null;
+
+    var tierTable = isSec ? SECURITIES_SCORE_TABLE : (isIns ? INSURANCE_SCORE_TABLE : (isIvd ? IVD_TABLE : SCORE_TABLE));
+    var scoreMin = isSec ? SECURITIES_SCORE_MIN : (isIns ? INSURANCE_SCORE_MIN : (isIvd ? IVD_SCORE_MIN : SCORE_MIN));
+    var scoreMax = isSec ? SECURITIES_SCORE_MAX : (isIns ? INSURANCE_SCORE_MAX : (isIvd ? IVD_SCORE_MAX : SCORE_MAX));
+    // [第91条 Q6＝甲] 三关全缺：不出档位、落「观察」；不改 judged 语义（judged 仍为 4）
+    var secCoreMissing = isSec && secRoeToken === null && secPbToken === null && secStructToken === null;
+    // [第92条 Q2=甲] 六维全缺：不出档位、落「观察」；不改 judged 语义（judged 仍为原四项可判数）
+    var ivdCoreMissing = isIvd && ivdInstallToken === null && ivdPriceToken === null
+      && ivdVolumeToken === null && ivdLocalizationToken === null
+      && ivdCashflowToken === null && ivdOverseasToken === null;
+
     var verdictText;
     var tone_;
     if (judged === 0) {
       verdictText = '观察';       // [第51条 ③A] 一条都判不了 → 不硬给档位
       tone_ = 'watch';
+    } else if (secCoreMissing) {
+      // [第91条 Q6＝甲] 必须落在 tierOfScore 之前（judged=4 的场景 judged===0 分支盖不住）
+      verdictText = '观察';
+      tone_ = 'watch';
+    } else if (ivdCoreMissing) {
+      // [第92条 Q2=甲] 必须落在 tierOfScore 之前（原四项有分的场景 judged===0 分支盖不住）
+      verdictText = '观察';
+      tone_ = 'watch';
     } else {
-      // [第53条 S1] 三档总分查表：3~5 建议买入 / 0~2 审慎买入 / -5~-1 不建议买入
-      var tier = tierOfScore(score);
+      // [第53条 S1] 三档总分查表（保险/证券分支换各自 ±7 表）
+      var tier = tierOfScore(score, tierTable);
       verdictText = tier.verdictText;
       tone_ = tier.tone;
+    }
+    if (gateVeto) {
+      // 前置否决覆盖总分档位：P/EV 再低也不构成买入理由
+      verdictText = '不建议买入';
+      tone_ = 'no';
     }
 
     return {
@@ -758,6 +1171,29 @@
       total: total,
       skipped: total - judged,
       items: items,
+      // [第90条] 以下字段只在保险分支出现：非保险股返回体与改前**逐字一致**（A9 硬要求）
+      insurance: isIns ? true : undefined,
+      // [第92条] IVD 分支标记（非 IVD 序列化键集合逐字不变）
+      ivd: isIvd ? true : undefined,
+      // [第91条] 保险/证券分支各自带 scoreMin/scoreMax（±7）；[第92条] IVD 带 ±10；其余仍缺省（逐字一致）
+      scoreMin: (isIns || isSec || isIvd) ? scoreMin : undefined,
+      scoreMax: (isIns || isSec || isIvd) ? scoreMax : undefined,
+      gateVeto: gateVeto || undefined,
+      insuranceTexts: isIns ? {
+        verdictLine: insTextOf('factors.insurance.verdictLine'),
+        footNote: insTextOf('factors.insurance.footNote')
+      } : undefined,
+      // [第91条] 以下字段只在证券分支出现：非证券/保险股返回体与改前逐字一致
+      securities: isSec ? true : undefined,
+      securitiesTexts: isSec ? {
+        verdictLine: insTextOf('factors.securities.verdictLine')
+      } : undefined,
+      coreMissing: isSec ? secCoreMissing : undefined,
+      // [第92条] 以下字段只在 IVD 分支出现：非 IVD 股返回体与改前逐字一致（新增独立键，不改 coreMissing 行）
+      ivdTexts: isIvd ? {
+        verdictLine: ivdTextOf('factors.ivd.verdictLine')
+      } : undefined,
+      ivdCoreMissing: isIvd ? ivdCoreMissing : undefined,
       // [第52条 S3] ② 的展开区数据（原样透传，渲染时才转义；null = 不出展开区）
       prosperityDetail: i.prosperityDetail || null,
       // [第70条] 供料状态摘要（只给「段② 底部一行」用；不参与打分、不进 items）
@@ -785,7 +1221,15 @@
    */
   function summaryText(g) {
     var r = g || judge({});
-    if (r.judged === 0) return '五标准均不可判：' + r.total + ' 项数据未就绪，暂不给结论';
+    if (r.judged === 0) {
+      // [第90条] 保险分支文案（非保险股维持原文一字不改）
+      if (r.insurance === true) return '保险专属标准均不可判：' + r.total + ' 项数据未就绪，暂不给结论';
+      // [第91条] 证券分支文案（非证券股维持原文一字不改）
+      if (r.securities === true) return '证券专属标准均不可判：' + r.total + ' 项数据未就绪，暂不给结论';
+      // [第92条] IVD 分支文案（非 IVD 股维持原文一字不改）
+      if (r.ivd === true) return 'IVD 十标准均不可判：' + r.total + ' 项数据未就绪，暂不给结论';
+      return '五标准均不可判：' + r.total + ' 项数据未就绪，暂不给结论';
+    }
     return '得分 ' + fmtScore(r.score) + '（可判 ' + r.judged + '/共 ' + r.total + '）：' + r.verdictText;
   }
 
@@ -801,7 +1245,13 @@
       text: g.verdictText,
       tone: 'sd-v-' + (g.tone === 'yes' ? 'yes' : (g.tone === 'no' ? 'no' : 'watch')),
       html: '<div class="sd-verdict sd-v-' + (g.tone === 'yes' ? 'yes' : (g.tone === 'no' ? 'no' : 'watch')) + '">' + esc(g.verdictText) + '</div>'
+        + (g.gateVeto ? '<div class="sd-g2-veto">' + esc(vetoTextOf(g)) + '</div>' : '')
     };
+  }
+
+  /** [第91条] 前置否决行文案按分支取（保险→保险文案；证券→证券文案；禁复用保险文案） */
+  function vetoTextOf(g) {
+    return (g && g.insurance === true) ? INSURANCE_VETO_TEXT : SECURITIES_VETO_TEXT;
   }
 
   /** [第52条 S3] ② 展开区：3 条驱动 + 2 条证伪信号 + 来源链接 + asOf。
@@ -837,7 +1287,15 @@
   /** 点值渲染：+1 / 0 / −1 / 缺口 / 已供料（[第70条] 供料不是 ±1 判定，用中性色，不得用红绿） */
   function pointMark(p) {
     if (p.role === 'feed') {
-      return p.feedValue ? { cls: 'sd-g2-pt-feed', text: '已供料' } : { cls: 'sd-g2-pt-na', text: '缺口' };
+      if (p.feedValue) return { cls: 'sd-g2-pt-feed', text: '已供料' };
+      // [第91条补丁] 内部数据兜底（val.peers 态 2）有值 → 「说明」；真无数据才「缺口」
+      if (p.internal === true) return { cls: 'sd-g2-pt-na', text: '说明' };
+      return { cls: 'sd-g2-pt-na', text: '缺口' };
+    }
+    // [第90条] 供料判定转写来的 ±1：中性灰，不走红绿（供料不是本系统判定）
+    if (p.role === 'feedscore') {
+      if (p.verdict === null || p.verdict === undefined) return { cls: 'sd-g2-pt-na', text: '缺口' };
+      return { cls: 'sd-g2-pt-feedscore', text: '供料 ' + (p.verdict > 0 ? '+1' : (p.verdict < 0 ? '-1' : '0')) };
     }
     if (p.role === 'explain') return { cls: 'sd-g2-pt-na', text: '说明' };
     if (p.verdict === null) return { cls: 'sd-g2-pt-na', text: '—' };
@@ -894,15 +1352,18 @@
         + '<span class="sd-g2-ptn"' + (p.title ? ' title="' + esc(p.title) + '"' : '') + '>' + esc(p.note) + '</span>'
         + (p.source ? '<span class="sd-g2-ptsrc">' + esc(p.source) + '</span>' : '')
         + feedMetaHtml(p)
-        + '</div>';
+        + '</div>'
+        // [第90条] 标准释义（模板条文）＋ 分析结果原文（外部供料，esc 转义、保留换行）
+        + (p.stdText ? '<div class="sd-g2-std">标准释义：' + esc(p.stdText) + '</div>' : '')
+        + (p.longText ? '<div class="sd-g2-longtext">' + esc(p.longText) + '</div>' : '');
     }).join('');
-    var cov = '可判 ' + pts.filter(function (p) { return p.role === 'score' && p.verdict !== null; }).length
-      + '/' + pts.filter(function (p) { return p.role === 'score'; }).length + ' 计分点 · 共 ' + pts.length + ' 个考察点';
+    var cov = '可判 ' + pts.filter(function (p) { return (p.role === 'score' || p.role === 'feedscore') && p.verdict !== null; }).length
+      + '/' + pts.filter(function (p) { return p.role === 'score' || p.role === 'feedscore'; }).length + ' 计分点 · 共 ' + pts.length + ' 个考察点';
     return '<div class="sd-g2-body">'
       + '<div class="sd-g2-bh">' + esc(it.label) + ' · ' + esc(cov) + '</div>'
       + rows
       + '<div class="sd-g2-psrc">判定来源：' + esc(it.source) + '</div>'
-      + (it.no === '②' ? (extHtml || '') : '')
+      + (it.key === 'prosperity' ? (extHtml || '') : '')
       + '</div>';
   }
 
@@ -917,7 +1378,7 @@
       var mark = s === null ? '—' : (s > 0 ? '✓' : (s < 0 ? '✗' : '·'));
       var cls = s === null ? 'sd-g2-na' : (s > 0 ? 'sd-g2-ok' : (s < 0 ? 'sd-g2-no' : 'sd-g2-mid'));
       var pts = Array.isArray(it.points) ? it.points : [];
-      var scoring = pts.filter(function (p) { return p.role === 'score'; });
+      var scoring = pts.filter(function (p) { return p.role === 'score' || p.role === 'feedscore'; });
       var okScoring = scoring.filter(function (p) { return p.verdict !== null; });
       var sum = fmtScore(s == null ? 0 : s);
       return '<details class="sd-g2-fold" data-no="' + esc(it.no) + '">'
@@ -937,11 +1398,34 @@
     var meta = ['可判 ' + g.judged + '/共 ' + g.total];
     if (g.neutral) meta.push('中性 ' + g.neutral + ' 项');
     if (g.total - g.judged) meta.push((g.total - g.judged) + ' 项不可判');
-    var foot = '<div class="sd-g2-foot">得分 ' + fmtScore(g.score) + ' / ' + SCORE_MAX + '（' + meta.join('，') + '）'
+    // [第90条] 保险分支脚注写 +7（非保险仍 / 5，文本一字不变）
+    // [第91条] 保险/证券分支统一读 g.scoreMax（不再硬取常量；非证券仍 SCORE_MAX）
+    var capText = ((g.insurance === true || g.securities === true) || g.ivd === true)
+      ? ('+' + (g.scoreMax != null ? g.scoreMax : (g.insurance === true ? INSURANCE_SCORE_MAX : (g.securities === true ? SECURITIES_SCORE_MAX : IVD_SCORE_MAX))))
+      : SCORE_MAX;
+    var foot = '<div class="sd-g2-foot">得分 ' + fmtScore(g.score) + ' / ' + capText + '（' + meta.join('，') + '）'
       + '<span class="sd-g2-ver">口径 ' + esc(G2_DECISION_SCHEMA_VERSION) + '</span></div>';
     // [第70条] 供料状态行：`.sd-g2-foot` 之前、同屏至多一行（优先级见 buildFeedLine）
     var feedLine = buildFeedLine(g.feedInfo);
-    return '<div class="sd-g2-box"><div class="sd-g2-h">五标准逐条核对</div>' + rows + feedLine + foot + '</div>';
+    // [第91条] 标题三分支：保险/证券 → 七标准逐条核对；其余五标准
+    // [第92条] 四分支：IVD → 十标准逐条核对
+    var title = (g.ivd === true) ? '十标准逐条核对' : ((g.insurance === true || g.securities === true) ? '七标准逐条核对' : '五标准逐条核对');
+    var vetoLine = g.gateVeto ? '<div class="sd-g2-veto">' + esc(vetoTextOf(g)) + '</div>' : '';
+    return '<div class="sd-g2-box"><div class="sd-g2-h">' + title + '</div>' + vetoLine + rows
+      + (g.insurance === true ? buildInsuranceSummary(g.insuranceTexts) : '')
+      + (g.securities === true ? buildInsuranceSummary(g.securitiesTexts) : '')
+      + (g.ivd === true ? buildInsuranceSummary(g.ivdTexts) : '')
+      + feedLine + foot + '</div>';
+  }
+
+  /** [第90条] 三关之后统一一块「综合判定（外部供料原文）」：只展示原文，不进计分 */
+  function buildInsuranceSummary(t) {
+    if (!t) return '';
+    var parts = [];
+    if (t.verdictLine && t.verdictLine.text) parts.push('<div class="sd-g2-longtext">' + esc(t.verdictLine.text) + '</div>');
+    if (t.footNote && t.footNote.text) parts.push('<div class="sd-g2-longtext">' + esc(t.footNote.text) + '</div>');
+    if (!parts.length) return '';
+    return '<div class="sd-g2-ins-sum"><div class="sd-g2-bh">综合判定（外部供料原文）</div>' + parts.join('') + '</div>';
   }
 
   /**
@@ -1034,6 +1518,12 @@
       + '#sdRoot .sd-g2-pt-na{color:#6f7c8c}'
       // [第70条] 已供料：中性色（供料不是 ±1 判定，严禁复用 ok/no 红绿）
       + '#sdRoot .sd-g2-pt-feed{color:#8fb6d9}'
+      // [第90条] 供料判定点（feedscore）中性灰底；长文本原文块；前置否决行
+      + '#sdRoot .sd-g2-pt-feedscore{color:#9aa7b6;background:rgba(255,255,255,.06);border-radius:3px;padding:0 4px}'
+      + '#sdRoot .sd-g2-std{margin:4px 0 2px;padding:5px 8px;border-left:2px solid #26313f;background:rgba(255,255,255,.03);font-size:11px;color:#8b98a8;line-height:1.65;white-space:pre-wrap}'
+      + '#sdRoot .sd-g2-longtext{margin:4px 0 2px;padding:5px 8px;border-left:2px solid #3b4b5e;background:rgba(255,255,255,.04);font-size:11px;color:#aab7c6;line-height:1.7;white-space:pre-wrap;word-break:break-word}'
+      + '#sdRoot .sd-g2-ins-sum{margin-top:8px;padding:6px 8px;border:1px solid #26313f;border-radius:4px;background:rgba(255,255,255,.02)}'
+      + '#sdRoot .sd-g2-veto{margin:6px 0;padding:5px 8px;border-left:3px solid #b5564f;background:rgba(181,86,79,.12);color:#e8a8a4;font-size:12px}'
       + '#sdRoot .sd-g2-ptfeed{color:#5b8fb9;font-size:10px;flex:1 1 100%;margin-top:1px}'
       + '#sdRoot .sd-g2-feedline{margin-top:6px;font-size:11px;color:#d9c07a}'
       + '#sdRoot .sd-g2-ptl{color:#cfd9e4;flex:0 0 auto}'
@@ -1066,6 +1556,31 @@
     FUNDAMENTAL_MIN: FUNDAMENTAL_MIN,
     SCORE_MIN: SCORE_MIN,
     SCORE_MAX: SCORE_MAX,
+    // [第90条] 保险分支口径（导出供守卫直接测档位边界与枚举，不承诺对外稳定）
+    INSURANCE_ENUMS: INSURANCE_ENUMS,
+    INSURANCE_SCORE: INSURANCE_SCORE,
+    INSURANCE_SCORE_TABLE: INSURANCE_SCORE_TABLE,
+    INSURANCE_SCORE_MIN: INSURANCE_SCORE_MIN,
+    INSURANCE_SCORE_MAX: INSURANCE_SCORE_MAX,
+    INSURANCE_STD_TEMPLATES: INSURANCE_STD_TEMPLATES,
+    // [第91条] 证券分支口径（导出供守卫直接测档位边界与枚举，不承诺对外稳定）
+    SECURITIES_ENUMS: SECURITIES_ENUMS,
+    SECURITIES_SCORE: SECURITIES_SCORE,
+    SECURITIES_SCORE_TABLE: SECURITIES_SCORE_TABLE,
+    SECURITIES_SCORE_MIN: SECURITIES_SCORE_MIN,
+    SECURITIES_SCORE_MAX: SECURITIES_SCORE_MAX,
+    SECURITIES_STD_TEMPLATES: SECURITIES_STD_TEMPLATES,
+    SECURITIES_SUMMARY_TEXT: SECURITIES_SUMMARY_TEXT,
+    SECURITIES_VETO_TEXT: SECURITIES_VETO_TEXT,
+    // [第92条] IVD 分支口径（导出供守卫直接测档位边界与枚举，不承诺对外稳定）
+    IVD_ENUMS: IVD_ENUMS,
+    IVD_SCORE: IVD_SCORE,
+    IVD_TABLE: IVD_TABLE,
+    IVD_SCORE_TABLE: IVD_TABLE,
+    IVD_SCORE_MIN: IVD_SCORE_MIN,
+    IVD_SCORE_MAX: IVD_SCORE_MAX,
+    IVD_STD_TEMPLATES: IVD_STD_TEMPLATES,
+    IVD_SUMMARY_TEXT: IVD_SUMMARY_TEXT,
     FEED_TEXT: FEED_TEXT,
     LOGIC_STOP_LIST: LOGIC_STOP_LIST,
     // [第55条] ① 位置法（导出供守卫与其它模块复用，避免第二处实现漂移）

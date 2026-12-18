@@ -71,7 +71,7 @@
   ];
 
   // [第47条 S2] 快照端点：GET 读（判陈旧在服务端做，只用本地元信息）/ POST 回写 / POST regenerate（用户手动重算）
-  var SNAPSHOT_READ_TIMEOUT_MS = 3000;
+  var SNAPSHOT_READ_TIMEOUT_MS = 10000; // [第91条补丁] 原 3000：快照响应可达 1.1MB，服务端忙时耗时 3035ms 会误判端点不可用并丢失证券/保险/供料标志；放宽到 10s
   var SNAPSHOT_WRITE_TIMEOUT_MS = 5000;
   function snapshotPath(s) { return '/api/decision-snapshot/' + encodeURIComponent(s); }
   function prosperityPath(s) { return '/api/industry-prosperity/' + encodeURIComponent(s); }
@@ -256,11 +256,17 @@
       var res = snap && Array.isArray(snap.res) ? snap.res : null;
       // [第70条 S3-C] 外部供料随快照响应逐跳透传（服务端已单独 try/catch，失败时该键为 null 或缺失）
       var feed = j.feed || null;
-      if (!snap) return { state: 'first', sessionSlot: j.sessionSlot, feed: feed };
+      // [第90条] 保险股标志（服务端 watchlist ∩ isInsuranceCompany 同步判定，缺省 false）
+      var insFlag = (j.insurance === true);
+      // [第91条] 证券股标志（服务端 watchlist ∩ isSecuritiesCompany 同步判定，缺省 false）
+      var secFlag = (j.securities === true);
+      // [第92条] IVD 标志（服务端 watchlist ∩ isIvdCompany 同步判定，缺省 false）
+      var ivdFlag = (j.ivd === true);
+      if (!snap) return { state: 'first', sessionSlot: j.sessionSlot, feed: feed, insurance: insFlag, securities: secFlag, ivd: ivdFlag };
       if (j.stale || !res || res.length !== APIS.length) {
-        return { state: 'stale', snapshot: snap, reasons: j.reasons || [], sessionSlot: j.sessionSlot, feed: feed };
+        return { state: 'stale', snapshot: snap, reasons: j.reasons || [], sessionSlot: j.sessionSlot, feed: feed, insurance: insFlag, securities: secFlag, ivd: ivdFlag };
       }
-      return { state: 'snapshot', snapshot: snap, sessionSlot: j.sessionSlot, feed: feed };
+      return { state: 'snapshot', snapshot: snap, sessionSlot: j.sessionSlot, feed: feed, insurance: insFlag, securities: secFlag, ivd: ivdFlag };
     });
   }
 
@@ -323,8 +329,9 @@
     if (!force && hit && (Date.now() - hit.at) < CACHE_TTL_MS) {
       APIS.forEach(function (a, i) { if (typeof onSettle === 'function') onSettle(i, isUsable(i, hit.res[i]), hit.res[i]); });
       // [第70条 B1/WB-C1] 缓存命中分支也要带供料：feed 随 cache 条目一起存（见 loadFull 落缓存处）
-      return Promise.resolve({ res: hit.res, fromCache: true, fromSnapshot: false, snapState: 'memory', prosperity: hit.prosperity || null, feed: hit.feed || null });
+      return Promise.resolve({ res: hit.res, fromCache: true, fromSnapshot: false, snapState: 'memory', prosperity: hit.prosperity || null, feed: hit.feed || null, insurance: hit.insurance === true, securities: hit.securities === true, ivd: hit.ivd === true });
     }
+    // [第70条 B4] force 模式不在此补读快照；feed/insurance 均由 loadFull 内那一次 loadSnapshot 取
     var head = force ? Promise.resolve({ state: 'force' }) : loadSnapshot(symbol);
     return head.then(function (snap) {
       var st = (snap && snap.state) ? snap.state : 'unknown';
@@ -333,11 +340,30 @@
         //   stale / first 用 loadSnapshot 已经拿到的 feed；force 由 loadFull 内部补一次轻读再取 feed；
         //   unknown（快照端点 READ_FAILED/超时）= 真失败降级，feed:null，不补读、
         //   也绝不把「因为没发请求所以没数据」写成页面预期文案。
-        return loadFull(symbol, onSettle, force, snap ? (snap.feed || null) : null).then(function (r) {
+        return loadFull(symbol, onSettle, force, snap ? (snap.feed || null) : null, !!(snap && snap.insurance === true), !!(snap && snap.securities === true), !!(snap && snap.ivd === true)).then(function (r) {
           r.snapState = st;
           r.staleInfo = (st === 'stale')
             ? { reasons: snap.reasons || [], at: snap.snapshot && snap.snapshot.at, slot: snap.sessionSlot }
             : null;
+          // [第91条补丁] unknown（快照端点超时/瞬断）实拉完成后补读一次快照，恢复 feed / insurance / securities 标志；
+          //   否则 6 源回退会把证券股误当普通股（显示「建议买入」）且供料点全落「缺口」。
+          if (st === 'unknown') {
+            return loadSnapshot(symbol).then(function (s2) {
+              if (s2 && s2.state && s2.state !== 'unknown') {
+                r.feed = s2.feed || r.feed || null;
+                r.insurance = (r.insurance === true) || (s2.insurance === true);
+                r.securities = (r.securities === true) || (s2.securities === true);
+                r.ivd = (r.ivd === true) || (s2.ivd === true);
+                if (cache[symbol]) {
+                  cache[symbol].feed = r.feed || null;
+                  cache[symbol].insurance = r.insurance === true;
+                  cache[symbol].securities = r.securities === true;
+                  cache[symbol].ivd = r.ivd === true;
+                }
+              }
+              return r;
+            }, function () { return r; });
+          }
           return r;
         });
       }
@@ -351,13 +377,19 @@
           res: res, fromCache: false, fromSnapshot: true, snapshot: snap.snapshot,
           snapState: 'snapshot', prosperity: prosperity,
           // [第70条 S3-C] 秒开分支：feed 来自快照响应
-          feed: snap.feed || null
+          feed: snap.feed || null,
+          // [第90条] 保险标志同样随快照响应透传
+          insurance: snap.insurance === true,
+          // [第91条] 证券标志同样随快照响应透传
+          securities: snap.securities === true,
+          // [第92条] IVD 标志同样随快照响应透传
+          ivd: snap.ivd === true
         };
       });
     });
   }
 
-  function loadFull(symbol, onSettle, force, feedIn) {
+  function loadFull(symbol, onSettle, force, feedIn, insIn, secIn, ivdIn) {
     var jobs = APIS.map(function (a, i) {
       var url = a.path(symbol);
       // 手动重算（force）才对支持 refresh 的接口加 refresh=1，避免日常打开白烧 AI 额度
@@ -373,20 +405,20 @@
         // [第70条 B1/B4] 落缓存与返回都要带 feed：
         //   feedIn = stale/first 分支从快照响应拿到的供料；force 分支再补一次轻读；
         //   unknown（真失败）恒 null。**只对本次确实写入缓存的结果写 feed**，不污染旧条目。
-        var settle = function (feed) {
+        var settle = function (feed, ins, sec, ivd) {
           if (usable) {
-            cache[symbol] = { at: Date.now(), res: res, prosperity: prosperity, feed: feed };
+            cache[symbol] = { at: Date.now(), res: res, prosperity: prosperity, feed: feed, insurance: !!ins, securities: !!sec, ivd: !!ivd };
             saveSnapshot(symbol, res, prosperity);
           }
-          return { res: res, fromCache: false, fromSnapshot: false, prosperity: prosperity, feed: feed };
+          return { res: res, fromCache: false, fromSnapshot: false, prosperity: prosperity, feed: feed, insurance: !!ins, securities: !!sec, ivd: !!ivd };
         };
-        if (!force) return settle(feedIn || null);
+        if (!force) return settle(feedIn || null, !!insIn, !!secIn, !!ivdIn);
         // [第70条 B4] 手动重算：loadFull 完成后补一次 loadSnapshot，**只取 .feed**
         //   （忽略其 snapshot / autoRefresh，不触发任何重算；失败/超时 → feed:null）
         return loadSnapshot(symbol).then(function (s2) {
-          return settle((s2 && s2.feed) || null);
+          return settle((s2 && s2.feed) || null, !!(s2 && s2.insurance === true), !!(s2 && s2.securities === true), !!(s2 && s2.ivd === true));
         }, function () {
-          return settle(null);
+          return settle(null, false, false, false);
         });
       });
     });
@@ -584,6 +616,12 @@
       longTermVerdict: ltjVerdict,
       // [第52条 S6-c] ⑤ 三态：pending（计算中）/ failed（未取到）/ ready
       longTermState: ex.ltjState || null,
+      // [第90条] 保险股标志（服务端快照响应 insurance，缺省 false → 走原五标准路径）；只加顶层，不进 ext
+      insurance: ex.insurance === true,
+      // [第91条] 证券股标志（服务端快照响应 securities，缺省 false → 走原路径）；只加顶层，不进 ext
+      securities: ex.securities === true,
+      // [第92条] IVD 标志（服务端快照响应 ivd，缺省 false → 走原路径）；只加顶层，不进 ext
+      ivd: ex.ivd === true,
       // [第69条 S3] 解释点原料（只读现有字段；全可缺）
       ext: g2Ext
     };
@@ -675,19 +713,48 @@
     //   G1 降级（g2 为 null）→ 回退渲染原四维理由 dims 四行，避免降级页空白（卡 S2-3 二选一：取「回退标题」）。
     // dims 构建代码保留（卡 S2-4：降级回退专用，不得误删）。
     if (g2) {
-      html.push('<section class="sd-sec"><h3 class="sd-h">② 为什么：五标准逐条核对</h3>'
+      var isInsG2 = (g2.insurance === true);
+      var isSecG2 = (g2.securities === true);
+      var isIvdG2 = (g2.ivd === true);
+      // [第90条] 口径长行分保险/非保险两套；[第91条] 新增证券第三套；[第92条] 新增 IVD 第四套
+      var methText = isIvdG2
+        ? ('判定口径（G2，代码级）：圣湘生物 IVD 专属六维 + 原四项共 10 项，各项 ±1 分，总分 -10~+10；'
+          + '总分 +6~+10→建议买入；0~+5→审慎买入；-10~-1→不建议买入。'
+          + '六维（①装机与单机产出 / ②集采与价格 / ③量端压力 / ④国产替代深度 / ⑤渠道现金流 / ⑥出海质量）判定来自外部供料（外部原文未经本系统核验），系统只做枚举→±1 转写；'
+          + '<b>不设闸门</b>：渠道现金流判定为 risk 只扣 -1 分，不压档；'
+          + '计分只累加可判项、<b>不归一化</b>（六维全 confirm 得 +6、原四项全不可判时已落「建议买入」下沿；688289 拟值当前区间 [−5,+3]，任何组合到不了「建议买入」，三档标签不代表原文综合判定）；六维全缺时不出档位（落「观察」）；'
+          + '⑦估值 / ⑧行业景气 / ⑨基本面 / ⑩技术面沿用原口径。'
+          + '本判定为经验计分表，非模型输出，仅供参考。')
+        : (isSecG2
+        ? ('判定口径（G2，代码级）：证券股 7 项各 ±1 分，总分 -7~+7；'
+          + '总分 +4~+7→建议买入；0~+3→审慎买入；-7~-1→不建议买入。'
+          + '<b>第一关 ROE 含金量</b>为闸门项：判定为否决（hollow）即「不建议买入」（覆盖总分档位，低 PB 亦不构成买入理由）；'
+          + '②PB-ROE 匹配、③业务结构演进只计分、不压档。①②③ 三关判定来自外部供料（未经本系统核验），系统只做枚举→±1 转写；'
+          + '④估值（位置法）与 ②PB-ROE 匹配<b>并存，两者可能给出不同方向，非同义重复</b>；'
+          + '⑤行业景气 / ⑥基本面 / ⑦技术面沿用原口径；三关全不可判时不出档位（落「观察」）。'
+          + '本判定为经验计分表，非模型输出，仅供参考。')
+        : (isInsG2
+          ? ('判定口径（G2，代码级）：保险股 7 项各 ±1 分，总分 -7~+7；'
+          + '总分 +4~+7→建议买入；0~+3→审慎买入；-7~-1→不建议买入。'
+          + '<b>第一关利差安全垫为闸门项</b>：判定为否决即「不建议买入」（覆盖总分档位，P/EV 再低也不构成买入理由）；'
+          + '②NBV 增速、③P/EV 估值只扣分、不压档。①②③ 三关判定来自外部供料（未经本系统核验），系统只做枚举→±1 转写；'
+          + '④估值 / ⑤行业景气 / ⑥基本面 / ⑦技术面沿用原口径。<b>注意</b>：①估值区间对平安为 P/EV+DDM+SOTP 极值法合成，与 ⑦ 对同一投资收益率假设同向敏感，七项不相互独立。'
+          + '本判定为经验计分表，非模型输出，仅供参考。')
+        : ('判定口径（G2，代码级）：正面 +1 分、中性 0 分、负面 -1 分，总分 -5~+5；'
+          + '总分 3~5→建议买入；0~2→审慎买入；-5~-1→不建议买入。'
+          + '<b>高估</b>只记 -1 分（不再一票否决）；无申万二级/接口未就绪的项记「不可判」，不进总分。'
+          + '估值按「深析快照价 vs 合理区间」位置判定：低于下沿=低估、区间内=合理、高于上沿=高估；无可用区间时回退评级词。'
+          + '本判定为经验计分表，非模型输出，仅供参考。')));
+      html.push('<section class="sd-sec"><h3 class="sd-h">② 为什么：' + (isIvdG2 ? '十标准逐条核对' : ((isInsG2 || isSecG2) ? '七标准逐条核对' : '五标准逐条核对')) + '</h3>'
         + g2Api.buildChecklistHtml(g2)
-        // [第69条 S5] 口径长行**文本一字未改**，只把整段收进默认收起的折叠（用户 69 条起因：
-        //   「② 一整段判定口径长文全展开」），点开才看全文。
+        // [第69条 S5] 口径长行收进默认收起的折叠（非保险文本保持原样；保险/证券/IVD 分支见上）
         + '<details class="sd-g2-meth"><summary class="sd-g2-meth-s">判定口径说明 · 点开看计分与不可判规则</summary>'
-        // [第53条 S2] 口径长行改计分制（第51条六档直映与「高估前置否决、五标准不计分」两段作废：
-        //   用户 16:33:46 裁决高估只记 -1 分、照常打分按总分出档）
-        + '<div class="sd-rule">判定口径（G2，代码级）：正面 +1 分、中性 0 分、负面 -1 分，总分 -5~+5；'
-        + '总分 3~5→建议买入；0~2→审慎买入；-5~-1→不建议买入。'
-        + '<b>高估</b>只记 -1 分（不再一票否决）；无申万二级/接口未就绪的项记「不可判」，不进总分。'
-        // [第55条 S2] ① 估值改位置法（不再只认三档评级词），口径长行同步说明，避免与综合估值卡评级打架
-        + '估值按「深析快照价 vs 合理区间」位置判定：低于下沿=低估、区间内=合理、高于上沿=高估；无可用区间时回退评级词。'
-        + '本判定为经验计分表，非模型输出，仅供参考。</div></details></section>');
+        + '<div class="sd-rule">' + methText + '</div>'
+        // [第91条] 证券分支：判定摘要表 + 最典型的误判（静态说明文案，不单独计分）
+        + (isSecG2 ? '<div class="sd-g2-std">' + esc(g2Api.SECURITIES_SUMMARY_TEXT || '') + '</div>' : '')
+        // [第92条] IVD 分支：仪表盘 + 总结段 + 免责声明（静态说明文案，不单独计分）
+        + (isIvdG2 ? '<div class="sd-g2-std">' + esc(g2Api.IVD_SUMMARY_TEXT || '') + '</div>' : '')
+        + '</details></section>');
     } else {
       html.push('<section class="sd-sec"><h3 class="sd-h">② 为什么：四维理由（G2 未加载降级）</h3>' + dims.join('') + '</section>');
     }
@@ -909,7 +976,7 @@
 
     var partial = emptySlots();
     // [第47条 S2] 非 6 源附属数据（景气度 / 快照来源态），随渲染一起带进 buildHtml
-    var extra = { prosperity: null, fromSnapshot: false, snapshotAt: null, snapState: 'loading', staleInfo: null, ltjState: null };
+    var extra = { prosperity: null, fromSnapshot: false, snapshotAt: null, snapState: 'loading', staleInfo: null, ltjState: null, insurance: false, securities: false, ivd: false };
     var decided = false;
     var firstPaintDone = false;
     var deepPollUsed = false;
@@ -1101,6 +1168,12 @@
       extra.staleInfo = r.staleInfo || null;
       // [第70条 S3-D] 外部供料（五条路径已在上游合并，这里只透传；null = 真失败降级或尚未供料）
       extra.feed = r.feed || null;
+      // [第90条] 保险标志（同上五条路径合并；缺省 false）
+      extra.insurance = (r.insurance === true);
+      // [第91条] 证券标志（同上五条路径合并；缺省 false）
+      extra.securities = (r.securities === true);
+      // [第92条] IVD 标志（同上五条路径合并；缺省 false）
+      extra.ivd = (r.ivd === true);
       // [第52条 S6-c] ⑤ 三态初判：有 verdict 才算 ready；没有则 pending（还在补），
       //   补拉/轮询结束仍没有才置 failed，绝不一开始就说「未就绪」
       // [第52条 S6-c] ⑤ 三态初判：有 verdict 才算 ready；老快照 null 且本会话还会补 → pending；
