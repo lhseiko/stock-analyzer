@@ -192,7 +192,8 @@ const RB = src('scripts/rebuild_emotion_factor_acc.js');
       hits += list.length;
       if (list.some(x => x.slice(3) !== ver)) bad.push(h);
     }
-    ok(htmls.length === 8, `public/ 下共 8 个 HTML（实测 ${htmls.length}）`);
+    // [第104条] public/ 新增 health-alerts.html，HTML 数 8→9
+    ok(htmls.length === 9, `public/ 下共 9 个 HTML（实测 ${htmls.length}）`);
     ok(bad.length === 0, `全部 ?v= 等于 APP_VERSION ${ver}（共 ${hits} 处）`, bad.join(','));
   }
 

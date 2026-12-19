@@ -8,6 +8,7 @@
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { ensureDir, ensureDirSafe } = require('../lib/fsUtil');
 
 const ROOT = path.join(__dirname, '..');
 const SCRIPT = path.join(__dirname, 'sw_constituents.py');
@@ -17,7 +18,6 @@ let pass = 0, fail = 0, skip = 0;
 function ok(name, cond, extra) {
   if (cond) { pass += 1; } else { fail += 1; console.log('FAIL', name, extra == null ? '' : JSON.stringify(extra).slice(0, 500)); }
 }
-function ensureDir(p) { if (!fs.existsSync(p)) fs.mkdirSync(p, { recursive: true }); }
 
 /** 生产环境用的是 .workbuddy 里的带依赖解释器（lib/stockData.js findPythonForScript 同款候选序） */
 function pyBin() {

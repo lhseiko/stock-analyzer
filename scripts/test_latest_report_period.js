@@ -70,16 +70,17 @@ ok(fsrc.includes('getLatestPartialQuarterDates'), '函数仍存在');
 ok(fsrc.includes("['03-31', '06-30', '09-30', '12-31']"), '直接请求全部季末报告期');
 
 // ============================================================================
-// [4] 缓存失效：旧中报缓存必须被判 stale，深析页丢弃并自动重算
+// [4] 读取链路：第 103 条外部供料（旧 promptVersion 缓存门控退役）
 // ============================================================================
-console.log('\n[4] 缓存失效链路');
+console.log('\n[4] 外部供料读取链路');
 {
-  ok(EARNINGS_PROMPT_VERSION === '20261202b', `EARNINGS_PROMPT_VERSION=20261202b（实际 ${EARNINGS_PROMPT_VERSION}）`);
+  ok(EARNINGS_PROMPT_VERSION === '20261202b', `EARNINGS_PROMPT_VERSION 兼容常量保留=20261202b（实际 ${EARNINGS_PROMPT_VERSION}）`);
   const p = fs.readFileSync(path.join(__dirname, '..', 'lib', 'deep', 'pipeline.js'), 'utf8');
-  ok(p.includes('readEarningsCache'), '深析管线改用 readEarningsCache');
-  ok(/er && !er\.stale/.test(p), '深析管线丢弃 stale 财报缓存（前端自动触发重算）');
+  ok(p.includes('readEarningsCache'), '深析管线仍经 readEarningsCache 读取财报解读');
+  ok(!p.includes("readCache(symbol, '_earnings')"), '深析管线不再读旧 _earnings 缓存');
   const e = fs.readFileSync(path.join(__dirname, '..', 'lib', 'ai', 'earnings.js'), 'utf8');
-  ok(e.includes('EARNINGS_PROMPT_VERSION'), 'earnings 生成侧仍以 promptVersion 门控');
+  ok(e.includes('readEarningsFeedDetailed'), 'earnings.js 只读外部供料（readEarningsFeedDetailed）');
+  ok(!e.includes('EARNINGS_PROMPT_VERSION'), 'earnings.js 不再以 promptVersion 门控读取');
 }
 
 // ============================================================================

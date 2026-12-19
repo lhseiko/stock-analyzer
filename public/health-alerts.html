@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>运行告警台账 · Stock Analyzer</title>
+  <link rel="stylesheet" href="/css/style.css?v=20261219r">
+</head>
+<body class="ha-page-body">
+  <header class="ha-header">
+    <div class="ha-header-title">
+      <h1>运行告警台账</h1>
+      <p class="ha-sub">只读汇聚：通道事故、数据到位、源健康、缓存与估值过期、请求异常、全局错误</p>
+    </div>
+    <div class="ha-header-actions">
+      <span id="haUpdated" class="ha-muted"></span>
+      <button id="haRefresh" class="ha-btn" type="button">刷新</button>
+      <a class="ha-link" href="/">返回首页</a>
+    </div>
+  </header>
+  <main class="ha-main">
+    <section id="haCounts" class="ha-counts" aria-label="告警计数"></section>
+    <section class="ha-filters" aria-label="筛选条件">
+      <label class="ha-field">状态
+        <select id="haStatus" class="ha-select">
+          <option value="open">未恢复</option>
+          <option value="resolved">已恢复</option>
+          <option value="all">全部</option>
+        </select>
+      </label>
+      <label class="ha-field">类别
+        <select id="haCategory" class="ha-select">
+          <option value="">全部类别</option>
+          <option value="channel">channel（通道/事故）</option>
+          <option value="arrival">arrival（数据到位）</option>
+          <option value="source_health">source_health（源健康）</option>
+          <option value="cache_expiry">cache_expiry（缓存过期）</option>
+          <option value="valuation_expiry">valuation_expiry（估值过期）</option>
+          <option value="request_anomaly">request_anomaly（请求异常）</option>
+          <option value="global_error">global_error（全局错误）</option>
+          <option value="collector">collector（采集器自检）</option>
+        </select>
+      </label>
+      <label class="ha-field">级别
+        <select id="haSeverity" class="ha-select">
+          <option value="">全部级别</option>
+          <option value="high">high</option>
+          <option value="medium">medium</option>
+          <option value="low">low</option>
+        </select>
+      </label>
+      <label class="ha-field">条数
+        <select id="haLimit" class="ha-select">
+          <option value="100">100</option>
+          <option value="200">200</option>
+          <option value="500">500</option>
+        </select>
+      </label>
+    </section>
+    <p class="ha-notice">关键来源仅复用现有 5 条通道探针与 5 个舆情源台账，不新增主动联网探测；估值只按显式阈值判断，无显式阈值的配置会跳过并在状态中披露，不代表全部估值均已检查。</p>
+    <div id="haState" class="ha-state" role="status"></div>
+    <div class="ha-table-wrap">
+      <table class="ha-table">
+        <thead>
+          <tr>
+            <th scope="col">级别</th>
+            <th scope="col">标题</th>
+            <th scope="col">详情</th>
+            <th scope="col">类别</th>
+            <th scope="col">首次</th>
+            <th scope="col">最近</th>
+            <th scope="col">状态</th>
+          </tr>
+        </thead>
+        <tbody id="haTbody"></tbody>
+      </table>
+    </div>
+  </main>
+  <script src="/js/healthAlertsPage.js?v=20261219r"></script>
+</body>
+</html>

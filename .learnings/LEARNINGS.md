@@ -7,14 +7,16 @@
 
 ---
 
-## 待办（pending / active）
+## 索引摘要（非任务清单；任务台账以 dialogue/INDEX.md 为准）
+
+> 状态说明：本文件是经验库，pending / candidate / active 等仅表示经验条目复盘状态，不代表工作台任务待办；以下旧条目已按修复记录对账归档。
 
 - **LRN-20261124-002**（2026-11-24 · resolved）用户纠正：截图红框真正的问题是「换手率样本仅249天」恒定出现，不是我上轮修的「未包含今日数据」——诊断要先锁定用户指的具体文案，别凭第一眼的矛盾感改错对象。
 - **LRN-20261124-001**（2026-11-24 · resolved）_staleBarGapText 在「交易日 + 末根=今日」仍输出假缺口——补齐后的末根被当成缺口证据，同屏出现「日K最新一根为今日，未包含今日数据」自相矛盾。
-- **LRN-20261115-001**（2026-11-15 · pending）新增结论层披露字段前必须先做同屏去重：#007 的 confidenceNote 让「采集层警告」出现 3 次、「滞后口径」3 次——LRN-20261020-013 同类教训重犯。
-- **LRN-20261115-002**（2026-11-15 · pending）新增字段只接正常路径、漏降级/回溯分支：降级因子仍显示「数据日期 2026-11-15」，回溯补生成月报没透出标记。
-- **LRN-20261103-001**（2026-11-03 · pending）位置驱动的展示分支（横盘股无主判/无参考表）会被用户感知为"这只股票版面坏了/和其他股不一样"——第三次同类报障。
-- **LRN-20261106-005**（2026-11-06 · active）三条工程教训：① 守卫版本戳批量升级时负断言必须指向「上一版」并用占位符保护（m 轮曾把
+- **LRN-20261115-001**（2026-11-15 · resolved）新增结论层披露字段前必须先做同屏去重：已在 20261115c（#010）披露去重落地，同一条事实不再重复三遍。
+- **LRN-20261115-002**（2026-11-15 · resolved）新增字段须覆盖降级/回溯分支：已在 20261115c（#010）补齐日期回退链与「回溯补生成」标注。
+- **LRN-20261103-001**（2026-11-03 · resolved）位置驱动的展示分支曾让横盘股版面显得「坏了」；已由 20261103b 横盘箱体接入主判承接（见 LRN-20261103-002）。
+- **LRN-20261106-005**（2026-11-06 · archived）三条工程教训：① 守卫版本戳批量升级时负断言必须指向「上一版」并用占位符保护；② curl | python - <<EOF 存在 stdin 冲突须落盘脚本；③ fixture 造数前先探测引擎实际值。属长期工程最佳实践，非待办任务。
 
 ## 已解决（按日期倒序，共 52 条）
 
@@ -100,7 +102,7 @@ stockReview.js 首版凭直觉写了 q.turnoverRate / amount=亿 / getHistory �
 
 **Logged**: 2026-11-15T17:39:00+08:00
 **Priority**: high
-**Status**: pending
+**Status**: resolved（20261115c / #010 披露去重已落地，提交 7c5491e）
 **Area**: frontend | backend
 
 ### Summary
@@ -130,7 +132,7 @@ stockReview.js 首版凭直觉写了 q.turnoverRate / amount=亿 / getHistory �
 
 **Logged**: 2026-11-15T17:39:00+08:00
 **Priority**: medium
-**Status**: pending
+**Status**: resolved（20261115c / #010 日期回退链与回溯标注已落地，提交 7c5491e）
 **Area**: frontend | backend
 
 ### Summary
@@ -159,7 +161,7 @@ stockReview.js 首版凭直觉写了 q.turnoverRate / amount=亿 / getHistory �
 
 **Logged**: 2026-11-15T17:52:00+08:00
 **Priority**: medium
-**Status**: pending
+**Status**: resolved（20261115c / #010 标签语义与披露全链路已修复）
 **Area**: frontend | backend
 
 ### Summary
@@ -191,7 +193,7 @@ stockReview.js 首版凭直觉写了 q.turnoverRate / amount=亿 / getHistory �
 
 **Logged**: 2026-11-15T18:12:00+08:00
 **Priority**: high
-**Status**: pending
+**Status**: resolved（已沉淀至 docs/logic/common-01-data-source.md 与任务卡前置检索纪律）
 **Area**: backend | docs
 
 ### Summary
@@ -219,7 +221,7 @@ stockReview.js 首版凭直觉写了 q.turnoverRate / amount=亿 / getHistory �
 
 **Logged**: 2026-11-16T11:15:00+08:00
 **Priority**: medium
-**Status**: pending
+**Status**: archived（诊断纪律留档，非任务）
 **Area**: backend
 
 ### Summary
@@ -243,7 +245,7 @@ stockReview.js 首版凭直觉写了 q.turnoverRate / amount=亿 / getHistory �
 
 **Logged**: 2026-11-16T11:45:00+08:00
 **Priority**: medium
-**Status**: pending
+**Status**: resolved（7c5491e 已修 bump WATCH_VERSION 覆盖盲区）
 **Area**: tests
 
 ### Summary
@@ -440,7 +442,7 @@ _staleBarGapText 交易日分支增加 lastD < todayStr 前置校验：lastD >= 
 
 **Logged**: 2026-11-27T15:55:00+08:00
 **Priority**: high
-**Status**: pending
+**Status**: archived（诊断结论留档，非任务）
 **Area**: backend
 
 ### Summary
@@ -469,7 +471,7 @@ _staleBarGapText 交易日分支增加 lastD < todayStr 前置校验：lastD >= 
 
 **Logged**: 2026-11-27T16:00:00+08:00
 **Priority**: high
-**Status**: pending
+**Status**: archived（诊断结论留档，非任务）
 **Area**: backend
 
 ### Summary
@@ -495,7 +497,7 @@ _staleBarGapText 交易日分支增加 lastD < todayStr 前置校验：lastD >= 
 
 **Logged**: 2026-11-27T17:12:00+08:00
 **Priority**: medium
-**Status**: pending
+**Status**: archived（非任务；若用户再提再开新卡）
 **Area**: frontend
 
 ### Summary

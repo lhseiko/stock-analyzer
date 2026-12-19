@@ -167,7 +167,7 @@ ok(/\['商誉', gwValue/.test(APP), '左卡新增「商誉」行且数值由统�
 ok(/'商誉': 'goodwill'/.test(APP), '左卡 keyOf 映射商誉 → 右卡同键');
 ok(APP.indexOf("['商誉', gwValue") > APP.indexOf("['每股经营现金流'"), '商誉行位于「每股经营现金流」之后（最下方）');
 const GW_SRC = src('lib/goodwill.js');
-ok(!/Math\.random/.test(GW_SRC) && !/require\(/.test(GW_SRC), '商誉判定为无外部依赖的纯确定性代码');
+ok(!/Math\.random/.test(GW_SRC) && !/require\(['"](?!\.\/localDate['"])/.test(GW_SRC), '商誉判定为无外部依赖的纯确定性代码（仅允许确定性共享 lib/localDate）');
 
 console.log(`\nPASS ${pass}/${pass}`);
 if (fail) { console.log(`FAIL ${fail}`); failures.forEach(f => console.log('  ✗ ' + f)); process.exit(1); }

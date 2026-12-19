@@ -21,24 +21,26 @@ function check(name, fn) {
 }
 
 const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'ai', 'earnings.js'), 'utf8');
-const prompt = (src.match(/const EARNINGS_SYSTEM_PROMPT = `([\s\S]*?)`;/) || [])[1] || '';
+const tplPath = path.join(__dirname, '..', 'docs', 'earnings-feed-供料模板.md');
+const tpl = fs.existsSync(tplPath) ? fs.readFileSync(tplPath, 'utf8') : '';
 const SECTIONS = ['一、一句话核心结论', '二、核心事实与数据盘点', '三、逻辑深度推演', '四、战略启示与推演', '五、极简大白话翻译'];
 
-// ---------------- 1) 提示词 ----------------
-SECTIONS.forEach(t => check(`提示词包含「${t}」`, () => {
-  if (!prompt.includes(t)) throw new Error('缺少该小节');
+// ---------------- 1) 外部供料模板（旧提示词已迁出运行路径） ----------------
+SECTIONS.forEach(t => check(`供料模板包含「${t}」`, () => {
+  if (!tpl.includes(t)) throw new Error('模板缺少该小节');
 }));
-
-[['标的：{公司名}', '机读行·标的'], ['报告期：YYYY年X季报', '机读行·报告期'],
- ['综合信号：', '机读行·综合信号'], ['综合结论：', '机读行·综合结论']].forEach(([t, name]) => {
-  check(`提示词保留${name}`, () => { if (!prompt.includes(t)) throw new Error(`缺少 ${t}`); });
+check('供料模板存在且含 schemaVersion', () => {
+  if (!tpl) throw new Error('缺少 docs/earnings-feed-供料模板.md');
+  if (!tpl.includes('earnings-feed-1')) throw new Error('模板未声明 schemaVersion');
 });
-
-check('取数硬要求：累计同比', () => { if (!prompt.includes('累计同比')) throw new Error('未要求累计同比'); });
-check('取数硬要求：金融类营运利润', () => { if (!prompt.includes('营运利润')) throw new Error('未要求金融类经营性指标'); });
-check('保留已核实/未核实标注', () => { if (!prompt.includes('已核实') || !prompt.includes('未核实')) throw new Error('标注纪律丢失'); });
-check('保留环比口径铁律', () => { if (!prompt.includes('Q2单季 vs 当年Q1单季') && !prompt.includes('Q2单季 vs Q1单季')) throw new Error('环比口径铁律丢失'); });
-check('保留身份确认（防串公司）', () => { if (!prompt.includes('身份确认')) throw new Error('身份确认丢失'); });
+check('运行路径不再保留旧 EARNINGS_SYSTEM_PROMPT', () => {
+  if (src.includes('EARNINGS_SYSTEM_PROMPT')) throw new Error('旧提示词仍在 earnings.js');
+});
+check('取数硬要求：累计同比', () => { if (!tpl.includes('累计同比')) throw new Error('未要求累计同比'); });
+check('取数硬要求：金融类营运利润', () => { if (!tpl.includes('营运利润')) throw new Error('未要求金融类经营性指标'); });
+check('保留已核实/未核实标注', () => { if (!tpl.includes('已核实') || !tpl.includes('未核实')) throw new Error('标注纪律丢失'); });
+check('保留环比口径铁律', () => { if (!tpl.includes('Q2单季 vs 当年Q1单季') && !tpl.includes('Q2单季 vs Q1单季')) throw new Error('环比口径铁律丢失'); });
+check('保留身份确认（防串公司）', () => { if (!tpl.includes('身份确认')) throw new Error('身份确认丢失'); });
 check('后处理上限按第 3 次拍板为 2200', () => { if (!src.includes('SUMMARY_DETAIL_MAX_CHARS = 2200')) throw new Error('字数上限未按拍板调整'); });
 
 // ---------------- 2) 模拟五段式输出解析 ----------------

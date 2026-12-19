@@ -11,9 +11,10 @@ const {
   analyzeMarketOverview, publicConfig, loadConfig, saveConfig, augmentStock,
   analyzeAspects, readCache, analyzeCompanyDeep, analyzeValuation,
   analyzeResearchReports,
-  analyzeAnnouncements, analyzeEarningsReport, analyzeIndustryIndex,
+  analyzeAnnouncements, analyzeIndustryIndex,
   readIndustryIndexCache, readEarningsCache,
 } = require('../lib/aiAugment');
+const { readEarningsFeedDetailed } = require('../lib/earningsFeed');
 const factStore = require('../lib/factStore');
 const mx = require('../lib/miaoxiang');
 const { getIndustryIndexHistory } = require('../lib/industryIndexHistory');
@@ -336,26 +337,35 @@ router.post('/api/ai/prefetch-facts', async (req, res) => {
     res.status(500).json({ success: false, error: err.message });
   }
 });
-// 最新财报解读 · AI 本地/联网双模型（优先本地模型分析本地财报数据；本地数据缺失时联网检索）
-router.post('/api/ai/earnings', async (req, res) => {
-  try {
-    const { symbol, stockName, industry, force } = req.body || {};
-    if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL', message: '缺少股票代码' });
-    const data = await analyzeEarningsReport({ symbol, stockName, industry, force: !!force });
-    res.json(data);
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
+// 最新财报解读 · 已改为「外部供料」（第 103 条，2026-12-19）：
+// POST 固定 410，不再调用模型 / 检索 / 写缓存；外部 AI 按 docs/earnings-feed-供料模板.md 写 data/feed/earnings/<代码>.json。
+router.post('/api/ai/earnings', (req, res) => {
+  return res.status(410).json({
+    success: false,
+    error: 'EXTERNAL_FEED_ONLY',
+    message: '财报解读已改为外部供料，工作台不再生成或改写该内容；请按 docs/earnings-feed-供料模板.md 写入 data/feed/earnings/<6位代码>.json 后刷新读取。',
+  });
 });
+// GET 只读外部供料（唯一读取入口 lib/earningsFeed；无/坏分别 NO_FEED/BAD_FEED，不 500、不曝路径）。
 router.get('/api/ai/earnings/:symbol', (req, res) => {
   const symbol = String(req.params.symbol || '').trim();
   if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL' });
-  // [第73条] 过时效闸：7 天（沿用 CACHE_TTL_MS）。stale（promptVersion 不符）字段原样透传，
-  //   不升级为「无内容」——既有语义是「提示词旧了但内容仍可读」，本条只复用不改（禁区）。
+  const detail = readEarningsFeedDetailed(symbol);
+  if (!detail.ok) {
+    const missing = detail.problems.length === 1 && detail.problems[0].code === 'file-missing';
+    return res.json({
+      success: false, cached: false, unavailable: true,
+      error: missing ? 'NO_FEED' : 'BAD_FEED',
+      problems: missing ? [] : detail.problems,
+      policyKey: 'ai.earnings',
+    });
+  }
+  // [第73条] 过时效闸：7 天（沿用 ai.earnings policy，不自动重算，过期只标记内容保留）。
   return serveReadonlyCache(res, {
     policyKey: 'ai.earnings',
-    payload: cached,
-    hasContent: !!(cached && (cached.summary || cached.reportPeriod)),
+    payload: detail.feed,
+    hasContent: !!(detail.feed && (detail.feed.summary || detail.feed.reportPeriod)),
+    extra: { feedSchemaVersion: detail.feed.feedSchemaVersion, supplier: detail.feed.supplier, asOf: detail.feed.asOf },
   });
 });
 

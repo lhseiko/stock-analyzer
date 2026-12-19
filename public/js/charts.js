@@ -349,23 +349,23 @@ const Charts = {
             ['最低', this.fmtNum(d.low)],
             ['收盘', this.fmtNum(d.close)],
           ];
-          let html = `<div style="font-weight:600;margin-bottom:5px;color:#E6EDF3">${d.date}</div>`;
+          let html = `<div class="u-chart-tip-title">${d.date}</div>`;
           html += rows.map(r =>
-            `<div style="display:flex;justify-content:space-between;gap:18px;line-height:1.7">
-              <span style="color:#8B949E">${r[0]}</span>
-              <span style="color:#E6EDF3;font-variant-numeric:tabular-nums">${r[1]}</span>
+            `<div class="u-chart-tip-row">
+              <span class="u-chart-tip-label">${r[0]}</span>
+              <span class="u-chart-tip-val">${r[1]}</span>
             </div>`).join('');
-          html += `<div style="display:flex;justify-content:space-between;gap:18px;line-height:1.7">
-              <span style="color:#8B949E">涨跌幅</span>
+          html += `<div class="u-chart-tip-row">
+              <span class="u-chart-tip-label">涨跌幅</span>
               <span style="color:${c};font-weight:600;font-variant-numeric:tabular-nums">${sign}${pct.toFixed(2)}%</span>
             </div>`;
-          html += `<div style="display:flex;justify-content:space-between;gap:18px;line-height:1.7">
-              <span style="color:#8B949E">成交量</span>
-              <span style="color:#E6EDF3;font-variant-numeric:tabular-nums">${this.fmtVolume(d.volume)}</span>
+          html += `<div class="u-chart-tip-row">
+              <span class="u-chart-tip-label">成交量</span>
+              <span class="u-chart-tip-val">${this.fmtVolume(d.volume)}</span>
             </div>`;
-          html += `<div style="display:flex;justify-content:space-between;gap:18px;line-height:1.7">
-              <span style="color:#8B949E">成交额</span>
-              <span style="color:#E6EDF3;font-variant-numeric:tabular-nums">${this.fmtAmount(this._amount(d))}</span>
+          html += `<div class="u-chart-tip-row">
+              <span class="u-chart-tip-label">成交额</span>
+              <span class="u-chart-tip-val">${this.fmtAmount(this._amount(d))}</span>
             </div>`;
           return html;
         },
@@ -464,19 +464,19 @@ const Charts = {
           if (i == null) return '';
           const c = pcts[i] > 0 ? this.colors.up : (pcts[i] < 0 ? this.colors.down : this.colors.flat);
           const sign = pcts[i] > 0 ? '+' : '';
-          return `<div style="font-weight:600;margin-bottom:5px;color:#E6EDF3">${times[i]}</div>` +
-            `<div style="display:flex;justify-content:space-between;gap:18px;line-height:1.7">
-               <span style="color:#8B949E">价格</span>
-               <span style="color:#E6EDF3;font-variant-numeric:tabular-nums">${this.fmtNum(prices[i])}</span></div>` +
-            `<div style="display:flex;justify-content:space-between;gap:18px;line-height:1.7">
-               <span style="color:#8B949E">涨跌幅</span>
+          return `<div class="u-chart-tip-title">${times[i]}</div>` +
+            `<div class="u-chart-tip-row">
+               <span class="u-chart-tip-label">价格</span>
+               <span class="u-chart-tip-val">${this.fmtNum(prices[i])}</span></div>` +
+            `<div class="u-chart-tip-row">
+               <span class="u-chart-tip-label">涨跌幅</span>
                <span style="color:${c};font-weight:600;font-variant-numeric:tabular-nums">${sign}${pcts[i].toFixed(2)}%</span></div>` +
-            `<div style="display:flex;justify-content:space-between;gap:18px;line-height:1.7">
-               <span style="color:#8B949E">均价</span>
-               <span style="color:#E6EDF3;font-variant-numeric:tabular-nums">${avgs[i] != null ? this.fmtNum(avgs[i]) : '--'}</span></div>` +
-            `<div style="display:flex;justify-content:space-between;gap:18px;line-height:1.7">
-               <span style="color:#8B949E">分钟量</span>
-               <span style="color:#E6EDF3;font-variant-numeric:tabular-nums">${this.fmtVolume(volBars[i])}</span></div>`;
+            `<div class="u-chart-tip-row">
+               <span class="u-chart-tip-label">均价</span>
+               <span class="u-chart-tip-val">${avgs[i] != null ? this.fmtNum(avgs[i]) : '--'}</span></div>` +
+            `<div class="u-chart-tip-row">
+               <span class="u-chart-tip-label">分钟量</span>
+               <span class="u-chart-tip-val">${this.fmtVolume(volBars[i])}</span></div>`;
         },
       },
       legend: {
@@ -605,16 +605,16 @@ const Charts = {
         formatter: (params) => {
           if (!params || !params.length) return '';
           const date = params[0].axisValue;
-          let html = `<div style="font-weight:600;margin-bottom:5px;color:#E6EDF3">${date}</div>`;
+          let html = `<div class="u-chart-tip-title">${date}</div>`;
           params.forEach(p => {
             const name = p.seriesName;
             const item = trendData[name];
             const s = item.series[p.dataIndex] || item.series[item.series.length - 1] || {};
-            html += `<div style="display:flex;align-items:center;gap:8px;line-height:1.7">
+            html += `<div class="u-chart-tip-row-center">
               <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${p.color}"></span>
-              <span style="color:#8B949E;width:60px">${name}</span>
-              <span style="color:#E6EDF3;font-variant-numeric:tabular-nums">PE ${this.fmtNum(p.value, 2)}</span>
-              ${s.close ? `<span style="color:#8B949E;font-variant-numeric:tabular-nums">指数 ${this.fmtNum(s.close, 2)}</span>` : ''}
+              <span class="u-chart-tip-label-w">${name}</span>
+              <span class="u-chart-tip-val">PE ${this.fmtNum(p.value, 2)}</span>
+              ${s.close ? `<span class="u-chart-tip-label-num">指数 ${this.fmtNum(s.close, 2)}</span>` : ''}
             </div>`;
           });
           return html;

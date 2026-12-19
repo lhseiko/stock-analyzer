@@ -160,12 +160,12 @@ async function callOnce(opts) {
     ok(hits.length === 1 && hits[0] === path.join('lib', 'ai', 'llm.js'), 'lib/ 下只有 llm.js 引用账本（写入点唯一）', hits);
   }
 
-  console.log('\n§9 二轮仅限 4 类任务（静态核 twoRound 声明点）');
+  console.log('\n§9 二轮仅限 4 类任务（第103条起财报解读改外部供料不再调模型 → 3 类声明 twoRound）');
   {
-    // 4 类任务 = 估值 / 财报解读 / 异动归因 / 公司深度。允许多入口（eventEngine 两个 web 入口都属异动归因）。
+    // 3 类任务 = 估值 / 异动归因 / 公司深度。允许多入口（eventEngine 两个 web 入口都属异动归因）。
+    // 第 103 条（2026-12-19）：earnings.js 已改外部供料只读包装，不再调用 LLM，从白名单移除。
     const whitelist = [
       path.join('lib', 'ai', 'valuation.js'),
-      path.join('lib', 'ai', 'earnings.js'),
       path.join('lib', 'eventEngine.js'),
       path.join('lib', 'ai', 'companyDeep.js'),
     ];
@@ -180,8 +180,8 @@ async function callOnce(opts) {
         if (/twoRound:\s*true/.test(fs.readFileSync(p, 'utf8'))) declaredIn.push(path.relative(path.join(__dirname, '..'), p));
       }
     })(libDir);
-    ok(declaredIn.length > 0 && declaredIn.every((f) => whitelist.includes(f)), 'twoRound 只出现在 4 类任务的文件里（无越界声明）', declaredIn);
-    ok(whitelist.every((f) => declaredIn.includes(f)), '4 类任务全部声明了 twoRound（无漏接线）', { declaredIn, whitelist });
+    ok(declaredIn.length > 0 && declaredIn.every((f) => whitelist.includes(f)), 'twoRound 只出现在 3 类任务的文件里（无越界声明）', declaredIn);
+    ok(whitelist.every((f) => declaredIn.includes(f)), '3 类任务全部声明了 twoRound（无漏接线）', { declaredIn, whitelist });
     ok(!declaredIn.some((f) => f.includes('market.js') || f.includes('hotTopics.js') || f.includes('changeAnalysis.js')), '直传 mxQuery 的 4 处入口未被误加 twoRound', declaredIn);
   }
 

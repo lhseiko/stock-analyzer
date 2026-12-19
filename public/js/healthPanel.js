@@ -55,6 +55,33 @@ const HealthPanel = (() => {
     if (note && d.effectiveFrom) note.textContent = `自 ${d.effectiveFrom} 起生效，更早日志为纯文本未纳入统计`;
   }
 
+  // [第104条] 首页 healthCard 只追加只读告警台账摘要；失败只文案降级，不改原四块/脚注
+  async function loadAlertsSummary() {
+    const body = document.getElementById('healthBody');
+    if (!body) return;
+    let el = document.getElementById('hpAlertsSummary');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'hpAlertsSummary';
+      el.className = 'ha-summary';
+      body.appendChild(el);
+    }
+    let text = '告警台账暂不可用';
+    try {
+      const resp = await fetch('/api/health/alerts?limit=1', { cache: 'no-store' });
+      let data = null;
+      try { data = await resp.json(); } catch (e) { data = null; }
+      if (resp.ok && data && data.ok === true) {
+        if (data.checked === false) text = '运行告警：首轮巡检尚未完成';
+        else {
+          const c = data.counts || {};
+          text = `运行告警未恢复 ${Number(c.open) || 0} 条（高 ${Number(c.high) || 0} / 中 ${Number(c.medium) || 0} / 低 ${Number(c.low) || 0}）`;
+        }
+      }
+    } catch (e) { /* 仅文案降级，不伤旧卡 */ }
+    el.textContent = text;
+  }
+
   async function load(force) {
     if (loading) return;
     if (!force && Date.now() - lastLoad < THROTTLE) return;
@@ -66,6 +93,7 @@ const HealthPanel = (() => {
       const resp = await fetch('/api/health/dashboard');
       const data = await resp.json();
       render(data);
+      if (data && data.ok !== false) await loadAlertsSummary();
       lastLoad = Date.now();
       const upd = document.getElementById('healthUpdated');
       if (upd) upd.textContent = `更新 ${nowHM()}`;

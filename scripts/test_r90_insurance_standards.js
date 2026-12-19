@@ -66,12 +66,23 @@ console.log('\n[B 非保险回归锚]');
   ok(!g.insurance && g.scoreMax === undefined && g.gateVeto === undefined, '非保险返回体不含保险字段（逐字一致：insurance/scoreMax/gateVeto 均缺省）');
   // A9：与改前备份逐字比对（仅剔除 schemaVersion 一行）
   const A = require(path.join(ROOT, 'tmp/r90-code-before/stockDecisionG2.js'));
+  // [第94条 P9] 仅归一化技术面 ④ 的新增中性说明与「数据不可判：」前缀，其余逐字比对
+  function normR94(g) {
+    (g.items || []).forEach(function (it) {
+      if (it.key === 'tech') {
+        it.note = String(it.note || '').replace(/^数据不可判：/, '').replace(/^长期震荡.*/, '长期震荡');
+        it.points = (it.points || []).filter(function (p) { return p.key !== 'tech.explain'; });
+      }
+      (it.points || []).forEach(function (p) { p.note = String(p.note || '').replace(/^数据不可判：/, '').replace(/^长期震荡.*/, '长期震荡'); });
+    });
+    return g;
+  }
   let diff = 0;
   [{ fairValueLow: 10, fairValueHigh: 12, currentPrice: 9.5, fundamentalScore: 72, techVerdict: '上行', prosperityTone: 'bull', longTermVerdict: '看多' },
     {},
     { fairValueLow: 10, fairValueHigh: 12, currentPrice: 12.5, fundamentalScore: 40, techVerdict: '下行', prosperityTone: 'bear', longTermVerdict: '看空' }].forEach(function (c) {
-    const a = A.judge(JSON.parse(JSON.stringify(c)));
-    const b = G2.judge(JSON.parse(JSON.stringify(c)));
+    const a = normR94(A.judge(JSON.parse(JSON.stringify(c))));
+    const b = normR94(G2.judge(JSON.parse(JSON.stringify(c))));
     delete a.schemaVersion; delete b.schemaVersion;
     if (JSON.stringify(a) !== JSON.stringify(b)) diff += 1;
   });

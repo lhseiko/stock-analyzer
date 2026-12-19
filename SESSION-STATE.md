@@ -1,3 +1,4 @@
+> ⚠ 历史文档（最后更新 2026-11-29）：仅存证，不作当前依据；当前入口：dialogue/INDEX.md → 对应 STATUS.md / 09-接力包.md。
 # SESSION-STATE.md（WAL — Write Ahead Log）
 
 > 本文件遵循 `proactive-agent` 技能：用户给出口径决策 / 纠正 / 偏好时，先落盘再实现。

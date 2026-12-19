@@ -1008,14 +1008,33 @@
     items.push(mkItem(noFor('③'), 'fundamental', '基本面', fPoints, fNote, 'analysis · fundamental.score'));
 
     // ④ 技术面：只看技术面长期（上行 +1 / 震荡 0 / 下行 -1）；当日方向不进判定/note/source
+    // [第94条 P9] TECH_SCORE 映射不改；震荡显式说明「中性 0 分（不是缺数据）」并展示 score/阈值
     var tPoints = [];
     var tVerdict = null;
     var tNote;
+    var tScore = (i && typeof i.longTermScore === 'number' && isFinite(i.longTermScore)) ? i.longTermScore
+      : (ext && typeof ext.longTermScore === 'number' && isFinite(ext.longTermScore)) ? ext.longTermScore
+        : (typeof window !== 'undefined' && window.__lastPriceAction && window.__lastPriceAction.longTerm
+          && typeof window.__lastPriceAction.longTerm.score === 'number' && isFinite(window.__lastPriceAction.longTerm.score))
+          ? window.__lastPriceAction.longTerm.score : null;
+    var tScoreText = tScore == null ? '' : ((tScore > 0 ? '+' : '') + tScore);
     if (inEnum(ENUMS.tech, tech)) {
       tVerdict = TECH_SCORE[tech];
-      tNote = '长期' + tech;
+      if (tech === '震荡') {
+        tNote = '长期震荡 · 技术面中性 0 分（不是缺数据）'
+          + (tScoreText ? ('；score=' + tScoreText + '，未达 ±1.0 阈值') : '');
+        tPoints.push(mkPoint('tech.explain', '技术面长期判定说明', 'explain', null, tNote,
+          'price-action · data.longTerm.score/verdict'));
+      } else {
+        tNote = '长期' + tech;
+        if (tScoreText) {
+          tPoints.push(mkPoint('tech.explain', '技术面长期判定说明', 'explain', null,
+            '长期判定' + tech + '，技术面 ' + (tVerdict > 0 ? '+1' : '-1') + ' 分；score=' + tScoreText,
+            'price-action · data.longTerm.score/verdict'));
+        }
+      }
     } else {
-      tNote = tech ? ('取值不在枚举内：' + tech) : '技术面长期未取到';
+      tNote = tech ? ('数据不可判：取值不在枚举内：' + tech) : '数据不可判：技术面长期未取到';
     }
     tPoints.push(mkPoint('tech.verdict', '技术面长期趋势', 'score', tVerdict, tNote,
       'price-action · data.longTerm.verdict'));

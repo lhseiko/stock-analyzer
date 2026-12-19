@@ -148,7 +148,7 @@ try {
   {
     const src = fs.readFileSync(path.join(ROOT, 'lib', 'decisionSnapshot.js'), 'utf8');
     const reqs = (src.match(/require\((['"])([^'"]+)\1\)/g) || []).map(function (s) { return s.replace(/require\(['"]/, '').replace(/['"]\)$/, ''); });
-    ok(reqs.every(function (r) { return ['fs', 'path', 'crypto'].indexOf(r) >= 0; }), 'require ⊆ {fs,path,crypto}（实测 ' + reqs.join(', ') + '）');
+    ok(reqs.every(function (r) { return ['fs', 'path', 'crypto', './fsUtil'].indexOf(r) >= 0; }), 'require ⊆ {fs,path,crypto}（实测 ' + reqs.join(', ') + '）');
     ok(!/require\(['"](node:)?(http|https|net|dns|child_process)['"]/.test(src), '无网络/子进程依赖');
     ok(!/\bfetch\(/.test(src), '源码不含 fetch(');
   }

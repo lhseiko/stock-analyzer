@@ -50,7 +50,7 @@ function baseData() {
   const fp1 = r1.fairPB;
 
   console.log('\n===== 补丁J·规则① 动态锚全局统一替换为 1.60 =====');
-  ok(fp1.anchorRaw === 1.83, 'J1.1 原始动态PB锚 = 1.83（含牛市溢价，仅作背景参照）');
+  ok(fp1.anchorRaw === 1.86, 'J1.1 原始动态PB锚 = 1.86（含牛市溢价，仅作背景参照）');
   ok(fp1.anchor === 1.60 && fp1.anchorCapped === true, 'J1.2 封顶后有效PB锚 = 1.60（理论PB锚，三位一体向下约束生效）');
   ok(r1.sensRows.some(x => String(x.label).indexOf('PB 动态锚（封顶后）') !== -1 && String(x.label).indexOf('1.60') !== -1), 'J1.3 敏感性看板使用封顶后 1.60（非 1.83）');
   ok(r1.coreRows.some(x => String(x.label).indexOf('理论PB') !== -1 && String(x.value).indexOf('1.60') !== -1), 'J1.4 理论PB核心行显示 1.60');

@@ -145,7 +145,7 @@ router.post('/api/docs/upload', upload.array('files', 100), async (req, res) => 
 
     // 解析前端传来的逐文件元数据（可覆盖自动识别结果）
     let metas = [];
-    try { metas = JSON.parse(req.body.metas || '[]'); } catch {}
+    try { metas = JSON.parse(req.body.metas || '[]'); } catch (e) { console.warn('[docs] metas 解析失败，按空数组继续:', e && e.message ? e.message : e); }
     if (!Array.isArray(metas)) metas = [];
 
     const defaultStockCode = req.body.defaultStockCode || '';

@@ -63,6 +63,17 @@ const NEUTRAL4 = {
 };
 const SEC_BASE = Object.assign({ securities: true }, NEUTRAL4);
 
+// [第94条 P9] 仅归一化技术面 ④ 的新增中性说明与「数据不可判：」前缀，其余逐字比对
+function normR94(g) {
+  (g.items || []).forEach(function (it) {
+    if (it.key === 'tech') {
+      it.note = String(it.note || '').replace(/^数据不可判：/, '').replace(/^长期震荡.*/, '长期震荡');
+      it.points = (it.points || []).filter(function (p) { return p.key !== 'tech.explain'; });
+    }
+    (it.points || []).forEach(function (p) { p.note = String(p.note || '').replace(/^数据不可判：/, '').replace(/^长期震荡.*/, '长期震荡'); });
+  });
+  return g;
+}
 // ---------------------------------------------------------------- A 非证券回归锚
 console.log('\n[A 非证券 6 只回归锚（与 r91 改前备份逐字一致）]');
 {
@@ -76,8 +87,8 @@ console.log('\n[A 非证券 6 只回归锚（与 r91 改前备份逐字一致）
   ];
   let diff = 0;
   fixtures.forEach(function (fx) {
-    const a = A.judge(JSON.parse(JSON.stringify(fx[0])));
-    const b = G2.judge(JSON.parse(JSON.stringify(fx[0])));
+    const a = normR94(A.judge(JSON.parse(JSON.stringify(fx[0]))));
+    const b = normR94(G2.judge(JSON.parse(JSON.stringify(fx[0]))));
     if (JSON.stringify(stripSchema(a)) !== JSON.stringify(stripSchema(b))) diff += 1;
   });
   ok(diff === 0, '6 组非证券夹具 judge() 与改前备份逐字一致（diff=' + diff + '，仅 schemaVersion 除外）');
@@ -91,8 +102,8 @@ console.log('\n[B 601318 保险回归锚 + 复跑 test_r90]');
   const insInput = Object.assign({ insurance: true }, NEUTRAL4, {
     ext: { feed: insFeed({ spread: 'observe', nbv: 'shrink', pev: 'watch' }) }
   });
-  const a = A.judge(JSON.parse(JSON.stringify(insInput)));
-  const b = G2.judge(JSON.parse(JSON.stringify(insInput)));
+  const a = normR94(A.judge(JSON.parse(JSON.stringify(insInput))));
+  const b = normR94(G2.judge(JSON.parse(JSON.stringify(insInput))));
   ok(JSON.stringify(stripSchema(a)) === JSON.stringify(stripSchema(b)), '601318 保险分支 judge() 与改前备份逐字一致（仅 schemaVersion 除外）');
   ok(b.insurance === true && b.securities === undefined && b.coreMissing === undefined, '保险返回体不带 securities / coreMissing 键');
   let r90ok = false;

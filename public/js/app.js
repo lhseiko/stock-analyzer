@@ -2952,11 +2952,11 @@ const App = {
     const asOf = (f && f.asOf) ? String(f.asOf).slice(0, 16).replace('T', ' ') : '';
     const asOfDay = asOf ? asOf.slice(0, 10) : '';
     if (j.unavailable) {
-      return `<div class="ai-fresh-note ai-fresh-note-empty" style="margin:6px 0;padding:6px 10px;border-left:3px solid var(--text-tertiary);background:rgba(127,127,127,.08);font-size:12px;color:var(--text-secondary);border-radius:4px;line-height:1.6;">ℹ️ 暂无可用内容${o.emptyHint ? '：' + this.escapeHtml(o.emptyHint) : ''}${o.actionHtml || ''}</div>`;
+      return `<div class="ai-fresh-note ai-fresh-note-empty u-note-plain">ℹ️ 暂无可用内容${o.emptyHint ? '：' + this.escapeHtml(o.emptyHint) : ''}${o.actionHtml || ''}</div>`;
     }
     if (!j.expired) {
       return asOfDay
-        ? `<span class="ai-fresh-badge" style="font-size:11px;color:var(--text-tertiary);" title="生成于 ${this.escapeHtml(asOf)}">数据截至 ${this.escapeHtml(asOfDay)}</span>`
+        ? `<span class="ai-fresh-badge u-fs-11-tertiary" title="生成于 ${this.escapeHtml(asOf)}">数据截至 ${this.escapeHtml(asOfDay)}</span>`
         : '';
     }
     const REASON_TEXT = {
@@ -2968,7 +2968,7 @@ const App = {
       'no-date': '没有生成时间，按过期处理',
     };
     const why = REASON_TEXT[String(j.reason || '')] || '已过期';
-    return `<div class="ai-fresh-note" style="margin:6px 0;padding:6px 10px;border-left:3px solid #d9a13b;background:rgba(217,161,59,.10);font-size:12px;color:var(--text-secondary);border-radius:4px;line-height:1.6;">⚠️ 旧结论保留：生成于 <b>${this.escapeHtml(asOf || '未知时间')}</b>（${this.escapeHtml(why)}），仅供参考；<b>不会自动重新生成</b>。${o.actionHtml || ''}</div>`;
+    return `<div class="ai-fresh-note u-note-amber">⚠️ 旧结论保留：生成于 <b>${this.escapeHtml(asOf || '未知时间')}</b>（${this.escapeHtml(why)}），仅供参考；<b>不会自动重新生成</b>。${o.actionHtml || ''}</div>`;
   },
 
   /**
@@ -2985,14 +2985,14 @@ const App = {
     if (st.status === 'ok' && st.expired) {
       html = this._freshnessNoteHtml(
         { expired: true, reason: st.reason, freshness: st.freshness },
-        { actionHtml: '<button type="button" class="ai-trigger-btn" id="capSummaryRegenBtn" style="margin-left:8px;">重新生成</button>' }
+        { actionHtml: '<button type="button" class="ai-trigger-btn u-ml-8" id="capSummaryRegenBtn">重新生成</button>' }
       );
     } else if (st.status === 'empty') {
       html = this._freshnessNoteHtml(
         { unavailable: true },
         {
           emptyHint: '这份总结还没生成过（打开页面不消耗额度，点按钮才生成）',
-          actionHtml: '<button type="button" class="ai-trigger-btn" id="capSummaryRegenBtn" style="margin-left:8px;">生成整页总结</button>',
+          actionHtml: '<button type="button" class="ai-trigger-btn u-ml-8" id="capSummaryRegenBtn">生成整页总结</button>',
         }
       );
     }
@@ -3091,16 +3091,16 @@ const App = {
     //   在量能分析卡上方渲染灰字原因（验收实测此前空）。
     if (data && data.degraded) {
       const reason = data.degradedReason || data.note || '数据降级';
-      const hint = `<div class="conclusion-meta" style="color:var(--text-tertiary);padding:2px 0 6px;font-size:12px;">ℹ️ ${this.escapeHtml(reason)}</div>`;
+      const hint = `<div class="conclusion-meta u-tertiary-hint">ℹ️ ${this.escapeHtml(reason)}</div>`;
       el.insertAdjacentHTML('beforebegin', hint);
     }
     const ve = data && data.volumeEngine;
     if (!ve) {
-      el.innerHTML = '<p style="color:var(--text-secondary);text-align:center;padding:20px;">量能分析引擎暂不可用（数据源异常），不影响上方资金量能维度</p>';
+      el.innerHTML = '<p class="u-empty-md">量能分析引擎暂不可用（数据源异常），不影响上方资金量能维度</p>';
       return;
     }
     if (ve.ok === false) {
-      el.innerHTML = `<p style="color:var(--text-secondary);text-align:center;padding:20px;">${this._veEsc(ve.error || '量能分析数据不足')}</p>`;
+      el.innerHTML = `<p class="u-empty-md">${this._veEsc(ve.error || '量能分析数据不足')}</p>`;
       return;
     }
     const esc = (s) => this._veEsc(s);
@@ -3638,6 +3638,7 @@ const App = {
       // （若在渲染后再补，模型清单会先少两条再跳出来）。失败按空处理，不影响模型内容。
       this.manualZones = await this._fetchManualZones(symbol);
       this.paData = data;
+      if (typeof window !== 'undefined') window.__lastPriceAction = data; // [第94条 P9] G2 ④ 读取长期评分（仅同页只读展示）
       this.paLoadedSymbol = symbol;
       this.renderPriceAction(data);
       bgPreload.finish('价格行为推演');
@@ -4106,7 +4107,7 @@ const App = {
     const paWrap = document.getElementById('paCard') || document.getElementById('priceAction') || null;
     if (data && data.degraded) {
       const reason = data.degradedReason || data.note || '数据降级';
-      const hint = `<div class="conclusion-meta" style="color:var(--text-tertiary);padding:4px 0 0;font-size:12px;">ℹ️ ${this.escapeHtml(reason)}</div>`;
+      const hint = `<div class="conclusion-meta u-tertiary-hint-top">ℹ️ ${this.escapeHtml(reason)}</div>`;
       if (paWrap) paWrap.insertAdjacentHTML('afterbegin', hint);
     }
     const { longTerm, shortTerm, coordination, falsification, meta } = data;
@@ -4423,6 +4424,10 @@ const App = {
       price: (typeof quote.price === 'number' && isFinite(quote.price)) ? quote.price : null,
       changePct: (typeof quote.changePct === 'number' && isFinite(quote.changePct)) ? quote.changePct : null,
       longTermVerdict: String(lt.verdict || ''),
+      longTermScore: (typeof lt.score === 'number' && isFinite(lt.score)) ? lt.score : null,
+      longTermComponents: (lt.components && typeof lt.components === 'object') ? lt.components : null,
+      longTermWinding: lt.winding === true,
+      longTermGate: lt.gate ? String(lt.gate) : '',
       shortTermDirection: String(st.direction || ''),
       shortTermProbability: String(st.probability || ''),
       scenario: String(co.scenario || ''),
@@ -4811,7 +4816,7 @@ const App = {
   renderFundamental(data) {
     const { fundamental, companyType } = data;
     if (!fundamental || fundamental.error) {
-      document.getElementById('fundScoreBreakdown').innerHTML = '<p style="color:var(--text-secondary);text-align:center;padding:40px;">暂无基本面数据</p>';
+      document.getElementById('fundScoreBreakdown').innerHTML = '<p class="u-empty-sm-alt">暂无基本面数据</p>';
       return;
     }
 
@@ -5095,7 +5100,7 @@ const App = {
   //   右卡与左卡「行内展开面板」同一结构（单一数据源），见 showMetricAnalysis。
   renderMetricAnalysis(data, activeKey) {
     if (!data || !Array.isArray(data.metrics) || !data.metrics.length) {
-      return '<p style="color:var(--text-secondary);padding:12px 0;">暂无指标分析数据</p>';
+      return '<p class="u-sub-12">暂无指标分析数据</p>';
     }
     const esc = (s) => this.escapeHtml(String(s == null ? '' : s));
     const rows = data.metrics.map(m => {
@@ -5447,7 +5452,7 @@ const App = {
     if (forceRefresh) { this.deepData = null; this.deepLoadedSymbol = null; }
 
     bgPreload.start('深度分析/财报解读');
-    if (loadingEl) { loadingEl.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-secondary);">⏳ 正在加载深度分析…</div>'; loadingEl.classList.remove('hidden'); }
+    if (loadingEl) { loadingEl.innerHTML = '<div class="u-empty-sm">⏳ 正在加载深度分析…</div>'; loadingEl.classList.remove('hidden'); }
     if (contentEl) contentEl.style.opacity = '0.3';
     if (cacheBar) cacheBar.classList.add('hidden');
 
@@ -5460,9 +5465,9 @@ const App = {
     const showRunning = () => {
       if (!loadingEl) return;
       const secs = Math.floor((Date.now() - startTime) / 1000);
-      loadingEl.innerHTML = `<div style="text-align:center;padding:40px;color:var(--text-secondary);">
-        <div style="font-size:15px;margin-bottom:8px;">📡 深度分析 / 财报解读正在<b>后台进行中</b>…（已 ${secs}s）</div>
-        <div style="font-size:13px;">可随意切换页面，完成后自动显示，无需等待。</div>
+      loadingEl.innerHTML = `<div class="u-empty-sm">
+        <div class="u-title-15">📡 深度分析 / 财报解读正在<b>后台进行中</b>…（已 ${secs}s）</div>
+        <div class="u-fs-13">可随意切换页面，完成后自动显示，无需等待。</div>
       </div>`;
       loadingEl.classList.remove('hidden');
       if (contentEl) contentEl.style.opacity = '1';
@@ -5474,7 +5479,7 @@ const App = {
       self.deepLoadedSymbol = symbol;
       if (!data.sections) {
         bgPreload.finish('深度分析/财报解读');
-        if (contentEl) contentEl.innerHTML = `<div style="text-align:center;padding:60px;color:var(--text-secondary);"><h3>⚠️ 深度分析数据不完整</h3><p>本次未能获取到完整的分析数据，请点击「刷新」重试。</p></div>`;
+        if (contentEl) contentEl.innerHTML = `<div class="u-empty-lg"><h3>⚠️ 深度分析数据不完整</h3><p>本次未能获取到完整的分析数据，请点击「刷新」重试。</p></div>`;
         if (loadingEl) loadingEl.classList.add('hidden');
         if (contentEl) contentEl.style.opacity = '1';
         return;
@@ -5512,7 +5517,7 @@ const App = {
       if (self._deepPollToken !== pollToken || self.currentSymbol !== symbol) return;
       if (data.error) {
         bgPreload.finish('深度分析/财报解读');
-        if (contentEl) contentEl.innerHTML = `<div style="text-align:center;padding:60px;color:var(--text-secondary);"><h3>⚠️ ${data.error}</h3><p>深度分析目前仅支持A股市场，且需要该股票有完整的财务报表数据。</p></div>`;
+        if (contentEl) contentEl.innerHTML = `<div class="u-empty-lg"><h3>⚠️ ${data.error}</h3><p>深度分析目前仅支持A股市场，且需要该股票有完整的财务报表数据。</p></div>`;
         if (loadingEl) loadingEl.classList.add('hidden');
         if (contentEl) contentEl.style.opacity = '1';
         return;
@@ -5542,7 +5547,7 @@ const App = {
     if (this._deepSkeletonHTML) {
       content.innerHTML = this._deepSkeletonHTML;
     } else {
-      content.innerHTML = '<div style="text-align:center;padding:60px;color:var(--text-secondary);"><h3>⚠️ 页面结构异常</h3><p>请刷新页面后重试。</p></div>';
+      content.innerHTML = '<div class="u-empty-lg"><h3>⚠️ 页面结构异常</h3><p>请刷新页面后重试。</p></div>';
     }
   },
 
@@ -5754,7 +5759,7 @@ const App = {
         if (loadingEl) loadingEl.classList.add('hidden');
         if (contentEl) {
           contentEl.style.opacity = '1';
-          contentEl.innerHTML = `<div style="text-align:center;padding:60px;color:var(--text-secondary);">
+          contentEl.innerHTML = `<div class="u-empty-lg">
             <h3>⚠️ ${data.error}</h3>
             <p>数据加载失败，请稍后刷新重试（可能是行情源超时或网络异常，并非仅限 A 股）。</p>
           </div>`;
@@ -5809,7 +5814,7 @@ const App = {
         this._capitalRetryOnce = true;
         if (contentEl) {
           contentEl.style.opacity = '1';
-          contentEl.innerHTML = `<div style="text-align:center;padding:60px;color:var(--text-secondary);">
+          contentEl.innerHTML = `<div class="u-empty-lg">
             <h3>⏳ 资金量能取数较慢，正在自动重试</h3>
             <p>首次请求超过 15 秒未返回，已自动再取一次；若持续失败请稍后刷新页面。</p>
           </div>`;
@@ -5820,7 +5825,7 @@ const App = {
       }
       if (contentEl) {
         contentEl.style.opacity = '1';
-        contentEl.innerHTML = `<div style="text-align:center;padding:60px;color:var(--text-secondary);">
+        contentEl.innerHTML = `<div class="u-empty-lg">
           <h3>⚠️ 资金量能数据加载超时</h3>
           <p>数据源响应较慢或网络异常，请稍后刷新重试。</p>
         </div>`;
@@ -5851,7 +5856,7 @@ const App = {
         if (loadingEl) loadingEl.classList.add('hidden');
         if (contentEl) {
           contentEl.style.opacity = '1';
-          contentEl.innerHTML = `<div style="text-align:center;padding:60px;color:var(--text-secondary);">
+          contentEl.innerHTML = `<div class="u-empty-lg">
             <h3>⚠️ ${data.error}</h3>
             <p>行业分析目前主要支持A股市场。</p>
           </div>`;
@@ -6219,7 +6224,7 @@ const App = {
       bgPreload.finish('股东分析');
     } catch (e) {
       bgPreload.finish('股东分析');
-      if (container) container.innerHTML = `<div style="text-align:center;padding:60px;color:var(--text-secondary);"><h3>⚠️ 股东数据加载失败</h3><p>${e.message}</p></div>`;
+      if (container) container.innerHTML = `<div class="u-empty-lg"><h3>⚠️ 股东数据加载失败</h3><p>${e.message}</p></div>`;
       console.error('Shareholders error:', e);
     }
   },
@@ -6228,7 +6233,7 @@ const App = {
     const container = document.getElementById('shareholdersContainer');
     if (!container) return;
     if (data.error) {
-      container.innerHTML = `<div style="text-align:center;padding:60px;color:var(--text-secondary);"><h3>⚠️ ${data.error}</h3></div>`;
+      container.innerHTML = `<div class="u-empty-lg"><h3>⚠️ ${data.error}</h3></div>`;
       return;
     }
     // 渲染交给 ShareholderCharts 模块（图表 + 文字），缺失数据优雅降级
@@ -6645,7 +6650,7 @@ const App = {
         this.renderValuationAI(data);
       } else if (data.expiredByAnchor && body) {
         // 20261127a：财报期已更新（新一期财报入库）→ 上一期 AI 结论作废，提示用户按新财报重新生成（不消耗额度）
-        body.innerHTML = '<div style="color:#888;font-size:13px;padding:8px 0">财报期已更新，上一期 AI 估值结论已失效。点击「✨ AI 估值」可按新财报重新生成。</div>';
+        body.innerHTML = '<div class="u-muted-13">财报期已更新，上一期 AI 估值结论已失效。点击「✨ AI 估值」可按新财报重新生成。</div>';
       }
     } catch {}
   },
@@ -6785,9 +6790,9 @@ const App = {
       const scoreRows = (j.scoreRows || []).map(m => `
         <tr><td class="vd-label">${esc(m.label)}</td><td class="vd-value">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
       const modelRows = (j.modelRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);font-variant-numeric:tabular-nums;">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main-nums">${esc(m.value)}</td></tr>`).join('');
       const srcRows = (j.modelSources || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
       body.innerHTML = `
         <div class="vd-card">
           <div class="vd-head">
@@ -6851,24 +6856,24 @@ const App = {
       const fmt = (x) => (x == null || x === '' ? 'N/A' : Number(x).toFixed(2));
       const fmtRange = (r) => (r && r.length === 2) ? `${fmt(r[0])} ~ ${fmt(r[1])}` : 'N/A';
       const guardRows = (j.guardRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);white-space:nowrap;">${esc(m.status)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main-nowrap">${esc(m.status)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       const dualEpsRows = (j.dualEpsRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
       const detailRows = (j.detailRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
       const compareRows = (j.compareRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       const riskRows = (j.riskMonitorRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.light)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.light)}</td></tr>`).join('');
       // 20261029p：V3.0 异步数据自适应架构新区块——数据契约表 / 权重说明 / 降级留痕 / 三态输出+置信度
       const contractRows = (j.contractRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
       const dlogRows = (j.downgradeLog || []).map(d => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(d.item)}</td><td style="text-align:left;color:var(--text-primary);">${esc(d.why)}</td><td style="text-align:center;color:var(--text-primary);white-space:nowrap;">${esc(d.level)}</td><td style="text-align:left;color:var(--text-primary);">${esc(d.impact)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(d.item)}</td><td class="u-cell-main">${esc(d.why)}</td><td class="u-center-main-nowrap">${esc(d.level)}</td><td class="u-cell-main">${esc(d.impact)}</td></tr>`).join('');
       // 20261030c：估值结构拆解 · 强制披露（五条：分项拆解/评级口径/影子股溢价/置信度/PB口径）
       const structureRows = (j.structureRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
-      const stateBadge = j.outputState ? `<span style="margin-left:8px;padding:2px 8px;border-radius:10px;font-size:12px;background:rgba(240,185,123,0.15);color:var(--accent,#F0B97B);">${esc(j.outputState)} · 置信度 ${esc(j.confidence)}%</span>` : '';
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
+      const stateBadge = j.outputState ? `<span class="u-accent-pill">${esc(j.outputState)} · 置信度 ${esc(j.confidence)}%</span>` : '';
       body.innerHTML = `
         <div class="vd-card">
           <div class="vd-head">
@@ -6935,7 +6940,7 @@ const App = {
           <div class="vd-sec">
             <div class="vd-sec-title">${contractRows ? '⑧' : '④'} 综合目标价、评级与上次对比（指令3 / 规则12 区间判定）</div>
             <div class="vd-formula">${esc(j.positionNote || '')}</div>
-            <table class="vd-table" style="margin-top:8px;">
+            <table class="vd-table u-mt-8">
               <tbody>${compareRows}</tbody>
             </table>
           </div>
@@ -6968,26 +6973,26 @@ const App = {
       const fmt = (x) => (x == null || x === '' ? 'N/A' : Number(x).toFixed(2));
       const fmtRange = (r) => (r && r.length === 2) ? `${fmt(r[0])} ~ ${fmt(r[1])}` : 'N/A';
       const reportHeadRows = (j.reportHeadRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td><td class="vd-src">${esc(m.source || '')}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td><td class="vd-src">${esc(m.source || '')}</td></tr>`).join('');
       const diagRows = (j.diagRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       const coreRows = (j.coreRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
       const sotpRows = (j.sotpRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       const xvalRows = (j.xvalRows || []).map(m => `
-        <tr><td class="vd-label">${esc(m.model)}</td><td class="vd-value">${fmt(m.perShare)}</td><td class="vd-value">${esc(m.weight)}</td><td class="vd-value">${fmt(m.contribution)}</td><td style="text-align:left;color:var(--text-secondary);font-size:12px;">${esc(m.note)}</td></tr>`).join('');
+        <tr><td class="vd-label">${esc(m.model)}</td><td class="vd-value">${fmt(m.perShare)}</td><td class="vd-value">${esc(m.weight)}</td><td class="vd-value">${fmt(m.contribution)}</td><td class="u-cell-sub">${esc(m.note)}</td></tr>`).join('');
       const weightRows = (j.weightRows || []).map(m => `<div class="vd-note">⚖️ ${esc(m.text)}</div>`).join('');
       const fallbackRows = (j.fallbackFlags || []).map(s => `<div class="vd-note vd-warn">🛟 ${esc(s)}</div>`).join('') || '<div class="vd-note">✅ 机构预期 / 最新季报 / 行业倍数三项数据齐备，未触发兜底回退</div>';
       const scenRows = (j.scenRows || []).map(m => `
-        <tr><td class="vd-label">${esc(m.name)}</td><td class="vd-value">¥${fmt(m.value)}</td><td style="text-align:left;color:var(--text-secondary);font-size:12px;">${esc(m.note)}</td></tr>`).join('');
+        <tr><td class="vd-label">${esc(m.name)}</td><td class="vd-value">¥${fmt(m.value)}</td><td class="u-cell-sub">${esc(m.note)}</td></tr>`).join('');
       // 20261029r：V3.0 三轨并行新区块——五表锚定/三轨明细/风险折价/异常警报
       const fiveTableRows = (j.fiveTableRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}${m.source ? `<div class="vd-src" style="display:block;margin-top:2px;font-size:11px;">${esc(m.source)}</div>` : ''}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}${m.source ? `<div class="vd-src u-block-hint">${esc(m.source)}</div>` : ''}</td></tr>`).join('');
       const threeTrackRows = (j.threeTrackRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}${m.source ? `<div class="vd-src" style="display:block;margin-top:2px;font-size:11px;">${esc(m.source)}</div>` : ''}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}${m.source ? `<div class="vd-src u-block-hint">${esc(m.source)}</div>` : ''}</td></tr>`).join('');
       const riskDiscRows = (j.riskDiscRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.item)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.trigger)}</td><td class="vd-value" style="white-space:nowrap;">${m.disc > 0 ? '−' + (m.disc * 100).toFixed(1) + '%' : '不触发'}</td><td style="text-align:left;color:var(--text-secondary);font-size:12px;">${esc(m.scope)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.item)}</td><td class="u-cell-main">${esc(m.trigger)}</td><td class="vd-value u-nowrap">${m.disc > 0 ? '−' + (m.disc * 100).toFixed(1) + '%' : '不触发'}</td><td class="u-cell-sub">${esc(m.scope)}</td></tr>`).join('');
       const alertNotes = (j.alerts && j.alerts.length)
         ? j.alerts.map(s => `<div class="vd-note vd-warn">⚠️ ${esc(s)}</div>`).join('')
         : '<div class="vd-note">✅ 未触发任何异常检测（5 触发器全部通过）</div>';
@@ -7084,14 +7089,14 @@ const App = {
             <div class="vd-sec-title">⑦ 销售费用显性调整模块（性质拆解 / SOTP 差异化 / Forward PE 费用效率 / EV-EBITDA 列示）</div>
             <table class="vd-table">
               <thead><tr><th>步骤 / 判定项</th><th>判定与算式</th></tr></thead>
-              <tbody>${j.sellExpRows.map(m => `<tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}${m.source ? `<div class="vd-src" style="display:block;margin-top:2px;font-size:11px;">${esc(m.source)}</div>` : ''}</td></tr>`).join('')}</tbody>
+              <tbody>${j.sellExpRows.map(m => `<tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}${m.source ? `<div class="vd-src u-block-hint">${esc(m.source)}</div>` : ''}</td></tr>`).join('')}</tbody>
             </table>
           </div>
           <div class="vd-sec">
             <div class="vd-sec-title">⑧ 销售费用情景测试（费用优化 / 基准 / 费用恶化）</div>
             <table class="vd-table">
               <thead><tr><th>情景</th><th>综合每股(元)</th><th>参数设定与传导</th></tr></thead>
-              <tbody>${(j.sellExpScenRows || []).map(m => `<tr><td class="vd-label">${esc(m.name)}</td><td class="vd-value">¥${fmt(m.value)}</td><td style="text-align:left;color:var(--text-secondary);font-size:12px;">${esc(m.note)}</td></tr>`).join('')}</tbody>
+              <tbody>${(j.sellExpScenRows || []).map(m => `<tr><td class="vd-label">${esc(m.name)}</td><td class="vd-value">¥${fmt(m.value)}</td><td class="u-cell-sub">${esc(m.note)}</td></tr>`).join('')}</tbody>
             </table>
           </div>` : ''}
           <div class="vd-formula">${esc(j.decisionNote || '')}</div>
@@ -7117,23 +7122,23 @@ const App = {
       const fmt = (x) => (x == null || x === '' ? 'N/A' : Number(x).toFixed(2));
       const fmtRange = (r) => (r && r.length === 2) ? `${fmt(r[0])} ~ ${fmt(r[1])}` : 'N/A';
       const paramRows = (j.paramRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
       const matrixRows = (j.matrixRows || []).map(m => `
-        <tr class="${m.method === '综合建议区间' ? 'vd-seg-total' : ''}"><td class="vd-label">${esc(m.method)}</td><td class="vd-value">¥${fmt(m.low)}</td><td class="vd-value">¥${fmt(m.mid)}</td><td class="vd-value">¥${fmt(m.high)}</td><td style="text-align:left;color:var(--text-secondary);font-size:12px;">${esc(m.note)}</td></tr>`).join('');
+        <tr class="${m.method === '综合建议区间' ? 'vd-seg-total' : ''}"><td class="vd-label">${esc(m.method)}</td><td class="vd-value">¥${fmt(m.low)}</td><td class="vd-value">¥${fmt(m.mid)}</td><td class="vd-value">¥${fmt(m.high)}</td><td class="u-cell-sub">${esc(m.note)}</td></tr>`).join('');
       const scenRows = (j.scenRows || []).map(m => `
-        <tr><td class="vd-label">${esc(m.name)}</td><td class="vd-value">¥${fmt(m.value)}</td><td style="text-align:left;color:var(--text-secondary);font-size:12px;">${esc(m.note)}</td></tr>`).join('');
+        <tr><td class="vd-label">${esc(m.name)}</td><td class="vd-value">¥${fmt(m.value)}</td><td class="u-cell-sub">${esc(m.note)}</td></tr>`).join('');
       // 20260908v：V2.0_修复版 输出协议（运行报告头 + 情景横幅 + 替代警告 + QA状态）
       const reportHeadRows = (j.reportHeadRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
       const substituteRows = (j.substituteRows || []).map(s => `<div class="vd-note vd-warn">⚠️ ${esc(s)}</div>`).join('');
       const qaRows = (j.qaRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.light)}</td></tr>`).join('');
-      const scenarioBanner = j.scenarioBanner ? `<div class="vd-note" style="border:1px solid var(--accent);border-radius:8px;padding:8px 10px;color:var(--accent);">🔀 ${esc(j.scenarioBanner)}</div>` : '';
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.light)}</td></tr>`).join('');
+      const scenarioBanner = j.scenarioBanner ? `<div class="vd-note u-accent-box-text">🔀 ${esc(j.scenarioBanner)}</div>` : '';
       // 20261029n：V3.0 输出协议新增区块（架构声明 / 数据时效矩阵 / 混频处理声明·健康度 / WACC×g 敏感性）
       const archRows = (j.archRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
       const timeMatrixRows = (j.timeMatrixRows || []).map(v => `
-        <tr><td class="vd-label">${esc(v.name)}</td><td class="vd-value">${v.value != null ? esc(v.value) : 'N/A'}</td><td class="vd-value">${esc(v.period)}</td><td class="vd-value">${esc(v.frequency)}</td><td class="vd-value">${v.staleness}天</td><td style="text-align:left;color:var(--text-secondary);font-size:12px;">${esc(v.caliber || '')}</td><td style="text-align:center;">${esc(v.flag)}</td></tr>`).join('');
+        <tr><td class="vd-label">${esc(v.name)}</td><td class="vd-value">${v.value != null ? esc(v.value) : 'N/A'}</td><td class="vd-value">${esc(v.period)}</td><td class="vd-value">${esc(v.frequency)}</td><td class="vd-value">${v.staleness}天</td><td class="u-cell-sub">${esc(v.caliber || '')}</td><td class="u-center">${esc(v.flag)}</td></tr>`).join('');
       const mixingNote = j.mixingNote ? `<div class="vd-formula">${esc(j.mixingNote)}</div>` : '';
       const sens = j.sensitivity;
       const sensTable = (sens && sens.grid && sens.waccs && sens.gs) ? (() => {
@@ -7239,25 +7244,25 @@ const App = {
       const fmt = (x) => (x == null || x === '' ? 'N/A' : Number(x).toFixed(2));
       const fmtRange = (r) => (r && r.length === 2) ? `${fmt(r[0])} ~ ${fmt(r[1])}` : 'N/A';
       const cycRows = (j.cycRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.status)}（${m.score > 0 ? '+' : ''}${esc(m.score)} 分）</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.status)}（${m.score > 0 ? '+' : ''}${esc(m.score)} 分）</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
       const scenRows = (j.scenRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.name)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.name)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       const matrixRows = (j.matrixRows || []).map(m => `
-        <tr class="${m.method.indexOf('情景综合') === 0 ? 'vd-seg-total' : ''}"><td class="vd-label">${esc(m.method)}</td><td class="vd-value">${m.low == null ? '—' : '¥' + fmt(m.low)}</td><td class="vd-value">${m.mid == null ? '—' : '¥' + fmt(m.mid)}</td><td class="vd-value">${m.high == null ? '—' : '¥' + fmt(m.high)}</td><td style="text-align:left;color:var(--text-secondary);font-size:12px;">${esc(m.note)}</td></tr>`).join('');
+        <tr class="${m.method.indexOf('情景综合') === 0 ? 'vd-seg-total' : ''}"><td class="vd-label">${esc(m.method)}</td><td class="vd-value">${m.low == null ? '—' : '¥' + fmt(m.low)}</td><td class="vd-value">${m.mid == null ? '—' : '¥' + fmt(m.mid)}</td><td class="vd-value">${m.high == null ? '—' : '¥' + fmt(m.high)}</td><td class="u-cell-sub">${esc(m.note)}</td></tr>`).join('');
       const assumpRows = (j.assumpRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       const coreRows = (j.coreRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
       // 20261029q：数据治理升级版新区块——报告期身份证台账/级别矩阵/口径锁定/自检清单/完整度徽章
       const ledgerRows = (j.dataLedgerRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);white-space:nowrap;">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main-nowrap">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
       const lvlRows = (j.levelMatrixRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.level)}级</td><td style="text-align:left;color:var(--text-primary);">${esc(m.period)}</td><td style="text-align:center;color:var(--text-primary);">${m.synced === true ? '✅ 同步' : (m.synced === false ? '⚠️ 滞后' : '—')}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.note)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.level)}级</td><td class="u-cell-main">${esc(m.period)}</td><td class="u-center-main">${m.synced === true ? '✅ 同步' : (m.synced === false ? '⚠️ 滞后' : '—')}</td><td class="u-cell-main">${esc(m.note)}</td></tr>`).join('');
       const calRows = (j.caliberRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);white-space:nowrap;">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main-nowrap">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
       const chkRows = (j.checklistRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${m.pass ? '✅' : '⚠️'} ${esc(m.name)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.detail)}</td></tr>`).join('');
-      const compBadge = j.completeness != null ? `<span style="margin-left:8px;padding:2px 8px;border-radius:10px;font-size:12px;background:rgba(240,185,123,0.15);color:var(--accent,#F0B97B);">完整度 ${esc(j.completeness)}/100${j.anchor ? ' · 锚点 ' + esc(j.anchor.asOf) + '（' + esc(j.anchor.stageLabel) + '）' : ''}</span>` : '';
+        <tr><td class="vd-label u-nowrap">${m.pass ? '✅' : '⚠️'} ${esc(m.name)}</td><td class="u-cell-main">${esc(m.detail)}</td></tr>`).join('');
+      const compBadge = j.completeness != null ? `<span class="u-accent-pill">完整度 ${esc(j.completeness)}/100${j.anchor ? ' · 锚点 ' + esc(j.anchor.asOf) + '（' + esc(j.anchor.stageLabel) + '）' : ''}</span>` : '';
       body.innerHTML = `
         <div class="vd-card">
           <div class="vd-head">
@@ -7359,17 +7364,17 @@ const App = {
       const fmt = (x) => (x == null || x === '' ? 'N/A' : Number(x).toFixed(2));
       const fmtRange = (r) => (r && r.length === 2) ? `${fmt(r[0])} ~ ${fmt(r[1])}` : 'N/A';
       const segRows = (j.segRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.name)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.name)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       const scenRows = (j.scenRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.name)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.name)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       const matrixRows = (j.matrixRows || []).map(m => `
-        <tr class="${m.method.indexOf('情景综合') === 0 ? 'vd-seg-total' : ''}"><td class="vd-label">${esc(m.method)}</td><td class="vd-value">${m.low == null ? '—' : '¥' + fmt(m.low)}</td><td class="vd-value">${m.mid == null ? '—' : '¥' + fmt(m.mid)}</td><td class="vd-value">${m.high == null ? '—' : '¥' + fmt(m.high)}</td><td style="text-align:left;color:var(--text-secondary);font-size:12px;">${esc(m.note)}</td></tr>`).join('');
+        <tr class="${m.method.indexOf('情景综合') === 0 ? 'vd-seg-total' : ''}"><td class="vd-label">${esc(m.method)}</td><td class="vd-value">${m.low == null ? '—' : '¥' + fmt(m.low)}</td><td class="vd-value">${m.mid == null ? '—' : '¥' + fmt(m.mid)}</td><td class="vd-value">${m.high == null ? '—' : '¥' + fmt(m.high)}</td><td class="u-cell-sub">${esc(m.note)}</td></tr>`).join('');
       const assumpRows = (j.assumpRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       const coreRows = (j.coreRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
       const monitorRows = (j.monitorRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.name)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.name)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       body.innerHTML = `
         <div class="vd-card">
           <div class="vd-head">
@@ -7438,8 +7443,8 @@ const App = {
       const ratingMap = { '低估': 'vd-rating-low', '买入': 'vd-rating-low', '合理': 'vd-rating-mid', '高估': 'vd-rating-high', '需人工复核': 'vd-rating-mid', '无法评级': 'vd-rating-mid' };
       const ratingCls = ratingMap[j.rating] || 'vd-rating-mid';
       const esc = (s) => this.escapeHtml(s == null ? '' : String(s));
-      const cfoStrip = j.cfoVeto ? '<div class="vd-note" style="color:#F0B97B;border:1px solid #F0B97B;border-radius:8px;padding:8px 10px;font-weight:600;background:rgba(240,185,123,0.08);">⚠️ ' + esc(j.cfoVetoWarning || '现金流硬性否决已触发') + ' 置信度已锁定【低】，保守情景 E_TTM 下调系数强制加深至 0.82~0.84。</div>' : '';
-      const openingStrip = j.openingStatement ? '<div class="vd-note" style="border:1px solid var(--accent);border-radius:8px;padding:8px 10px;">📌 ' + esc(j.openingStatement) + '</div>' : '';
+      const cfoStrip = j.cfoVeto ? '<div class="vd-note u-accent-box-strong">⚠️ ' + esc(j.cfoVetoWarning || '现金流硬性否决已触发') + ' 置信度已锁定【低】，保守情景 E_TTM 下调系数强制加深至 0.82~0.84。</div>' : '';
+      const openingStrip = j.openingStatement ? '<div class="vd-note u-accent-box">📌 ' + esc(j.openingStatement) + '</div>' : '';
       const frStrip = (j.freshnessRows && j.freshnessRows.length) ? (() => {
         const stale = j.freshnessRows.filter(f => f.stale);
         const items = j.freshnessRows.map(f => esc(f.label) + ' ' + esc(f.asOf) + '（' + f.ageDays + '天）' + (f.stale ? '⚠️' : ''));
@@ -7449,13 +7454,13 @@ const App = {
       const fmt = (x) => (x == null || x === '' ? 'N/A' : Number(x).toFixed(2));
       const fmtRange = (r) => (r && r.length === 2) ? `${fmt(r[0])} ~ ${fmt(r[1])}` : 'N/A';
       const kv = (arr, cls) => (arr || []).map(m => `
-        <tr class="${cls || ''}"><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td>${m.source ? '<td class="vd-src">' + esc(m.source) + '</td>' : ''}</tr>`).join('');
+        <tr class="${cls || ''}"><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td>${m.source ? '<td class="vd-src">' + esc(m.source) + '</td>' : ''}</tr>`).join('');
       const nvRows = (arr) => (arr || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.name)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.name)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       const revRows = (arr) => (arr || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.id)}</td><td style="text-align:center;color:var(--text-primary);">${esc(m.result)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.detail)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.id)}</td><td class="u-center-main">${esc(m.result)}</td><td class="u-cell-main">${esc(m.detail)}</td></tr>`).join('');
       const failRows = (j.failRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.id)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.text)}</td><td class="vd-src" style="white-space:nowrap;">${esc(m.status)}${m.threshold != null ? '（阈值 ' + esc(m.threshold) + '）' : ''}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.id)}</td><td class="u-cell-main">${esc(m.text)}</td><td class="vd-src u-nowrap">${esc(m.status)}${m.threshold != null ? '（阈值 ' + esc(m.threshold) + '）' : ''}</td></tr>`).join('');
       body.innerHTML = `
         <div class="vd-card">
           <div class="vd-head">
@@ -7558,15 +7563,15 @@ const App = {
       const fmt = (x) => (x == null || x === '' ? 'N/A' : Number(x).toFixed(2));
       const fmtRange = (r) => (r && r.length === 2) ? `${fmt(r[0])} ~ ${fmt(r[1])}` : 'N/A';
       const kv = (arr, cls) => (arr || []).map(m => `
-        <tr class="${cls || ''}"><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td>${m.source ? '<td class="vd-src">' + esc(m.source) + '</td>' : ''}</tr>`).join('');
+        <tr class="${cls || ''}"><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td>${m.source ? '<td class="vd-src">' + esc(m.source) + '</td>' : ''}</tr>`).join('');
       const nvRows = (arr) => (arr || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.name)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.name)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       const failRows = (j.failRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.id)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.text)}</td><td class="vd-src" style="white-space:nowrap;">${esc(m.status)}${m.threshold != null ? '（阈值 ' + esc(m.threshold) + '）' : ''}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.id)}</td><td class="u-cell-main">${esc(m.text)}</td><td class="vd-src u-nowrap">${esc(m.status)}${m.threshold != null ? '（阈值 ' + esc(m.threshold) + '）' : ''}</td></tr>`).join('');
       body.innerHTML = `
         <div class="vd-card">
           <div class="vd-head">
-            <span class="vd-title">⚡ ${esc(j.stockName || '')}（${esc(j.symbol || '')}）专属估值引擎${j.version ? ' · ' + esc(j.version) : ''}${j.anchor2 && j.anchor2.asOf ? `<span style="margin-left:8px;padding:2px 8px;border-radius:10px;font-size:12px;background:rgba(240,185,123,0.15);color:var(--accent,#F0B97B);">锚点 ${esc(j.anchor2.asOf)}（${esc(j.anchor2.stageLabel)}）</span>` : ''}</span>
+            <span class="vd-title">⚡ ${esc(j.stockName || '')}（${esc(j.symbol || '')}）专属估值引擎${j.version ? ' · ' + esc(j.version) : ''}${j.anchor2 && j.anchor2.asOf ? `<span class="u-accent-pill">锚点 ${esc(j.anchor2.asOf)}（${esc(j.anchor2.stageLabel)}）</span>` : ''}</span>
             <span class="vd-badge ${ratingCls}">${esc(j.rating || 'N/A')}</span>
           </div>
           <div class="vd-intervals">
@@ -7594,7 +7599,7 @@ const App = {
           <div class="vd-sec">
             <div class="vd-sec-title">②·0 v2.1 四项熔断状态表（数据熔断与异常校准，强制开启不可关闭）</div>
             <table class="vd-table">
-              <tbody>${j.cbRows.map(m => `<tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('')}</tbody>
+              <tbody>${j.cbRows.map(m => `<tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('')}</tbody>
             </table>
           </div>` : ''}
           ${(j.spliceRows && j.spliceRows.length) ? `
@@ -7602,7 +7607,7 @@ const App = {
             <div class="vd-sec-title">②·1 v2.0 数据拼接与置信度表（外推/插补/近似逐项标注，点估计不变）</div>
             <table class="vd-table vd-src-table">
               <thead><tr><th>字段</th><th>层级</th><th>替代规则</th><th>置信度</th><th>数值</th></tr></thead>
-              <tbody>${j.spliceRows.map(m => `<tr><td class="vd-label" style="white-space:nowrap;">${esc(m.field)}</td><td style="text-align:center;color:var(--accent,#F0B97B);">${esc(m.layer)}</td><td style="text-align:left;color:var(--text-primary);font-size:12px;">${esc(m.method)}</td><td style="text-align:center;">${m.conf != null ? esc(m.conf) : '—'}</td><td style="text-align:left;color:var(--text-primary);white-space:nowrap;">${esc(m.value)}<div class="vd-src" style="font-size:11px;">截止 ${esc(m.asOf)}</div></td></tr>`).join('')}</tbody>
+              <tbody>${j.spliceRows.map(m => `<tr><td class="vd-label u-nowrap">${esc(m.field)}</td><td class="u-center-accent">${esc(m.layer)}</td><td class="u-cell-main-12">${esc(m.method)}</td><td class="u-center">${m.conf != null ? esc(m.conf) : '—'}</td><td class="u-cell-main-nowrap">${esc(m.value)}<div class="vd-src u-fs-11">截止 ${esc(m.asOf)}</div></td></tr>`).join('')}</tbody>
             </table>
           </div>` : ''}
           ${(j.weightRows && j.weightRows.length) ? `
@@ -7617,7 +7622,7 @@ const App = {
             <div class="vd-sec-title">②·3 v2.0 一致性校验四条（总和 / 趋势 / 环比 / 交叉）</div>
             <table class="vd-table">
               <thead><tr><th>校验</th><th>结果与处理</th></tr></thead>
-              <tbody>${j.checkRows.map(m => `<tr><td class="vd-label" style="white-space:nowrap;">${m.pass ? '✅' : '⚠️'} ${esc(m.id)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.detail)}</td></tr>`).join('')}</tbody>
+              <tbody>${j.checkRows.map(m => `<tr><td class="vd-label u-nowrap">${m.pass ? '✅' : '⚠️'} ${esc(m.id)}</td><td class="u-cell-main">${esc(m.detail)}</td></tr>`).join('')}</tbody>
             </table>
           </div>` : ''}
           <div class="vd-sec">
@@ -7693,7 +7698,7 @@ const App = {
       const ratingMap = { '低估': 'vd-rating-low', '买入': 'vd-rating-low', '合理': 'vd-rating-mid', '高估': 'vd-rating-high', '需人工复核': 'vd-rating-mid', '无法评级': 'vd-rating-mid' };
       const ratingCls = ratingMap[j.rating] || 'vd-rating-mid';
       const esc = (s) => this.escapeHtml(s == null ? '' : String(s));
-      const openingStrip = j.openingStatement ? '<div class="vd-note" style="border:1px solid var(--accent);border-radius:8px;padding:8px 10px;">📌 ' + esc(j.openingStatement) + '</div>' : '';
+      const openingStrip = j.openingStatement ? '<div class="vd-note u-accent-box">📌 ' + esc(j.openingStatement) + '</div>' : '';
       const frStrip = (j.freshnessRows && j.freshnessRows.length) ? (() => {
         const stale = j.freshnessRows.filter(f => f.stale);
         const items = j.freshnessRows.map(f => esc(f.label) + ' ' + esc(f.asOf) + '（' + f.ageDays + '天）' + (f.stale ? '⚠️' : ''));
@@ -7703,13 +7708,13 @@ const App = {
       const fmt = (x) => (x == null || x === '' ? 'N/A' : Number(x).toFixed(2));
       const fmtRange = (r) => (r && r.length === 2) ? `${fmt(r[0])} ~ ${fmt(r[1])}` : 'N/A';
       const kv = (arr, cls) => (arr || []).map(m => `
-        <tr class="${cls || ''}"><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td>${m.source ? '<td class="vd-src">' + esc(m.source) + '</td>' : ''}</tr>`).join('');
+        <tr class="${cls || ''}"><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td>${m.source ? '<td class="vd-src">' + esc(m.source) + '</td>' : ''}</tr>`).join('');
       const nvRows = (arr) => (arr || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.name)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.name)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       const revRows = (arr) => (arr || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.id)}</td><td style="text-align:center;color:var(--text-primary);">${esc(m.result)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.detail)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.id)}</td><td class="u-center-main">${esc(m.result)}</td><td class="u-cell-main">${esc(m.detail)}</td></tr>`).join('');
       const failRowsHtml = (j.failRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.id)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.text)}</td><td class="vd-src" style="white-space:nowrap;">${esc(m.status)}${m.threshold != null ? '（阈值 ' + esc(m.threshold) + '）' : ''}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.id)}</td><td class="u-cell-main">${esc(m.text)}</td><td class="vd-src u-nowrap">${esc(m.status)}${m.threshold != null ? '（阈值 ' + esc(m.threshold) + '）' : ''}</td></tr>`).join('');
       body.innerHTML = `
         <div class="vd-card">
           <div class="vd-head">
@@ -7769,7 +7774,7 @@ const App = {
               <thead><tr><th>项目</th><th>数值</th><th>来源/规则</th></tr></thead>
               <tbody>${kv(j.compRows)}</tbody>
             </table>
-            <table class="vd-table vd-src-table" style="margin-top:6px;">
+            <table class="vd-table vd-src-table u-mt-6">
               <thead><tr><th>PE 口径</th><th>数值</th><th>口径/归因</th></tr></thead>
               <tbody>${kv(j.peRows)}</tbody>
             </table>
@@ -7839,39 +7844,39 @@ const App = {
       const fmt = (x) => (x == null || x === '' ? 'N/A' : Number(x).toFixed(2));
       const fmtRange = (r) => (r && r.length === 2) ? `${fmt(r[0])} ~ ${fmt(r[1])}` : 'N/A';
       const coreRows = (j.coreRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
       // 20260922e 补丁F：矩阵行支持 emph（估值体系重构警告行 → 红字粗体 + 淡红底，置顶）
       const matrixRows = (j.matrixRows || []).map(m => {
         const warn = !!m.emph;
         const cls = warn ? 'vd-mat-warn' : (m.method.indexOf('综合') === 0 ? 'vd-seg-total' : '');
         // 20260922e 补丁F：矩阵行 emph 为「估值体系重构警告」→ 琥珀橙（风险/口径提示，非利好利空）
-        const trSt = warn ? ' style="background:rgba(240,185,123,0.10);"' : '';
-        const cellSt = warn ? ' style="color:#F0B97B;font-weight:700;"' : '';
-        const noteSt = warn ? ' style="text-align:left;color:#F0B97B;font-weight:600;font-size:12px;"' : ' style="text-align:left;color:var(--text-secondary);font-size:12px;"';
-        return `<tr class="${cls}"${trSt}><td class="vd-label"${cellSt}>${esc(m.method)}</td><td class="vd-value"${cellSt}>${m.low == null ? '—' : '¥' + fmt(m.low)}</td><td class="vd-value"${cellSt}>${m.mid == null ? '—' : '¥' + fmt(m.mid)}</td><td class="vd-value"${cellSt}>${m.high == null ? '—' : '¥' + fmt(m.high)}</td><td${noteSt}>${esc(m.note)}</td></tr>`;
+        const trCls = warn ? ' u-bg-accent-10' : '';
+        const cellCls = warn ? ' u-accent-700' : '';
+        const noteCls = warn ? ' class="u-cell-accent-12"' : ' class="u-cell-sub"';
+        return `<tr class="${cls}${trCls}"><td class="vd-label${cellCls}">${esc(m.method)}</td><td class="vd-value${cellCls}">${m.low == null ? '—' : '¥' + fmt(m.low)}</td><td class="vd-value${cellCls}">${m.mid == null ? '—' : '¥' + fmt(m.mid)}</td><td class="vd-value${cellCls}">${m.high == null ? '—' : '¥' + fmt(m.high)}</td><td${noteCls}>${esc(m.note)}</td></tr>`;
       }).join('');
       const sotpRows = (j.sotpRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
       const sensRows = (j.sensRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);font-variant-numeric:tabular-nums;">¥${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main-nums">¥${esc(m.value)}</td></tr>`).join('');
       const riskRows = (j.riskLights || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.light)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.light)}</td></tr>`).join('');
       // 20260922e 补丁F：区间标签改为由模型输出动态生成（原硬编码「BVPS × PB 1.33/1.40/1.50」已失效）
       const pF = j.patchF || {};
       const rangeLabel = pF.boundaryFixed
         ? `目标价区间（动态锚基准 × ${Number(pF.downMult || 0.75).toFixed(2)} ~ × ${Number(pF.upMult || 1.2).toFixed(2)}，补丁F 强制外扩）`
         : '目标价区间（极端悲观 PB 10%分位 ~ 极端乐观 PB 90%分位）';
-      const fStrip = pF.anchorBreached ? '<div class="vd-note" style="color:#F0B97B;font-weight:600;">⚠️ 估值体系重构警告：' + esc(pF.reframeNote || '') + '</div>' : '';
+      const fStrip = pF.anchorBreached ? '<div class="vd-note u-accent-600">⚠️ 估值体系重构警告：' + esc(pF.reframeNote || '') + '</div>' : '';
       // 20260922f 补丁G：动态锚跌破历史50%分位 → 周期底部估值体系防御提示条
       const pG = j.patchG || {};
       const gStrip = pG.anchorFloorActive
-        ? '<div class="vd-note" style="color:#F0B97B;font-weight:600;">🛡️ 补丁G·周期底部估值体系防御：' + esc(pG.anchorFloorNote || '') + '（估值底线 = 近5年真实50%分位 ' + Number(pG.floorPb || 0).toFixed(3) + ' 倍 → ¥' + fmt(pG.floorPrice) + '）</div>'
+        ? '<div class="vd-note u-accent-600">🛡️ 补丁G·周期底部估值体系防御：' + esc(pG.anchorFloorNote || '') + '（估值底线 = 近5年真实50%分位 ' + Number(pG.floorPb || 0).toFixed(3) + ' 倍 → ¥' + fmt(pG.floorPrice) + '）</div>'
         : '';
       // 20260922g 补丁G·规则4 + 补丁J·规则③：长周期均值锚（1.33倍）→ 乐观复苏情景（仅备注，不参与主模型；双闸门未满足则不展示）。
       // 补丁J：若主模型中枢 > 长周期均值锚（倒挂），则自动转为「均值回归底线」（下行保护参考），不再标注「乐观复苏」。
       const vLabel = (pG.recovery && pG.recovery.inverted) ? '📉 均值回归底线（仅备注，不参与主模型）' : '🌟 乐观复苏情景（仅备注，不参与主模型）';
       const vStrip = (pG.recovery && pG.recovery.active)
-        ? '<div class="vd-note" style="color:#8AB4F8;font-weight:600;">' + vLabel + '：' + esc(pG.recovery.note || '') + '</div>'
+        ? '<div class="vd-note u-info-600">' + vLabel + '：' + esc(pG.recovery.note || '') + '</div>'
         : '';
       // 20261030e 补丁I：极值纠偏、逻辑闭环与动态数据强同步（规则①②③④ 渲染）
       const pI = j.patchI || {};
@@ -7879,29 +7884,29 @@ const App = {
         const parts = [];
         const r1 = pI.rule1 || {};
         const psLabel = ({ 'caller-injected-live': '调用方注入实时价', 'live-quote-fallback': '实时行情快照回退' })[r1.priceSource] || r1.priceSource || 'N/A';
-        parts.push('<div class="vd-note" style="color:#F0B97B;font-weight:600;">🔄 补丁I·规则①运行时态数据强同步：强制使用当日行情快照现价（来源：' + esc(psLabel) + '），严禁历史残留现价（如 8.51）</div>');
+        parts.push('<div class="vd-note u-accent-600">🔄 补丁I·规则①运行时态数据强同步：强制使用当日行情快照现价（来源：' + esc(psLabel) + '），严禁历史残留现价（如 8.51）</div>');
         const r2 = pI.rule2 || {};
         if (r2.anchorCapped) {
-          parts.push('<div class="vd-note" style="color:#F0B97B;font-weight:600;">📌 补丁I·规则②三位一体向下约束（防悬空）：' + esc(r2.cappedNote || '') + '</div>');
+          parts.push('<div class="vd-note u-accent-600">📌 补丁I·规则②三位一体向下约束（防悬空）：' + esc(r2.cappedNote || '') + '</div>');
         }
         const r2b = pI.rule2b || {};
         const r3 = pI.rule3 || {};
         if (r2b.floorBreached) {
-          parts.push('<div class="vd-note" style="color:#F0B97B;font-weight:700;">⚠️ 补丁I·规则③边界常识校验：' + esc(r2b.floorBreachWarn || '') + '</div>');
+          parts.push('<div class="vd-note u-accent-700">⚠️ 补丁I·规则③边界常识校验：' + esc(r2b.floorBreachWarn || '') + '</div>');
         } else if (r3.maxDownsidePct != null) {
-          parts.push('<div class="vd-note" style="color:#F0B97B;font-weight:600;">📉 补丁I·规则③边界常识校验：极端悲观已锁历史铁底 ¥' + fmt(r3.extremeLowLocked) + ' → 潜在最大下行风险仅 ' + esc(r3.maxDownsidePct) + '%</div>');
+          parts.push('<div class="vd-note u-accent-600">📉 补丁I·规则③边界常识校验：极端悲观已锁历史铁底 ¥' + fmt(r3.extremeLowLocked) + ' → 潜在最大下行风险仅 ' + esc(r3.maxDownsidePct) + '%</div>');
         }
         const r4 = pI.rule4 || {};
         if (r4.ratingDowngraded) {
-          parts.push('<div class="vd-note" style="color:#F0B97B;font-weight:700;">⚠️ 补丁I·规则④戴维斯双杀预警 + 熔断降级（重大机会）：' + esc(r4.davisNote || '') + (r4.buyRange ? '　💡 买入区间建议：¥' + fmt(r4.buyRange[0]) + ' ~ ¥' + fmt(r4.buyRange[1]) : '') + '</div>');
+          parts.push('<div class="vd-note u-accent-700">⚠️ 补丁I·规则④戴维斯双杀预警 + 熔断降级（重大机会）：' + esc(r4.davisNote || '') + (r4.buyRange ? '　💡 买入区间建议：¥' + fmt(r4.buyRange[0]) + ' ~ ¥' + fmt(r4.buyRange[1]) : '') + '</div>');
         }
         return parts.join('');
       })() : '';
       // 20261029o V3-五法则：核心逻辑摘要条带（输出模板③，≤200字）
-      const sumStrip = j.summaryNote ? '<div class="vd-note" style="border:1px solid var(--accent);border-radius:8px;padding:8px 10px;">📋 核心逻辑摘要：' + esc(j.summaryNote) + '</div>' : '';
+      const sumStrip = j.summaryNote ? '<div class="vd-note u-accent-box">📋 核心逻辑摘要：' + esc(j.summaryNote) + '</div>' : '';
       // 20261029o V3-五法则：数据新鲜度仪表盘（输出模板①：刚性实时层/柔性平滑层报告期标签）
       const dashRows = (j.dashboardRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td><td class="vd-value">${esc(m.period || '')}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td><td class="vd-value">${esc(m.period || '')}</td></tr>`).join('');
       const dashSec = dashRows ? `
           <div class="vd-sec">
             <div class="vd-sec-title">⓪ 数据新鲜度仪表盘（第一法则：刚性实时层［最新报告期］/ 柔性平滑层［推算估算值］）</div>
@@ -7911,7 +7916,7 @@ const App = {
             </table>
           </div>` : '';
       // 20261029o V3-五法则：SOTP 休眠降级条带（第三法则）
-      const dormStrip = (j.layers && j.layers.sotpDormant) ? '<div class="vd-note" style="color:#F0B97B;font-weight:600;">⏸️ SOTP 休眠降级（' + esc(j.layers.sotpStageLabel || '') + '）：因财报披露颗粒度不足，SOTP暂不作为决策依据，其估值结果仅作参考上限。</div>' : '';
+      const dormStrip = (j.layers && j.layers.sotpDormant) ? '<div class="vd-note u-accent-600">⏸️ SOTP 休眠降级（' + esc(j.layers.sotpStageLabel || '') + '）：因财报披露颗粒度不足，SOTP暂不作为决策依据，其估值结果仅作参考上限。</div>' : '';
       body.innerHTML = `
         <div class="vd-card">
           <div class="vd-head">
@@ -7959,7 +7964,7 @@ const App = {
             </table>
             <div class="vd-formula">${esc(j.yieldNote || '')}</div>
             <div class="vd-formula">${esc(j.positionNote || '')}</div>
-            <table class="vd-table" style="margin-top:8px;">
+            <table class="vd-table u-mt-8">
               <tbody>${riskRows}</tbody>
             </table>
           </div>
@@ -7986,23 +7991,23 @@ const App = {
       const fmt = (x) => (x == null || x === '' ? 'N/A' : Number(x).toFixed(2));
       const fmtRange = (r) => (r && r.length === 2) ? `${fmt(r[0])} ~ ${fmt(r[1])}` : 'N/A';
       const cycRows = (j.cycRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.name)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.name)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       const segRows = (j.segRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.name)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.name)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       const sotpSegRows = (j.sotpSegRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.name)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.name)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       const scenRows = (j.scenRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.name)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.name)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       const matrixRows = (j.matrixRows || []).map(m => `
-        <tr class="${m.method.indexOf('动态加权合成') === 0 ? 'vd-seg-total' : ''}"><td class="vd-label">${esc(m.method)}</td><td class="vd-value">${m.low == null ? '—' : '¥' + fmt(m.low)}</td><td class="vd-value">${m.mid == null ? '—' : '¥' + fmt(m.mid)}</td><td class="vd-value">${m.high == null ? '—' : '¥' + fmt(m.high)}</td><td style="text-align:left;color:var(--text-secondary);font-size:12px;">${esc(m.note)}</td></tr>`).join('');
+        <tr class="${m.method.indexOf('动态加权合成') === 0 ? 'vd-seg-total' : ''}"><td class="vd-label">${esc(m.method)}</td><td class="vd-value">${m.low == null ? '—' : '¥' + fmt(m.low)}</td><td class="vd-value">${m.mid == null ? '—' : '¥' + fmt(m.mid)}</td><td class="vd-value">${m.high == null ? '—' : '¥' + fmt(m.high)}</td><td class="u-cell-sub">${esc(m.note)}</td></tr>`).join('');
       const sensRows = (j.sensRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td class="vd-value">${m.tpDCF == null ? '—' : '¥' + fmt(m.tpDCF)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="vd-value">${m.tpDCF == null ? '—' : '¥' + fmt(m.tpDCF)}</td></tr>`).join('');
       const assumpRows = (j.assumpRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       const coreRows = (j.coreRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.label)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.label)}</td><td class="u-cell-main">${esc(m.value)}</td><td class="vd-src">${esc(m.source)}</td></tr>`).join('');
       const monitorRows = (j.monitorRows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m.name)}</td><td style="text-align:left;color:var(--text-primary);">${esc(m.value)}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m.name)}</td><td class="u-cell-main">${esc(m.value)}</td></tr>`).join('');
       body.innerHTML = `
         <div class="vd-card">
           <div class="vd-head">
@@ -8103,7 +8108,7 @@ const App = {
 
       // ⓪ 协议汇总表（逐格填充）
       const sumRows = (j.summaryRows || j.rows || []).map(m => `
-        <tr><td class="vd-label" style="white-space:nowrap;">${esc(m[0])}</td><td class="vd-value" style="text-align:left;color:var(--text-primary);">${esc(m[1])}</td></tr>`).join('');
+        <tr><td class="vd-label u-nowrap">${esc(m[0])}</td><td class="vd-value u-cell-main">${esc(m[1])}</td></tr>`).join('');
       // 报告期自适应告警
       const alertRows = (j.alerts || []).map(s => `<div class="vd-note vd-warn">⚠️ ${esc(s)}</div>`).join('');
 
@@ -9056,7 +9061,7 @@ const App = {
       const errMsg = data.error ? this.escapeHtml(data.error) : '未知错误';
       // [第3期 D1 返工] 后端现在会回 degraded/degradedReason；前端渲染灰字（此前 error 分支全靠通用文案）
       const degradeHint = data.degraded
-        ? `<span class="mo-src" style="color:var(--text-tertiary);">ℹ️ ${this.escapeHtml(data.degradedReason || data.note || '数据降级')}</span>`
+        ? `<span class="mo-src u-tertiary">ℹ️ ${this.escapeHtml(data.degradedReason || data.note || '数据降级')}</span>`
         : '';
       return `<div class="mo-row mo-capital-flow">
         <div class="mo-row-head"><span class="mo-flag">💰</span><span class="mo-row-name">行业板块资金流向</span><span class="mo-src mo-src-warn">数据源暂不可用</span>${degradeHint}</div>
@@ -9446,8 +9451,8 @@ const App = {
     const header = `
       <div class="wl-head">
         <span data-key="name">名称/代码${sortArrow('name')}</span>
-        <span data-key="price" style="text-align:right">现价${sortArrow('price')}</span>
-        <span data-key="chg" style="text-align:center">涨跌幅${sortArrow('chg')}</span>
+        <span class="u-text-right" data-key="price">现价${sortArrow('price')}</span>
+        <span class="u-center-bare" data-key="chg">涨跌幅${sortArrow('chg')}</span>
       </div>`;
     const chips = this.buildGroupChips();
     if (list.length === 0) {
@@ -10166,7 +10171,7 @@ const App = {
     const container = document.getElementById('historyList');
 
     if (list.length === 0) {
-      container.innerHTML = '<p style="color:var(--text-on-dark-secondary);font-size:12px;padding:8px 0;">暂无搜索历史</p>';
+      container.innerHTML = '<p class="u-dark-sub">暂无搜索历史</p>';
       return;
     }
 
@@ -10350,7 +10355,7 @@ const App = {
     if (detail) {
       detail.innerHTML = '<b>日K</b>：' + fmtList(bars.missing, bars.lastDates)
         + '<br><b>主力资金</b>：' + fmtList(flow.missing, flow.lastDates)
-        + '<br><span style="opacity:.75">系统会自动尝试补数；补齐后本提示自动消失。</span>';
+        + '<br><span class="u-dim-75">系统会自动尝试补数；补齐后本提示自动消失。</span>';
     }
     box.style.display = 'block';
     shownFor = arrivals.dueDate;

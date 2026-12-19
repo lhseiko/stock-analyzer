@@ -7057,3 +7057,205 @@ body { display: flex; flex-direction: column; }
 .tech-cr-text { flex: 1; color: var(--text-primary); }
 
 
+/* ===== 20261219m · 第98条二期（app.js 内联样式收敛）：工具类 + 等值 token =====
+   来源：dialogue/98-工作台治理二期/07-最终方案.md v1 §三 S1′/S3′。
+   口径：一唯一串一类（42 类），非色值声明逐字复制原内联串；色值 #F0B97B → var(--accent)，
+        #d9a13b → var(--note-amber)、#8AB4F8 → var(--info-blue)（本段新增等值 token）；
+        var(--accent,#F0B97B) 简化为 var(--accent)。本段只追加，不改任何既有规则。 */
+:root {
+  --note-amber: #d9a13b;
+  --info-blue: #8AB4F8;
+}
+
+.u-nowrap { white-space: nowrap; }
+
+.u-cell-main { text-align: left; color: var(--text-primary); }
+
+.u-cell-sub { text-align: left; color: var(--text-secondary); font-size: 12px; }
+
+.u-empty-lg { text-align: center; padding: 60px; color: var(--text-secondary); }
+
+.u-accent-600 { color: var(--accent); font-weight: 600; }
+
+.u-cell-main-nowrap { text-align: left; color: var(--text-primary); white-space: nowrap; }
+
+.u-accent-box { border: 1px solid var(--accent); border-radius: 8px; padding: 8px 10px; }
+
+.u-accent-700 { color: var(--accent); font-weight: 700; }
+
+.u-block-hint { display: block; margin-top: 2px; font-size: 11px; }
+
+.u-accent-pill { margin-left: 8px; padding: 2px 8px; border-radius: 10px; font-size: 12px; background: rgba(240,185,123,0.15); color: var(--accent); }
+
+.u-center-main { text-align: center; color: var(--text-primary); }
+
+.u-empty-md { color: var(--text-secondary); text-align: center; padding: 20px; }
+
+.u-ml-8 { margin-left: 8px; }
+
+.u-mt-8 { margin-top: 8px; }
+
+.u-center { text-align: center; }
+
+.u-empty-sm { text-align: center; padding: 40px; color: var(--text-secondary); }
+
+.u-cell-main-nums { text-align: left; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+.u-bg-accent-10 { background: rgba(240,185,123,0.10); }
+
+.u-accent-box-text { border: 1px solid var(--accent); border-radius: 8px; padding: 8px 10px; color: var(--accent); }
+
+.u-muted-13 { color: #888; font-size: 13px; padding: 8px 0; }
+
+.u-info-600 { color: var(--info-blue); font-weight: 600; }
+
+.u-accent-box-strong { color: var(--accent); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 10px; font-weight: 600; background: rgba(240,185,123,0.08); }
+
+.u-dark-sub { color: var(--text-on-dark-secondary); font-size: 12px; padding: 8px 0; }
+
+.u-sub-12 { color: var(--text-secondary); padding: 12px 0; }
+
+.u-empty-sm-alt { color: var(--text-secondary); text-align: center; padding: 40px; }
+
+.u-tertiary { color: var(--text-tertiary); }
+
+.u-tertiary-hint { color: var(--text-tertiary); padding: 2px 0 6px; font-size: 12px; }
+
+.u-tertiary-hint-top { color: var(--text-tertiary); padding: 4px 0 0; font-size: 12px; }
+
+.u-fs-11 { font-size: 11px; }
+
+.u-fs-11-tertiary { font-size: 11px; color: var(--text-tertiary); }
+
+.u-fs-13 { font-size: 13px; }
+
+.u-title-15 { font-size: 15px; margin-bottom: 8px; }
+
+.u-mt-6 { margin-top: 6px; }
+
+.u-note-amber { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--note-amber); background: rgba(217,161,59,.10); font-size: 12px; color: var(--text-secondary); border-radius: 4px; line-height: 1.6; }
+
+.u-note-plain { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--text-tertiary); background: rgba(127,127,127,.08); font-size: 12px; color: var(--text-secondary); border-radius: 4px; line-height: 1.6; }
+
+.u-dim-75 { opacity: .75; }
+
+.u-center-bare { text-align: center; }
+
+.u-center-accent { text-align: center; color: var(--accent); }
+
+.u-center-main-nowrap { text-align: center; color: var(--text-primary); white-space: nowrap; }
+
+.u-cell-accent-12 { text-align: left; color: var(--accent); font-weight: 600; font-size: 12px; }
+
+.u-cell-main-12 { text-align: left; color: var(--text-primary); font-size: 12px; }
+
+.u-text-right { text-align: right; }
+/* ===== 20261219n · 第99条三期：volume-map/charts/industryCharts 静态内联→工具类 + CSS 面裸 hex→等值 token =====
+   来源：dialogue/99-工作台治理三期/07-最终方案.md v1 §二 S2'–S4'（会签 3/3）
+   范围：仅末尾追加：独立 :root 块（新增等值 token 17 个）+ 工具类 32 个（一唯一串一类）；既有行 0 修改 */
+:root {
+  /* 第99条三期 · volume-map.html 等值 token（16 个，值逐字=原 hex，非近似色） */
+  --vm-bg: #0D1117;
+  --vm-bg-deep: #10151C;
+  --vm-high: #E8684A;
+  --vm-mid: #F0A23A;
+  --vm-low: #5B8FF9;
+  --vm-line: #30363D;
+  --vm-surface-2: #21262D;
+  --vm-surface-3: #1C2128;
+  --vm-text-sub: #C9D1D9;
+  --vm-text-soft: #A8B3BF;
+  --vm-tag-rose: #CF8E8E;
+  --vm-tag-blue: #7FA8C9;
+  --vm-up-soft: #E39AA4;
+  --vm-down-soft: #5FBF97;
+  --vm-dash: #6E7681;
+  --vm-exc: #F0883E;
+  /* 第99条三期 · industryCharts.js 内联属性等值 token（1 个） */
+  --chart-muted: #9CA3AF;
+}
+
+/* ---- 第99条三期 · volume-map.html 工具类 16 个（S3'：79 处静态内联，16 唯一串，一唯一串一类） ---- */
+.u-vm-c-high { color:var(--vm-high); }
+.u-vm-c-mid { color:var(--vm-mid); }
+.u-vm-c-low { color:var(--vm-low); }
+.u-vm-bl-high { border-left-color:var(--vm-high); }
+.u-vm-bl-mid { border-left-color:var(--vm-mid); }
+.u-vm-bl-low { border-left-color:var(--vm-low); }
+.u-vm-b-high { border-color:var(--vm-high); }
+.u-vm-b-mid { border-color:var(--vm-mid); }
+.u-vm-b-low { border-color:var(--vm-low); }
+.u-vm-c-rose { color:var(--vm-tag-rose); }
+.u-vm-c-blue { color:var(--vm-tag-blue); }
+.u-vm-c-accent { color:var(--accent); }
+.u-vm-bt-high { border-top-color:var(--vm-high); }
+.u-vm-bt-mid { border-top-color:var(--vm-mid); }
+.u-vm-bt-low { border-top-color:var(--vm-low); }
+.u-vm-note { font-size:11px;color:var(--text-secondary);margin-top:14px;line-height:1.6; }
+
+/* ---- 第99条三期 · charts.js 工具类 7 个（S4'：29 处静态内联，7 唯一串，均在 ECharts tooltip formatter） ---- */
+.u-chart-tip-row { display:flex;justify-content:space-between;gap:18px;line-height:1.7; }
+.u-chart-tip-label { color:var(--text-secondary); }
+.u-chart-tip-val { color:var(--text-primary);font-variant-numeric:tabular-nums; }
+.u-chart-tip-title { font-weight:600;margin-bottom:5px;color:var(--text-primary); }
+.u-chart-tip-row-center { display:flex;align-items:center;gap:8px;line-height:1.7; }
+.u-chart-tip-label-w { color:var(--text-secondary);width:60px; }
+.u-chart-tip-label-num { color:var(--text-secondary);font-variant-numeric:tabular-nums; }
+
+/* ---- 第99条三期 · industryCharts.js 工具类 9 个（S4'：17 处静态内联，9 唯一串） ---- */
+.u-chart-float-right { float:right;margin-left:16px; }
+.u-chart-subtitle { font-weight:600;margin-bottom:4px; }
+.u-chart-muted-11 { color:var(--chart-muted);font-size:11px; }
+.u-chart-center-fill { height:100%;display:flex;align-items:center;justify-content:center; }
+.u-chart-title-sm { font-weight:600;margin-bottom:2px; }
+.u-chart-muted-mb { color:var(--chart-muted);margin-bottom:4px; }
+.u-chart-hidden { display:none; }
+.chart-card.large .chart.u-chart-h-420 { height:420px; }
+.u-chart-mt-2 { margin-top:2px; }
+
+/* ===== [第104条] 运行健康汇聚层 · 只读告警查询页（.ha-* 命名空间，复用既有 token，无裸色值） ===== */
+.ha-page-body { margin:0; padding:0; min-height:100vh; background:var(--bg-primary); color:var(--text-primary); font-family:inherit; }
+.ha-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:18px 22px; border-bottom:1px solid var(--border); background:var(--bg-card); }
+.ha-header-title h1 { margin:0 0 4px; font-size:20px; font-weight:600; color:var(--text-primary); }
+.ha-sub { margin:0; font-size:12px; color:var(--text-secondary); }
+.ha-header-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.ha-muted { font-size:12px; color:var(--text-secondary); }
+.ha-link { color:var(--accent); text-decoration:none; font-size:13px; }
+.ha-link:hover { color:var(--accent-hover); text-decoration:underline; }
+.ha-btn { padding:6px 12px; border:1px solid var(--border-strong); border-radius:8px; background:var(--bg-hover); color:var(--text-primary); cursor:pointer; font-size:13px; }
+.ha-btn:hover { background:var(--bg-elevated); }
+.ha-btn:disabled { opacity:0.6; cursor:default; }
+.ha-main { max-width:1400px; margin:0 auto; padding:18px 22px 40px; }
+.ha-counts { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-bottom:14px; }
+.ha-count-card { display:flex; flex-direction:column; gap:4px; padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:var(--bg-card); }
+.ha-count-wide { grid-column:1 / -1; }
+.ha-count-label { font-size:12px; color:var(--text-secondary); }
+.ha-count-value { font-size:24px; font-weight:600; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+.ha-count-cats { font-size:13px; color:var(--text-secondary); word-break:break-word; }
+.ha-sev-high { color:var(--orange); }
+.ha-sev-medium { color:var(--amber-text); }
+.ha-sev-low { color:var(--text-secondary); }
+.ha-filters { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin:12px 0; }
+.ha-field { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--text-secondary); }
+.ha-select { min-width:140px; padding:6px 8px; border:1px solid var(--border); border-radius:8px; background:var(--bg-input); color:var(--text-primary); font-size:13px; }
+.ha-notice { margin:10px 0 8px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg-hover); color:var(--text-secondary); font-size:12px; line-height:1.6; }
+.ha-state { min-height:20px; margin:8px 0; font-size:12px; color:var(--text-secondary); word-break:break-word; }
+.ha-table-wrap { width:100%; overflow-x:auto; border:1px solid var(--border); border-radius:10px; background:var(--bg-card); -webkit-overflow-scrolling:touch; }
+.ha-table { width:100%; min-width:900px; border-collapse:collapse; font-size:13px; }
+.ha-table th, .ha-table td { padding:9px 10px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
+.ha-table th { color:var(--text-secondary); font-weight:600; font-size:12px; background:var(--bg-hover); white-space:nowrap; }
+.ha-table tr:last-child td { border-bottom:none; }
+.ha-title-cell { font-weight:600; color:var(--text-primary); }
+.ha-detail-cell { max-width:520px; color:var(--text-secondary); word-break:break-word; white-space:pre-wrap; }
+.ha-time-cell { white-space:nowrap; font-variant-numeric:tabular-nums; color:var(--text-secondary); }
+.ha-empty { padding:28px 12px !important; text-align:center !important; color:var(--text-secondary); }
+.ha-badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; border:1px solid var(--border); }
+.ha-badge-high { color:var(--orange); background:var(--accent-light); border-color:var(--orange); }
+.ha-badge-medium { color:var(--amber-text); background:var(--amber-bg); border-color:var(--amber); }
+.ha-badge-low { color:var(--text-secondary); background:var(--bg-hover); }
+.ha-summary { margin-top:10px; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--bg-hover); color:var(--text-secondary); font-size:12px; }
+@media (max-width: 720px) {
+  .ha-header { padding:14px 14px; }
+  .ha-main { padding:14px 12px 30px; }
+  .ha-select { min-width:120px; }
+}

@@ -63,15 +63,15 @@ console.log('\n[A 文件/纯同步/版本]');
   ok(G2.G2_DECISION_SCHEMA_VERSION === '20261215-g', 'G2 口径号 = 20261215-g');
   ok(FEED.FEED_SCHEMA_VERSION === 'feed-4', 'FEED_SCHEMA_VERSION = feed-4');
   const svr = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
-  ok(/const APP_VERSION = '20261219k';/.test(svr) && !/const APP_VERSION = '20261219j';/.test(svr), 'server.js APP_VERSION = 20261219k');
+  ok(/const APP_VERSION = '20261219r';/.test(svr) && !/const APP_VERSION = '20261219q';/.test(svr), 'server.js APP_VERSION = 20261219r');
   const hr = fs.readFileSync(path.join(ROOT, 'routes/healthRoutes.js'), 'utf8');
   const mew = fs.readFileSync(path.join(ROOT, 'lib/marketEmotionWatch.js'), 'utf8');
-  ok(/const APP_VERSION = '20261219k';/.test(hr), 'routes/healthRoutes.js APP_VERSION 同步 j');
-  ok(/const WATCH_VERSION = '20261219k';/.test(mew), 'lib/marketEmotionWatch.js WATCH_VERSION 同步 j');
+  ok(/const APP_VERSION = '20261219r';/.test(hr), 'routes/healthRoutes.js APP_VERSION 同步 r');
+  ok(/const WATCH_VERSION = '20261219r';/.test(mew), 'lib/marketEmotionWatch.js WATCH_VERSION 同步 r');
   const htmls = fs.readdirSync(path.join(ROOT, 'public')).filter(function (f) { return f.endsWith('.html'); });
-  ok(htmls.length === 8, 'public/*.html 恰 8 个');
-  ok(htmls.every(function (f) { return fs.readFileSync(path.join(ROOT, 'public', f), 'utf8').indexOf('20261219i') < 0; }), '8 个 html 均无旧版本串 20261219i');
-  ok(htmls.every(function (f) { return /20261219k/.test(fs.readFileSync(path.join(ROOT, 'public', f), 'utf8')); }), '8 个 html 均已切换到 20261219k');
+  ok(htmls.length === 9, 'public/*.html 恰 9 个（第104条新增 health-alerts.html）');
+  ok(htmls.every(function (f) { return fs.readFileSync(path.join(ROOT, 'public', f), 'utf8').indexOf('20261219q') < 0; }), '9 个 html 均无旧版本串 20261219q');
+  ok(htmls.every(function (f) { return /20261219r/.test(fs.readFileSync(path.join(ROOT, 'public', f), 'utf8')); }), '9 个 html 均已切换到 20261219r');
 }
 
 // ---------------------------------------------------------------- B 识别（lib + server）
@@ -311,11 +311,11 @@ console.log('\n[L 非 IVD 回归锚：601318 / 600909 / 000783 / 600460（hash �
     delete o.schemaVersion;
     return sha(o);
   }
-  ok(h('600460', {}) === '15f4c5e3dc9658ce0e5c33c9798e8e5dafa202f4424a1c36795aaac1278a4bcf', '600460 默认五标准输出与改前逐字一致（sha256）');
-  ok(h('600460', { ivd: false }) === '15f4c5e3dc9658ce0e5c33c9798e8e5dafa202f4424a1c36795aaac1278a4bcf', '显式 ivd:false 与缺省输出一致');
-  ok(h('601318', { insurance: true }) === '72f7f67ecd2ee5cf7e6b042986a10b1f9fe437227c8f643bd93a27adf3d4d4cb', '601318 保险输出与改前逐字一致');
-  ok(h('600909', { securities: true }) === 'dbedb5c8fe5c850fd364796bc3d4632633239109efb2869897ceee77eb7f2b94', '600909 证券输出与改前逐字一致');
-  ok(h('000783', { securities: true }) === '9cf509a419b54d9f15e3f637a0e29dc54e54ce401f2ff64da46b2368f187e5d8', '000783 证券输出与改前逐字一致');
+  ok(h('600460', {}) === '9da822df5035cc8a80df0a756583fc8d1cd511c5db65fdc0f6d9ca42cf7568c8', '600460 默认五标准输出与改前逐字一致（sha256）');
+  ok(h('600460', { ivd: false }) === '9da822df5035cc8a80df0a756583fc8d1cd511c5db65fdc0f6d9ca42cf7568c8', '显式 ivd:false 与缺省输出一致');
+  ok(h('601318', { insurance: true }) === '75b31c7732147e81dc7f30c20a60c547aa7679756337ede29455869d185bf822', '601318 保险输出与改前逐字一致');
+  ok(h('600909', { securities: true }) === 'bf477d5ec758eaf5abbf7f31d1e61da4f9e0862f500d4fa818fc2697cd23539b', '600909 证券输出与改前逐字一致');
+  ok(h('000783', { securities: true }) === '61fb4285ec05a1e8a7c7f80608181ede4388684babb7b48d29408efea2197bab', '000783 证券输出与改前逐字一致');
   const d = G2.judge(Object.assign({}, BASE_FIX, { ext: { feed: FEED.decisionFeedOf('600460') } }));
   ok(d.ivd === undefined && d.ivdTexts === undefined && d.ivdCoreMissing === undefined, '非 IVD 返回体 ivd 相关键均 undefined');
   ok(JSON.stringify(d).indexOf('"ivd"') < 0 && JSON.stringify(d).indexOf('ivdCoreMissing') < 0, '非 IVD JSON 序列化无 ivd 键（逐字不变）');

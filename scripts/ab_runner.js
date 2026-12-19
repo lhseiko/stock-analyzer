@@ -12,7 +12,7 @@ const DATA = path.join(ROOT, 'data', 'change-analysis-ab');
 const OUT = path.join(DATA, 'run-' + new Date().toISOString().replace(/[:.]/g, '-'));
 fs.mkdirSync(OUT, { recursive: true });
 
-// 旧版证据格式化：完全复刻 changeAnalysis.v0.js.bak L148-150
+// 旧版证据格式化：复刻 L148-150（原 changeAnalysis.v0.js.bak 已随第101条删除，见 git 历史）
 function formatEvidenceV0(evidence) {
   return evidence
     .map((e, idx) => `[证据${idx + 1}] ${JSON.stringify(e).slice(0, 2500)}`)

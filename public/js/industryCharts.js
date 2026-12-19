@@ -184,7 +184,7 @@ window.IndustryCharts = {
     const stockName = (opts && opts.stockName) || '个股';
 
     if (!historyData || !historyData.success || !Array.isArray(historyData.data) || historyData.data.length === 0) {
-      el.innerHTML = '<div class="data-empty" style="height:100%;display:flex;align-items:center;justify-content:center;">⚠️ 暂无行业指数走势图数据</div>';
+      el.innerHTML = '<div class="data-empty u-chart-center-fill">⚠️ 暂无行业指数走势图数据</div>';
       if (noteEl) noteEl.textContent = '';
       return;
     }
@@ -251,20 +251,20 @@ window.IndustryCharts = {
           const vol = params.find(p => p.seriesName === '成交量');
           const mc = params.find(p => p.seriesName === capSeriesName);
           const rows = [
-            `<div style="font-weight:600;margin-bottom:2px;">${d}</div>`,
-            `<div style="color:#9ca3af;margin-bottom:4px;">${this._escape(indexSeriesName)}</div>`,
-            `<div>开盘 <span style="float:right;margin-left:16px;">${num2(o)}</span></div>`,
-            `<div>收盘 <span style="float:right;margin-left:16px;">${num2(c)}</span></div>`,
-            `<div>最高 <span style="float:right;margin-left:16px;">${num2(h)}</span></div>`,
-            `<div>最低 <span style="float:right;margin-left:16px;">${num2(l)}</span></div>`,
+            `<div class="u-chart-title-sm">${d}</div>`,
+            `<div class="u-chart-muted-mb">${this._escape(indexSeriesName)}</div>`,
+            `<div>开盘 <span class="u-chart-float-right">${num2(o)}</span></div>`,
+            `<div>收盘 <span class="u-chart-float-right">${num2(c)}</span></div>`,
+            `<div>最高 <span class="u-chart-float-right">${num2(h)}</span></div>`,
+            `<div>最低 <span class="u-chart-float-right">${num2(l)}</span></div>`,
           ];
           params.forEach(p => {
             if (p.seriesName && /^MA(5|10|20|60)$/.test(p.seriesName)) {
-              rows.push(`<div>${p.seriesName} <span style="float:right;margin-left:16px;">${num2(p.data)}</span></div>`);
+              rows.push(`<div>${p.seriesName} <span class="u-chart-float-right">${num2(p.data)}</span></div>`);
             }
           });
           if (mc && Number(mc.data) > 0) rows.push(`<div>${this._escape(capSeriesName)} <span style="float:right;margin-left:16px;color:${mcColor};">${this._formatMarketCapExact(mc.data)}</span></div>`);
-          if (vol) rows.push(`<div>成交量 <span style="float:right;margin-left:16px;">${this._formatVolume(vol.data)}</span></div>`);
+          if (vol) rows.push(`<div>成交量 <span class="u-chart-float-right">${this._formatVolume(vol.data)}</span></div>`);
           return rows.join('');
         },
       },
@@ -354,14 +354,14 @@ window.IndustryCharts = {
     box.innerHTML = levels.map((lv) => {
       const sfx = sfxOf(lv.swLevel);
       return `
-        <div class="chart-card large" id="sectorCapCard-${sfx}" style="display:none;">
+        <div class="chart-card large u-chart-hidden" id="sectorCapCard-${sfx}">
           <div class="chart-header">
             <h3>📈 板块总市值走势 · <span class="sector-cap-level">${lv.swLevel}</span> <span id="sectorCapTitle-${sfx}">所属板块</span></h3>
             <div class="ai-head-actions">
               <span id="sectorCapDate-${sfx}" class="ai-date"></span>
             </div>
           </div>
-          <div id="sectorCapChart-${sfx}" class="chart" style="height:420px;"></div>
+          <div id="sectorCapChart-${sfx}" class="chart u-chart-h-420"></div>
           <div id="sectorCapNote-${sfx}" class="sh-source"></div>
         </div>`;
     }).join('');
@@ -382,7 +382,7 @@ window.IndustryCharts = {
       card.style.display = 'none';
       return;
     }
-    card.style.display = '';
+    card.style.display = ''; card.classList.remove('u-chart-hidden');
 
     const lvLabel = o.swLevel ? ` · ${o.swLevel}` : '';
     const sectorLabel = data.sectorName ? `${data.sectorName}（${data.sectorCode}）${lvLabel}` : (data.sectorCode || '所属板块');
@@ -424,7 +424,7 @@ window.IndustryCharts = {
           textStyle: { color: '#c9d1d9' },
           formatter: (params) => {
             if (!params || !params.length) return '';
-            const rows = [`<div style="font-weight:600;margin-bottom:4px;">${params[0].name}</div>`];
+            const rows = [`<div class="u-chart-subtitle">${params[0].name}</div>`];
             params.forEach(p => {
               if (p.seriesName === totalName) rows.push(`<div>${totalName} <span style="float:right;margin-left:16px;color:${totalColor};">${this._formatMarketCapExact(p.data)}</span></div>`);
               else if (p.seriesName === bmName) rows.push(`<div>${bmName} <span style="float:right;margin-left:16px;color:${bmColor};">${p.data == null ? '--' : this._formatMarketCapExact(p.data)}</span></div>`);
@@ -560,20 +560,20 @@ window.IndustryCharts = {
             if (!params || !params.length) return '';
             const idx = params[0].dataIndex;
             const p = labels[idx] || '';
-            const rows = [`<div style="font-weight:600;margin-bottom:4px;">${p}</div>`];
+            const rows = [`<div class="u-chart-subtitle">${p}</div>`];
             params.forEach((pp) => {
               if (pp.seriesName === revName) {
                 rows.push(`<div>${revName} <span style="float:right;margin-left:16px;color:${revColor};">${num2(pp.data)}</span></div>`);
-                if (single[idx] != null) rows.push(`<div style="color:#9ca3af;font-size:11px;">　└ 单季营收：<span style="float:right;margin-left:16px;color:${revColor};">${num2(single[idx])}</span></div>`);
+                if (single[idx] != null) rows.push(`<div class="u-chart-muted-11">　└ 单季营收：<span style="float:right;margin-left:16px;color:${revColor};">${num2(single[idx])}</span></div>`);
               } else if (pp.seriesName === mcName) {
                 rows.push(`<div>${mcName} <span style="float:right;margin-left:16px;color:${mcColor};">${num2(pp.data)}</span></div>`);
                 const md = (data.mcapDates && data.mcapDates[idx]) ? data.mcapDates[idx] : '';
-                if (md) rows.push(`<div style="color:#9ca3af;font-size:11px;">　└ 市值交易日：<span style="float:right;margin-left:16px;">${md}</span></div>`);
+                if (md) rows.push(`<div class="u-chart-muted-11">　└ 市值交易日：<span class="u-chart-float-right">${md}</span></div>`);
               }
             });
             // 同比（仅最新一期展示，与 4 个报告期前比较 = 年距）
             if (idx === labels.length - 1) {
-              if (revYoY != null) rows.push(`<div style="margin-top:2px;">营收(TTM) 同比 <span style="float:right;margin-left:16px;color:${revYoY >= 0 ? revColor : mcColor};">${revYoY >= 0 ? '+' : ''}${revYoY}%</span></div>`);
+              if (revYoY != null) rows.push(`<div class="u-chart-mt-2">营收(TTM) 同比 <span style="float:right;margin-left:16px;color:${revYoY >= 0 ? revColor : mcColor};">${revYoY >= 0 ? '+' : ''}${revYoY}%</span></div>`);
               if (mcYoY != null) rows.push(`<div>总市值 同比 <span style="float:right;margin-left:16px;color:${mcYoY >= 0 ? revColor : mcColor};">${mcYoY >= 0 ? '+' : ''}${mcYoY}%</span></div>`);
             }
             return rows.join('');

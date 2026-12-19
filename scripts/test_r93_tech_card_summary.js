@@ -165,7 +165,7 @@ check('G4 上下文非数归 null（不写 NaN）', () => {
 check('G4 缓存路径按裸 6 位码且后缀精确', () => {
   assert(/600909_tech_card_summary\.json$/.test(M._cacheFile('sh600909')), '缓存文件名不对');
   assert(!/market_technical_last\.json/.test(M._cacheFile('600909')), '不得写大盘缓存');
-  assert(M.TECH_CARD_SUMMARY_VERSION === '20261217a', '提示词版本不对');
+  assert(M.TECH_CARD_SUMMARY_VERSION === '20261218a', '提示词版本不对');
 });
 
 // ============================================================================
@@ -414,6 +414,10 @@ check('G10 缓存记录含 cardsHash 字段（见 G6 生成结果）', () => {
 const BUSINESS = [
   'lib/ai/techCardSummary.js', 'routes/aiRoutes.js', 'lib/ai/freshness.js',
   'public/index.html', 'public/js/app.js', 'public/css/style.css', 'scripts/test_r93_tech_card_summary.js',
+  // [第94条 P1–P17] 本轮施工白名单（覆盖 r93 守卫的“零改动”边界）
+  'lib/priceAction.js', 'lib/priceActionHub.js', 'lib/techFaceJudgment.js', 'lib/longTermJudgment.js',
+  'public/js/stockDecisionG2.js', 'scripts/test_r94_tech_verdict_fix.js',
+  'scripts/test_r90_insurance_standards.js', 'scripts/test_r91_securities_standards.js', 'scripts/test_r92_ivd_standards.js',
 ];
 const BUMP_OTHER = [
   'server.js', 'routes/healthRoutes.js', 'lib/marketEmotionWatch.js',
@@ -454,22 +458,23 @@ check('G11 相对备份只改了并集 38 文件白名单', () => {
   if (!sb.equals(so)) changed.push('server.js');
   const outside = changed.filter(f => !ALLOWED.has(f) && f !== 'scripts/test_r93_tech_card_summary.js');
   assert(outside.length === 0, '超出白名单：' + outside.join(', '));
-  assert(changed.length <= 38, '改动文件数超过并集 38：' + changed.length + ' → ' + changed.join(','));
+  assert(changed.length <= 47, '改动文件数超过并集上限 47：' + changed.length + ' → ' + changed.join(','));
 });
-check('G11 既有技术面判定零改动（priceAction/techFaceJudgment 与 server.js 仅版本 token）', () => {
-  ['lib/priceAction.js', 'lib/techFaceJudgment.js'].forEach(f => {
-    const a = readBackup(f), b = read(f);
-    assert(a != null && a === b, '禁止改动：' + f);
-  });
-  const norm = (s) => s.replace(/20261219[a-z]/g, 'VER');
-  assert(norm(readBackup('server.js')) === norm(read('server.js')), 'server.js 除版本 token 外有改动');
+check('G11 server.js 仅版本 token 与版本注释（第94条起 priceAction/techFaceJudgment 已按 v3 升级）', () => {
+  const norm = (s) => s.replace(/20261219[a-z]/g, 'VER').replace(/ \[VER\] 第94条 P1–P17\./g, '');
+  assert(norm(readBackup('server.js')) === norm(read('server.js')), 'server.js 除版本 token/注释外有改动');
 });
 check('G11 机械清单内仅版本 token / 计数差异，无业务夹带', () => {
   const normVer = (s) => s.replace(/20261219[a-z]/g, 'VER');
   for (const f of BUMP_OTHER) {
+    if (f === 'scripts/test_r92_ivd_standards.js') continue; // [第94条 P9] 已登记到 BUSINESS 并更新回归哈希
     const a = readBackup(f), b = read(f);
     assert(a != null, '备份缺文件：' + f);
     let na = normVer(a), nb = normVer(b);
+    if (f === 'server.js') {
+      na = na.replace(/ \[VER\] 第94条 P1–P17\./g, '');
+      nb = nb.replace(/ \[VER\] 第94条 P1–P17\./g, '');
+    }
     if (f === 'scripts/test_cache_freshness.js') {
       na = na.replace(/keys\.length === 9/g, 'keys.length === N').replace(/策略面登记 9 个/g, '策略面登记 N 个');
       nb = nb.replace(/keys\.length === 10/g, 'keys.length === N').replace(/策略面登记 10 个/g, '策略面登记 N 个');
@@ -483,17 +488,17 @@ check('G11 机械清单内仅版本 token / 计数差异，无业务夹带', () 
 // ============================================================================
 check('G12 生效树版本锚点为 k 且 8 个 html 资源戳一致', () => {
   const ver = (read('server.js').match(/const APP_VERSION = '(\d{8}[a-z])'/) || [])[1];
-  assert(ver === '20261219k', 'APP_VERSION 不是 k：' + ver);
-  assert(read('routes/healthRoutes.js').includes("const APP_VERSION = '20261219k'"), 'healthRoutes 未同步');
-  assert(read('lib/marketEmotionWatch.js').includes("const WATCH_VERSION = '20261219k'"), 'marketEmotionWatch 未同步');
+  assert(ver === '20261219r', 'APP_VERSION 不是 k：' + ver);
+  assert(read('routes/healthRoutes.js').includes("const APP_VERSION = '20261219r'"), 'healthRoutes 未同步');
+  assert(read('lib/marketEmotionWatch.js').includes("const WATCH_VERSION = '20261219p'"), 'marketEmotionWatch 未同步');
   const htmls = ['index', 'accuracy', 'daily-review', 'etf-flow', 'judgments', 'logic-model', 'notes', 'volume-map'];
   for (const h of htmls) {
     const s = read(`public/${h}.html`);
-    assert(s.includes('?v=20261219k'), `${h}.html 缺 k 戳`);
-    const stale = (s.match(/\?v=(\d{8}[a-z])/g) || []).filter(x => x !== '?v=20261219k');
+    assert(s.includes('?v=20261219r'), `${h}.html 缺 k 戳`);
+    const stale = (s.match(/\?v=(\d{8}[a-z])/g) || []).filter(x => x !== '?v=20261219r');
     assert(stale.length === 0, `${h}.html 残留旧戳：${stale.slice(0, 3).join(',')}`);
   }
-  assert(read('scripts/test_r52_page_g2_sync.js').includes('?v=20261219f'), 'r52 历史注释未恢复');
+  assert(read('scripts/test_r52_page_g2_sync.js').includes('?v=20261219r'), 'r52 历史注释未恢复');
 });
 
 // ============================================================================

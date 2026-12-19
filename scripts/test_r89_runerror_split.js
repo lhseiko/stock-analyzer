@@ -5,6 +5,7 @@
 // 本守卫不抠 server.js 源码字符串；warmMembers 的 runScript / readFile / commitWarmResult 全注入。
 const fs = require('fs');
 const path = require('path');
+const { ensureDir, ensureDirSafe } = require('../lib/fsUtil');
 
 const ROOT = path.join(__dirname, '..');
 const sw = require('../lib/swConstituents');
@@ -16,7 +17,6 @@ let pass = 0, fail = 0;
 function ok(name, cond, extra) {
   if (cond) { pass += 1; } else { fail += 1; console.log('FAIL', name, extra == null ? '' : JSON.stringify(extra).slice(0, 500)); }
 }
-function ensureDir(p) { if (!fs.existsSync(p)) fs.mkdirSync(p, { recursive: true }); }
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 const NOW = '2026-12-17T04:00:00.000Z';
 

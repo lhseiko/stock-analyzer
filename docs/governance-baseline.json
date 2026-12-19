@@ -1,0 +1,526 @@
+{
+  "generated": "2026-12-19T04:09:48.461Z",
+  "asOf": "2026-12-19T04:09:48.462Z",
+  "head": "0e42f2a8f78197237a17fced653a6546d86f1c71",
+  "dirtyCount": 147,
+  "proxySample": true,
+  "scope": {
+    "styleRoots": [
+      "public/*.html",
+      "public/js/**/*.js"
+    ],
+    "helperRoots": [
+      "lib/**/*.js",
+      "public/js/**/*.js",
+      "scripts/**/*.js",
+      "routes/**/*.js",
+      "server.js"
+    ],
+    "hardcodeBusiness": [
+      "server.js",
+      "lib/**/*.js",
+      "routes/**/*.js",
+      "public/**/*.js"
+    ],
+    "hardcodeScripts": [
+      "scripts/**/*.js"
+    ],
+    "excluded": [
+      "tmp/",
+      "data/",
+      "logs/",
+      "node_modules/",
+      ".git/"
+    ],
+    "excludedSelf": [
+      "scripts/governance_audit.js",
+      "scripts/test_governance_guard.js",
+      "scripts/governance_fallback_audit.js"
+    ]
+  },
+  "method": {
+    "styleBlocks": "count of /<style\\b/g",
+    "inlineStyle": "count of /(?:^|\\s)style=/gm",
+    "hexColors": "count of /#[0-9a-fA-F]{6}\\b/g; hexUnique = lowercase dedup",
+    "hardcode3005": "count of /\\b3005\\b/g, split business vs scripts (proxy sample)",
+    "helperFiles": "count of distinct .js files declaring /function <name>\\s*\\(/ (proxy sample)",
+    "swallowCatch": "read-only from docs/swallow-catch-baseline.json",
+    "fallbackKeywords": "/fallback|兜底/gi hits (observation only, no gate)"
+  },
+  "totals": {
+    "styleBlocks": 12,
+    "inlineStyle": 107,
+    "hexColors": 485,
+    "hexUnique": 92,
+    "business3005": 4,
+    "scripts3005": 28,
+    "helperFiles": {
+      "ensureDir": 1,
+      "localDate": 4,
+      "readCache": 11,
+      "writeCache": 10,
+      "esc": 11
+    },
+    "rootMd": 5,
+    "docsRecursiveMd": 105,
+    "dialogueNumbered": 101,
+    "indexActive": 2
+  },
+  "perFile": {
+    "style": {
+      "public/accuracy.html": {
+        "styleBlocks": 1,
+        "inlineStyle": 10,
+        "hexColors": 0
+      },
+      "public/daily-review.html": {
+        "styleBlocks": 1,
+        "inlineStyle": 0,
+        "hexColors": 0
+      },
+      "public/etf-flow.html": {
+        "styleBlocks": 1,
+        "inlineStyle": 0,
+        "hexColors": 0
+      },
+      "public/index.html": {
+        "styleBlocks": 0,
+        "inlineStyle": 20,
+        "hexColors": 9
+      },
+      "public/judgments.html": {
+        "styleBlocks": 1,
+        "inlineStyle": 1,
+        "hexColors": 0
+      },
+      "public/logic-model.html": {
+        "styleBlocks": 1,
+        "inlineStyle": 0,
+        "hexColors": 0
+      },
+      "public/notes.html": {
+        "styleBlocks": 1,
+        "inlineStyle": 0,
+        "hexColors": 0
+      },
+      "public/volume-map.html": {
+        "styleBlocks": 2,
+        "inlineStyle": 0,
+        "hexColors": 0
+      },
+      "public/js/accuracy.js": {
+        "styleBlocks": 0,
+        "inlineStyle": 1,
+        "hexColors": 0
+      },
+      "public/js/app.js": {
+        "styleBlocks": 0,
+        "inlineStyle": 3,
+        "hexColors": 11
+      },
+      "public/js/capitalCharts.js": {
+        "styleBlocks": 0,
+        "inlineStyle": 20,
+        "hexColors": 22
+      },
+      "public/js/chart3D.js": {
+        "styleBlocks": 0,
+        "inlineStyle": 0,
+        "hexColors": 30
+      },
+      "public/js/charts.js": {
+        "styleBlocks": 0,
+        "inlineStyle": 3,
+        "hexColors": 82
+      },
+      "public/js/chartTheme.js": {
+        "styleBlocks": 0,
+        "inlineStyle": 0,
+        "hexColors": 35
+      },
+      "public/js/deepCharts.js": {
+        "styleBlocks": 0,
+        "inlineStyle": 11,
+        "hexColors": 112
+      },
+      "public/js/docStore.js": {
+        "styleBlocks": 0,
+        "inlineStyle": 9,
+        "hexColors": 0
+      },
+      "public/js/etfFlowPage.js": {
+        "styleBlocks": 0,
+        "inlineStyle": 3,
+        "hexColors": 14
+      },
+      "public/js/export.js": {
+        "styleBlocks": 1,
+        "inlineStyle": 2,
+        "hexColors": 20
+      },
+      "public/js/homeRank.js": {
+        "styleBlocks": 0,
+        "inlineStyle": 4,
+        "hexColors": 0
+      },
+      "public/js/industryCharts.js": {
+        "styleBlocks": 0,
+        "inlineStyle": 9,
+        "hexColors": 47
+      },
+      "public/js/judgments.js": {
+        "styleBlocks": 0,
+        "inlineStyle": 2,
+        "hexColors": 0
+      },
+      "public/js/markdown.js": {
+        "styleBlocks": 0,
+        "inlineStyle": 3,
+        "hexColors": 0
+      },
+      "public/js/newStockDecision.js": {
+        "styleBlocks": 3,
+        "inlineStyle": 1,
+        "hexColors": 38
+      },
+      "public/js/notes.js": {
+        "styleBlocks": 0,
+        "inlineStyle": 2,
+        "hexColors": 0
+      },
+      "public/js/shareholderCharts.js": {
+        "styleBlocks": 0,
+        "inlineStyle": 3,
+        "hexColors": 16
+      },
+      "public/js/stockDecisionG2.js": {
+        "styleBlocks": 0,
+        "inlineStyle": 0,
+        "hexColors": 49
+      }
+    },
+    "hardcode": {
+      "lib/consistencyAudit.js": 1,
+      "lib/emMainnetFetch.js": 1,
+      "server.js": 2,
+      "scripts/archive/gen_code_review.js": 1,
+      "scripts/audit_judge_inputs.js": 2,
+      "scripts/audit_judge_matrix.js": 2,
+      "scripts/launch_hidden.js": 3,
+      "scripts/r35_rotation_runner.js": 1,
+      "scripts/r39_mainnet_fetch.js": 1,
+      "scripts/r40_coverage.js": 1,
+      "scripts/start_server.js": 1,
+      "scripts/test_analysis_api_contract_e2e.js": 1,
+      "scripts/test_api_smoke.js": 1,
+      "scripts/test_cache_version.js": 1,
+      "scripts/test_conclusion_meta.js": 1,
+      "scripts/test_deep_jobs_e2e.js": 1,
+      "scripts/test_etf_card_layout.js": 1,
+      "scripts/test_fallback_chain_e2e.js": 1,
+      "scripts/test_market_emotion_volume_text.js": 4,
+      "scripts/test_r48_macro_collision.js": 1,
+      "scripts/test_r49_fetch_hardening.js": 1,
+      "scripts/test_review_gen_e2e.js": 1,
+      "scripts/test_switch_stock.js": 1,
+      "scripts/test_zone_sort_order.js": 1
+    }
+  },
+  "helpers": {
+    "ensureDir": 1,
+    "localDate": 4,
+    "readCache": 11,
+    "writeCache": 10,
+    "esc": 11
+  },
+  "docs": {
+    "rootMd": [
+      "DESIGN.md",
+      "SESSION-STATE.md",
+      "progress.md",
+      "外审包-个股每日复盘-20261205.md",
+      "需求汇总.md"
+    ],
+    "docsTopMd": 12,
+    "docsRecursiveMd": 105,
+    "dialogueNumbered": 101,
+    "dialogueDirsTotal": 107,
+    "indexActive": 2,
+    "staleCandidates": []
+  },
+  "observations": {
+    "swallowCatch": {
+      "total": 210,
+      "routeTotal": 0,
+      "files": 72,
+      "generated": "2026-12-18T17:33:39.282Z"
+    },
+    "fallback": {
+      "note": "仅观察，不设硬闸、不自动删除（07 v1 §二 S1'.4 / A11）",
+      "files": 232,
+      "top": [
+        {
+          "file": "server.js",
+          "count": 59,
+          "sampleLines": [
+            66,
+            157,
+            169,
+            170,
+            172
+          ]
+        },
+        {
+          "file": "lib/stockData.js",
+          "count": 39,
+          "sampleLines": [
+            23,
+            27,
+            28,
+            180,
+            254
+          ]
+        },
+        {
+          "file": "public/js/app.js",
+          "count": 33,
+          "sampleLines": [
+            302,
+            525,
+            575,
+            1002,
+            1644
+          ]
+        },
+        {
+          "file": "lib/ai/modelPolicy.js",
+          "count": 30,
+          "sampleLines": [
+            14,
+            34,
+            42,
+            53,
+            63
+          ]
+        },
+        {
+          "file": "lib/ai/llm.js",
+          "count": 27,
+          "sampleLines": [
+            60,
+            126,
+            141,
+            152,
+            183
+          ]
+        },
+        {
+          "file": "scripts/inventory_g3_ai_tasks.js",
+          "count": 26,
+          "sampleLines": [
+            20,
+            27,
+            34,
+            41,
+            48
+          ]
+        },
+        {
+          "file": "scripts/test_fallback_switch.js",
+          "count": 25,
+          "sampleLines": [
+            1,
+            5,
+            14,
+            19,
+            22
+          ]
+        },
+        {
+          "file": "lib/stockReview.js",
+          "count": 23,
+          "sampleLines": [
+            225,
+            445,
+            447,
+            765,
+            1032
+          ]
+        },
+        {
+          "file": "lib/sectorPeerCompare.js",
+          "count": 19,
+          "sampleLines": [
+            8,
+            11,
+            22,
+            38,
+            52
+          ]
+        },
+        {
+          "file": "lib/valuation/sanxi688289.js",
+          "count": 19,
+          "sampleLines": [
+            158,
+            174,
+            180,
+            185,
+            203
+          ]
+        },
+        {
+          "file": "lib/etfFlow.js",
+          "count": 18,
+          "sampleLines": [
+            50,
+            51,
+            308,
+            433,
+            564
+          ]
+        },
+        {
+          "file": "lib/metricAnalysis.js",
+          "count": 18,
+          "sampleLines": [
+            28,
+            53,
+            56,
+            57,
+            69
+          ]
+        },
+        {
+          "file": "lib/volumeEngine.js",
+          "count": 18,
+          "sampleLines": [
+            100,
+            222,
+            224,
+            266,
+            268
+          ]
+        },
+        {
+          "file": "scripts/test_extract_query_fallback.js",
+          "count": 18,
+          "sampleLines": [
+            3,
+            5,
+            6,
+            8,
+            18
+          ]
+        },
+        {
+          "file": "lib/feedFallback.js",
+          "count": 17,
+          "sampleLines": [
+            1,
+            12,
+            13,
+            24,
+            35
+          ]
+        },
+        {
+          "file": "scripts/test_emotion_learning_health.js",
+          "count": 15,
+          "sampleLines": [
+            9,
+            113,
+            114,
+            115,
+            116
+          ]
+        },
+        {
+          "file": "lib/analysis.js",
+          "count": 14,
+          "sampleLines": [
+            46,
+            532,
+            544,
+            559,
+            578
+          ]
+        },
+        {
+          "file": "lib/marketEmotionModel.js",
+          "count": 14,
+          "sampleLines": [
+            341,
+            863,
+            864,
+            866,
+            872
+          ]
+        },
+        {
+          "file": "lib/hotTopics.js",
+          "count": 13,
+          "sampleLines": [
+            68,
+            71,
+            74,
+            93,
+            107
+          ]
+        },
+        {
+          "file": "lib/usMacroEvents.js",
+          "count": 13,
+          "sampleLines": [
+            2,
+            7,
+            9,
+            20,
+            22
+          ]
+        }
+      ]
+    }
+  },
+  "reason": "第102条六期：docs归档51文件 + fallback只读审计报告 + staleCandidates清零",
+  "rebaseReason": "第102条六期：docs归档51文件 + fallback只读审计报告 + staleCandidates清零",
+  "rebasedAt": "2026-12-19T04:09:48.462Z",
+  "old": {
+    "styleBlocks": 12,
+    "inlineStyle": 107,
+    "hexColors": 485,
+    "hexUnique": 92,
+    "business3005": 4,
+    "scripts3005": 28,
+    "helperFiles": {
+      "ensureDir": 1,
+      "localDate": 4,
+      "readCache": 11,
+      "writeCache": 10,
+      "esc": 11
+    },
+    "rootMd": 5,
+    "docsRecursiveMd": 103,
+    "dialogueNumbered": 100,
+    "indexActive": 2
+  },
+  "new": {
+    "styleBlocks": 12,
+    "inlineStyle": 107,
+    "hexColors": 485,
+    "hexUnique": 92,
+    "business3005": 4,
+    "scripts3005": 28,
+    "helperFiles": {
+      "ensureDir": 1,
+      "localDate": 4,
+      "readCache": 11,
+      "writeCache": 10,
+      "esc": 11
+    },
+    "rootMd": 5,
+    "docsRecursiveMd": 105,
+    "dialogueNumbered": 101,
+    "indexActive": 2
+  }
+}

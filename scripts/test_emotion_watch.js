@@ -233,7 +233,8 @@ const input = {
     // [任务卡 #015] 删除 emotionSummary.js 脚本引入，?v= 从 58 → 57 处
     // [第34条 个股决策试点] index.html 新增 2 个脚本（stockDecisionRules / newStockDecision），57 → 59 处
     // [第47条 S3] index.html 新增 stockDecisionG2.js（G2 独立模块，G1 不退役），59 → 60 处
-    ok(total === 60, `?v=${ver} 共 60 处（实际 ${total}）`);
+    // [第104条] health-alerts.html 新增 2 处 ?v=，60 → 62 处
+    ok(total === 62, `?v=${ver} 共 62 处（实际 ${total}）`);
   }
 
   console.log('\n=== 8) 样本不足时如实降级（不外推） ===');

@@ -1611,8 +1611,10 @@ const DeepCharts = {
   },
 
   // 研报/公告：手动或自动触发 AI 联网总结；带 inflight 去重与股票生命周期保护
+  // 第103条：财报解读已改外部供料，不再走 POST 生成；type=earnings 只做 GET 只读刷新。
   _triggerAi(type, symbol, stockName, force) {
     if (!symbol) return;
+    if (type === 'earnings') { this._loadEarningsFeed(symbol, stockName); return; }
     const elKey = type + '_' + symbol;
     this._aiInflight = this._aiInflight || {};
     if (this._aiInflight[elKey]) return; // 已在请求，避免重复
@@ -1651,6 +1653,77 @@ const DeepCharts = {
         done();
         el.innerHTML = this._aiErrorPlaceholder(type, symbol, stockName, e.message);
       });
+  },
+
+  // [第103条 20261219] 财报解读外部供料：只读 GET /api/ai/earnings/:symbol（不触发任何生成）
+  _loadEarningsFeed(symbol, stockName) {
+    if (!symbol) return;
+    const el = document.getElementById('deepEarningsReport');
+    if (!el) return;
+    const elKey = 'earnings_' + symbol;
+    this._aiInflight = this._aiInflight || {};
+    if (this._aiInflight[elKey]) return;
+    this._aiInflight[elKey] = true;
+    el.innerHTML = this._aiLoadingPlaceholder('最新财报解读');
+    const done = () => { this._aiInflight[elKey] = false; };
+    fetch('/api/ai/earnings/' + encodeURIComponent(symbol), { method: 'GET' })
+      .then(r => r.json())
+      .then(data => {
+        done();
+        if (this._symbol !== symbol) return;
+        if (data && data.success && data.summary) {
+          this._aiCache = this._aiCache || {};
+          this._aiCache[elKey] = data;
+          this.renderEarningsReport(data, symbol, stockName);
+        } else if (data && data.error === 'NO_FEED') {
+          // [第103条 F1] 无供料：先清同会话旧缓存，绝不让旧解读在 renderEarningsReport 中复活
+          if (this._aiCache) delete this._aiCache[elKey];
+          this._renderEarningsEmpty(el, symbol, stockName);
+        } else {
+          // [第103条 F1] 坏供料：同样先清旧缓存，按当前坏供料响应展示问题清单
+          if (this._aiCache) delete this._aiCache[elKey];
+          this._renderEarningsBadFeed(el, symbol, stockName, (data && data.problems) || []);
+        }
+      })
+      .catch(e => {
+        done();
+        if (this._symbol !== symbol) return;
+        // [第103条 F1] 网络/解析异常：清旧缓存，避免把上次成功内容当当前权威结果
+        if (this._aiCache) delete this._aiCache[elKey];
+        this._renderEarningsBadFeed(el, symbol, stockName, [{ code: 'NETWORK_ERROR', field: '', message: e && e.message ? e.message : '读取供料失败' }]);
+      });
+  },
+
+  _renderEarningsEmpty(el, symbol, stockName) {
+    const titleEl = document.getElementById('deepEarningsReportTitle');
+    const nameTag = stockName || symbol;
+    if (titleEl) titleEl.textContent = nameTag + ' 最新财报解读';
+    const bare = String(symbol || '').replace(/^(sh|sz|bj)/i, '').replace(/[^0-9]/g, '').slice(0, 6) || '股票代码';
+    el.innerHTML = `<div class="er-wrap er-feed-empty">
+      <div class="er-para">该股暂无外部财报解读供料。</div>
+      <div class="er-para">供料由外部 AI 按 docs/earnings-feed-供料模板.md 写入 data/feed/earnings/${this.escapeHtml(bare)}.json 后刷新即可显示；工作台不自动生成、不调用模型。</div>
+      <button class="ai-trigger-btn" data-ai-type="earnings">刷新供料</button>
+    </div>`;
+    this._bindAiTrigger(el, 'earnings', symbol, stockName);
+  },
+
+  _renderEarningsBadFeed(el, symbol, stockName, problems) {
+    const titleEl = document.getElementById('deepEarningsReportTitle');
+    const nameTag = stockName || symbol;
+    if (titleEl) titleEl.textContent = nameTag + ' 最新财报解读';
+    const rows = (Array.isArray(problems) ? problems : []).map(p => {
+      const code = this.escapeHtml(String((p && p.code) || 'BAD_FEED'));
+      const field = (p && p.field) ? this.escapeHtml(String(p.field)) + '：' : '';
+      const msg = this.escapeHtml(String((p && p.message) || '供料格式错误'));
+      return '<li>[' + code + '] ' + field + msg + '</li>';
+    }).join('');
+    el.innerHTML = `<div class="er-wrap er-feed-bad">
+      <div class="er-mismatch">⚠️ 外部财报供料校验未通过（BAD_FEED）</div>
+      <div class="er-para">工作台不使用旧缓存或模型补写；请按 docs/earnings-feed-供料模板.md 修正供料文件后刷新。</div>
+      <ul class="er-para">${rows || '<li>[BAD_FEED] 供料格式错误</li>'}</ul>
+      <button class="ai-trigger-btn" data-ai-type="earnings">刷新供料</button>
+    </div>`;
+    this._bindAiTrigger(el, 'earnings', symbol, stockName);
   },
 
   // ---- 第25节：近一年重要公告（AI 联网搜索后总结）----
@@ -1788,29 +1861,19 @@ const DeepCharts = {
     return s;
   },
 
-  // ---- 最新财报解读（AI 联网，最新一季度财报/季报/业绩预告分析）----
-  // 数据格式（来自 AI）：{ summary, sources, date, model }
+  // ---- 最新财报解读（第103条：外部供料只读展示，不再调用模型/不再自动生成）----
+  // 供料契约见 docs/earnings-feed-供料模板.md；无供料 → 空态，坏供料 → 错误清单。
   renderEarningsReport(ai, symbol, stockName) {
     const el = document.getElementById('deepEarningsReport');
     if (!el) return;
-    const key = 'earnings_' + symbol;
-    if ((!ai || !ai.summary) && this._aiCache && this._aiCache[key]) ai = this._aiCache[key];
+    // [第103条 F1] 不再用 this._aiCache 兜底：后端深析 payload 已给 earningsReport（合法对象或 null）时，
+    // 必须按当前响应渲染或经 _loadEarningsFeed 只读重取，旧会话缓存不得覆盖 null/空响应。
     const hasSummary = ai && typeof ai.summary === 'string' && ai.summary.trim().length > 0;
     if (!hasSummary) {
-      el.innerHTML = this._aiLoadingPlaceholder('最新财报解读');
-      this._triggerAi('earnings', symbol, stockName);
+      this._loadEarningsFeed(symbol, stockName);
       return;
     }
-    const dateStr = ai.date ? new Date(ai.date).toISOString().slice(0, 10) : '';
-    // 20260904b：标的身份徽标 + 串公司告警（联网解读声明 vs 当前股票）
-    const tgtBadge = (ai.earningsTarget && ai.earningsTarget.raw)
-      ? '<span class="er-target" title="本次解读标的（AI 联网检索声明）">🏷️ 标的：' + this.escapeHtml(ai.earningsTarget.raw) + '</span>'
-      : '';
-    const tgtWarn = ai.targetMismatch
-      ? '<div class="er-mismatch">⚠️ ' + this.escapeHtml(ai.targetWarn || '解读标的与当前股票不符，疑似串公司') + '</div>'
-      : '';
-    // 20260906b：单层注释式标题「{公司名}{报告期}财报解读」（用户要求去掉多层框架）。
-    // 「中报」在标题口径统一显示为「半年报」（如「中国平安2026年半年报财报解读」）。
+    // 单层注释式标题「{公司名}{报告期}财报解读」；「中报」统一显示为「半年报」。
     const titleEl = document.getElementById('deepEarningsReportTitle');
     const period = ai.reportPeriod ? String(ai.reportPeriod).trim() : '';
     const nameTag = stockName || ai.stockName || symbol;
@@ -1818,29 +1881,44 @@ const DeepCharts = {
     if (titleEl) titleEl.textContent = periodLabel
       ? nameTag + periodLabel + '财报解读'
       : nameTag + ' 最新财报解读';
-    // 移除内部二级标题，直接把解读正文、来源与重算按钮平铺展示
-    // 20260902j：来源标签按实际模式展示——local = 本地模型+本地财报数据（含资料库同期PDF节选），
-    // web-fallback = 本地数据缺失降级联网检索
-    const srcLabel = ai.mode === 'local'
-      ? 'AI 本地解读（本地财报数据' + (ai.localDocName ? ' + 资料库同期PDF：' + this.escapeHtml(ai.localDocPeriod || '') + ' ' + this.escapeHtml(ai.localDocName) : '') + '）'
-      : 'AI 联网生成' + (ai.stockName ? '（已联网核实 ' + this.escapeHtml(ai.stockName) + '）' : '');
-    // 20260906c：单层框架 + 详细解读正文（用户分工：深度卡=详细解读，行情判断小卡=精简结论）。
-    // 「综合信号：+X」为结构化字段不在正文展示；「综合结论」行用结论样式突出，其余维度为普通段落；
-    // 串公司红框告警（tgtWarn）保留——数据安全防线不砍。
+    const sourceMap = { ai_search: 'AI 检索供料', manual: '人工录入供料', provider: '数据方供料' };
+    const feedSource = ai.feedSource || ai.source || '';
+    const sourceLabel = sourceMap[feedSource] || '外部供料';
+    const supplier = ai.supplier || '未署名供料方';
+    const asOf = String(ai.asOf || ai.date || '').slice(0, 10);
+    const freshness = ai.freshness || {};
+    const expired = !!(ai.expired || freshness.expired);
+    const ageDays = (freshness.ageDays != null) ? freshness.ageDays : ai.ageDays;
+    // 正文：纯文本分段 + 既有高亮；所有动态文本先 escapeHtml
     const bodyHtml = String(ai.summary).split(/\n+/).map(p => p.trim()).filter(Boolean)
       .filter(p => !/^综合信号[：:]/.test(p))
       .map(p => /^综合结论[：:]/.test(p)
         ? '<div class="er-verdict">' + this._earningsHighlight(this.escapeHtml(p)) + '</div>'
         : '<div class="er-para">' + this._earningsHighlight(this.escapeHtml(p)) + '</div>')
       .join('');
-    // 第 08 条：保险指标直出行（代码直出，不经模型）
+    // 第 08 条：保险指标直出行（仅报告期与本地备查一致时由后端附加）
     const insLine = this._renderInsuranceFactsLine(ai.insuranceFacts);
+    // 来源链接：全部转义，仅允许 http/https（后端已校验）
+    const srcItems = (Array.isArray(ai.sources) ? ai.sources : []).map(s => {
+      if (!s) return '';
+      const t = this.escapeHtml(String(s.title || '来源'));
+      const u = this.escapeHtml(String(s.url || ''));
+      const d = s.date ? '（' + this.escapeHtml(String(s.date)) + '）' : '';
+      return u ? '<li><a href="' + u + '" target="_blank" rel="noopener noreferrer">' + t + '</a>' + d + '</li>'
+        : '<li>' + t + d + '</li>';
+    }).join('');
+    const staleNote = expired
+      ? '<div class="mx-stale-note">⚠️ 旧结论（数据截至 ' + this.escapeHtml(asOf || '未知日期')
+        + (ageDays != null ? '，已 ' + this.escapeHtml(String(ageDays)) + ' 天未更新' : '')
+        + '；过期仅标记、不会自动重新生成）</div>'
+      : '';
     el.innerHTML = `<div class="er-wrap">
-      ${tgtWarn}
       ${insLine}
+      ${staleNote}
       ${bodyHtml}
-      <div class="mx-summary-foot">来源：${srcLabel}${dateStr ? '（' + dateStr + '）' : ''}${ai.model ? ' · ' + this.escapeHtml(ai.model) : ''}</div>
-      <button class="ai-trigger-btn" data-ai-type="earnings">重新解读</button>
+      ${srcItems ? '<ul class="mx-summary-sources">' + srcItems + '</ul>' : ''}
+      <div class="mx-summary-foot">外部供料 · 供料方：${this.escapeHtml(supplier)} · ${this.escapeHtml(sourceLabel)}${asOf ? ' · 数据截至 ' + this.escapeHtml(asOf) : ''}</div>
+      <button class="ai-trigger-btn" data-ai-type="earnings">刷新供料</button>
     </div>`;
     this._bindAiTrigger(el, 'earnings', symbol, stockName);
   },

@@ -113,11 +113,13 @@ for (const f of htmlFiles) {
   stampCount += all.length;
   staleCount += all.filter((v) => v !== '?v=' + ver).length;
 }
-eq('8 个 HTML 均带版本戳文件数', htmlFiles.length, 8);
+// [第104条] public/ 新增 health-alerts.html（2 处 ?v=：style.css + healthAlertsPage.js），8→9 / 60→62
+eq('9 个 HTML 均带版本戳文件数', htmlFiles.length, 9);
 // [任务卡 #015] 删除 emotionSummary.js 脚本引入，全站 ?v= 从 58 → 57 处
 // [第34条 个股决策试点] index.html 新增 stockDecisionRules.js / newStockDecision.js 两个脚本，57 → 59 处
 // [第47条 S3] index.html 新增 stockDecisionG2.js（G2 独立模块，G1 不退役），59 → 60 处
-eq('全站 ?v= 戳共 60 处', stampCount, 60);
+// [第104条] health-alerts.html 新增 2 处 ?v=，60 → 62 处
+eq('全站 ?v= 戳共 62 处', stampCount, 62);
 eq('旧版本戳残留 0 处', staleCount, 0);
 
 // ── 8. 隔离边界：联网方式下拉与后端通道未被触碰 ───────────────────────
