@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>运行期Bug台账</title>
+<style>
+  body { margin: 0; padding: 18px 22px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background: #f5f7fb; color: #1f2937; }
+  h1 { margin: 0 0 6px; font-size: 22px; }
+  .muted { color: #64748b; font-size: 13px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 13px; }
+  .stats b { font-size: 15px; color: #0f172a; }
+  .filters, .regform { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  select, input, button { font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; color: #1f2937; }
+  button { cursor: pointer; background: #2563eb; color: #fff; border-color: #2563eb; }
+  button.secondary { background: #fff; color: #334155; border-color: #cbd5e1; }
+  button:disabled { opacity: .55; cursor: default; }
+  .msg { margin-left: 8px; font-size: 13px; color: #b91c1c; }
+  .msg.ok { color: #15803d; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; font-size: 13px; }
+  th, td { border-bottom: 1px solid #e2e8f0; padding: 8px 7px; text-align: left; vertical-align: top; }
+  th { background: #eef2f7; font-weight: 600; white-space: nowrap; }
+  .nowrap { white-space: nowrap; }
+  .title-cell { max-width: 260px; word-break: break-word; }
+  .sub { color: #64748b; font-size: 12px; margin-top: 3px; word-break: break-word; }
+  .edit-row { display: flex; flex-direction: column; gap: 5px; min-width: 170px; }
+  .edit-row input { width: 170px; box-sizing: border-box; }
+  .badge { display: inline-block; padding: 1px 6px; border-radius: 10px; font-size: 12px; background: #e2e8f0; }
+  .sev-critical { background: #fee2e2; color: #991b1b; }
+  .sev-high { background: #ffedd5; color: #9a3412; }
+  .sev-medium { background: #fef9c3; color: #854d0e; }
+  .sev-low { background: #dcfce7; color: #166534; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h1>运行期Bug台账</h1>
+      <div class="muted">调度器 / 秘书守护 / 轮询宿主运行期 bug 持续登记（自动捕获 + 手工登记）</div>
+    </div>
+    <a href="/">← 返回工作台</a>
+  </div>
+
+  <div class="card">
+    <div class="stats" id="statsBar"></div>
+    <div class="muted" id="statsBasis" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card">
+    <div class="filters">
+      <select id="fSource"></select>
+      <select id="fStatus"></select>
+      <select id="fSeverity"></select>
+      <input id="fQ" type="text" placeholder="关键词（标题/摘要/错误/事件/备注）" style="width:240px">
+      <button id="btnSearch">查询</button>
+      <button id="btnReset" class="secondary">重置</button>
+      <span id="filterMsg" class="msg"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="regform">
+      <input id="nTitle" type="text" placeholder="标题（必填，≤200）" style="width:220px">
+      <input id="nSummary" type="text" placeholder="摘要（可选，≤1000）" style="width:240px">
+      <select id="nSource"></select>
+      <select id="nComponent"></select>
+      <select id="nSeverity"></select>
+      <button id="btnCreate">登记</button>
+      <span id="createMsg" class="msg"></span>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th><th>最近出现</th><th>级别</th><th>状态</th><th>来源 / 组件</th><th>事件</th>
+        <th>标题 / 摘要</th><th>次数 / 复发</th><th>修复引用</th><th>备注</th><th>操作</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  <div class="muted" id="pageInfo" style="margin-top:8px"></div>
+
+<script>
+(function () {
+  'use strict';
+  var SOURCES = ['scheduler', 'secretary_daemon', 'watch_host', 'host_watchdog', 'manual'];
+  var COMPONENTS = ['entry', 'scheduler-v16', 'router', 'worker', 'secretary', 'reject-recovery', 'cosign-handoff', 'regenerate-08', 'secretary-trigger', 'daemon', 'watch', 'host_watchdog', 'manual'];
+  var SEVERITIES = ['critical', 'high', 'medium', 'low'];
+  var STATUSES = ['open', 'triaged', 'fixing', 'fixed', 'verified', 'ignored'];
+
+  function el(tag, attrs, text) {
+    var node = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (k === 'className') node.className = attrs[k];
+      else if (k === 'type' || k === 'value' || k === 'placeholder') node[k] = attrs[k];
+      else node.setAttribute(k, attrs[k]);
+    });
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+  function fillSelect(sel, list, includeAll, defaultVal) {
+    if (includeAll) { var o0 = el('option', { value: '' }, '全部'); sel.appendChild(o0); }
+    list.forEach(function (v) { sel.appendChild(el('option', { value: v }, v)); });
+    if (defaultVal) sel.value = defaultVal;
+  }
+  function setMsg(node, text, ok) {
+    node.textContent = text || '';
+    node.className = ok ? 'msg ok' : 'msg';
+  }
+  function api(url, options) {
+    return fetch(url, options).then(function (res) {
+      return res.json().catch(function () { return { ok: false, error: 'BAD_RESPONSE' }; }).then(function (data) {
+        if (!res.ok || data.ok === false) {
+          var err = new Error(data.message || data.error || ('HTTP ' + res.status));
+          err.data = data;
+          throw err;
+        }
+        return data;
+      });
+    });
+  }
+
+  var fSource = document.getElementById('fSource');
+  var fStatus = document.getElementById('fStatus');
+  var fSeverity = document.getElementById('fSeverity');
+  var fQ = document.getElementById('fQ');
+  var nSource = document.getElementById('nSource');
+  var nComponent = document.getElementById('nComponent');
+  var nSeverity = document.getElementById('nSeverity');
+  fillSelect(fSource, SOURCES, true, '');
+  fillSelect(fStatus, STATUSES, true, '');
+  fillSelect(fSeverity, SEVERITIES, true, '');
+  fillSelect(nSource, SOURCES, false, 'manual');
+  fillSelect(nComponent, COMPONENTS, false, 'manual');
+  fillSelect(nSeverity, SEVERITIES, false, 'medium');
+
+  function renderStats(s) {
+    var bar = document.getElementById('statsBar');
+    while (bar.firstChild) bar.removeChild(bar.firstChild);
+    var items = [
+      ['总数', s.total], ['open', s.open], ['triaged', s.triaged], ['fixing', s.fixing],
+      ['fixed', s.fixed], ['verified', s.verified], ['ignored', s.ignored],
+      ['累计复发', s.reopened_total], ['最近24h新增', s.last_24h_new]
+    ];
+    items.forEach(function (it) {
+      var span = el('span');
+      span.appendChild(el('span', null, it[0] + '：'));
+      span.appendChild(el('b', null, it[1]));
+      bar.appendChild(span);
+    });
+    document.getElementById('statsBasis').textContent = '统计口径：最近24h新增按首次出现时间 first_seen_at 计算（窗口 24 小时，since=' + (s.window && s.window.since || '-') + '）。';
+  }
+
+  function renderRows(rows) {
+    var tb = document.getElementById('tbody');
+    while (tb.firstChild) tb.removeChild(tb.firstChild);
+    if (!rows.length) {
+      var tr0 = el('tr');
+      var td0 = el('td', { colspan: '11', className: 'muted' }, '暂无记录');
+      tr0.appendChild(td0); tb.appendChild(tr0); return;
+    }
+    rows.forEach(function (b) {
+      var tr = el('tr');
+      tr.appendChild(el('td', { className: 'nowrap' }, '#' + b.id));
+      tr.appendChild(el('td', { className: 'nowrap' }, (b.last_seen_at || '').replace('T', ' ').slice(0, 19)));
+
+      var tdSev = el('td');
+      tdSev.appendChild(el('span', { className: 'badge sev-' + b.severity }, b.severity));
+      tr.appendChild(tdSev);
+
+      var tdStatus = el('td', { className: 'nowrap' }, b.status);
+      tr.appendChild(tdStatus);
+      tr.appendChild(el('td', null, b.source + ' / ' + b.component));
+      tr.appendChild(el('td', null, b.event || '-'));
+
+      var tdTitle = el('td', { className: 'title-cell' });
+      tdTitle.appendChild(el('div', null, b.title));
+      if (b.summary) tdTitle.appendChild(el('div', { className: 'sub' }, b.summary));
+      if (b.error_text) tdTitle.appendChild(el('div', { className: 'sub' }, b.error_text.slice(0, 240)));
+      tr.appendChild(tdTitle);
+
+      var tdCount = el('td', { className: 'nowrap' }, b.occurrence_count + ' / ' + b.reopen_count);
+      if (b.last_reopened_at) tdCount.appendChild(el('div', { className: 'sub' }, '最近复发 ' + b.last_reopened_at.replace('T', ' ').slice(0, 19)));
+      tr.appendChild(tdCount);
+
+      var tdEdit = el('td');
+      var box = el('div', { className: 'edit-row' });
+      var selStatus = el('select');
+      STATUSES.forEach(function (v) { selStatus.appendChild(el('option', { value: v }, v)); });
+      selStatus.value = b.status;
+      var inpFix = el('input', { type: 'text', value: b.fix_ref || '', placeholder: '修复引用（≤300）' });
+      var inpNote = el('input', { type: 'text', value: b.note || '', placeholder: '备注（≤1000）' });
+      var btn = el('button', { type: 'button' }, '保存');
+      btn.addEventListener('click', function () {
+        btn.disabled = true;
+        api('/api/runtime-bugs/' + b.id, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: selStatus.value, fix_ref: inpFix.value, note: inpNote.value })
+        }).then(function () { load(); }).catch(function (e) { setMsg(document.getElementById('filterMsg'), '保存失败：' + e.message, false); })
+          .then(function () { btn.disabled = false; });
+      });
+      box.appendChild(selStatus); box.appendChild(inpFix); box.appendChild(inpNote); box.appendChild(btn);
+      tdEdit.appendChild(box);
+      tr.appendChild(tdEdit);
+      tb.appendChild(tr);
+    });
+  }
+
+  function load() {
+    var qs = new URLSearchParams();
+    if (fSource.value) qs.set('source', fSource.value);
+    if (fStatus.value) qs.set('status', fStatus.value);
+    if (fSeverity.value) qs.set('severity', fSeverity.value);
+    if (fQ.value.trim()) qs.set('q', fQ.value.trim());
+    qs.set('limit', '200');
+    setMsg(document.getElementById('filterMsg'), '加载中...', true);
+    api('/api/runtime-bugs?' + qs.toString()).then(function (d) {
+      renderStats(d.stats || {});
+      renderRows(d.rows || []);
+      document.getElementById('pageInfo').textContent = '共 ' + d.total + ' 条（当前显示 ' + (d.rows || []).length + ' 条，limit=' + d.limit + '）';
+      setMsg(document.getElementById('filterMsg'), '', true);
+    }).catch(function (e) { setMsg(document.getElementById('filterMsg'), '加载失败：' + e.message, false); });
+  }
+
+  document.getElementById('btnSearch').addEventListener('click', load);
+  document.getElementById('btnReset').addEventListener('click', function () {
+    fSource.value = ''; fStatus.value = ''; fSeverity.value = ''; fQ.value = ''; load();
+  });
+  fQ.addEventListener('keydown', function (e) { if (e.key === 'Enter') load(); });
+  document.getElementById('btnCreate').addEventListener('click', function () {
+    var msg = document.getElementById('createMsg');
+    var title = document.getElementById('nTitle').value.trim();
+    if (!title) { setMsg(msg, '标题必填', false); return; }
+    var btn = document.getElementById('btnCreate');
+    btn.disabled = true;
+    api('/api/runtime-bugs', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: title, summary: document.getElementById('nSummary').value,
+        source: nSource.value, component: nComponent.value, severity: nSeverity.value
+      })
+    }).then(function (r) {
+      setMsg(msg, r.created ? ('已登记 #' + r.id) : ('已累计到 #' + r.id), true);
+      document.getElementById('nTitle').value = '';
+      document.getElementById('nSummary').value = '';
+      load();
+    }).catch(function (e) { setMsg(msg, '登记失败：' + e.message, false); })
+      .then(function () { btn.disabled = false; });
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

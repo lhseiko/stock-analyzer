@@ -103,7 +103,7 @@ function makeDeps(opts = {}) {
     args: opts.args || { dryRun: false, symbols: null },
     env: opts.env || {},
     isTradingDay: opts.isTradingDay || ((d) => require(path.join(ROOT, 'lib', 'cnTradingCalendar.js')).isTradingDay(d)),
-    loadConfig: opts.loadConfig || (() => ({ provider: 'volc', apiKey: 'SECRET_SHOULD_NOT_APPEAR', modelLocal: 'mock-model' })),
+    loadConfig: opts.loadConfig || (() => ({ provider: 'qwen', apiKey: 'SECRET_SHOULD_NOT_APPEAR', modelLocal: 'mock-model' })),
     acquireLock: (name, lockOpts) => {
       lockCalls.push({ name, opts: lockOpts });
       if (opts.lockFail) return { ok: false, reason: 'held' };
@@ -220,11 +220,11 @@ function countStatus(results) {
     assert.strictEqual(m.llmCalls.length, 0);
   });
 
-  await check('A1 provider!=volc → exit 1、0 LLM', async () => {
-    const m = makeDeps({ loadConfig: () => ({ provider: 'qwen', apiKey: 'SECRET_SHOULD_NOT_APPEAR' }) });
+  await check('A1 provider!=qwen → exit 1、0 LLM', async () => {
+    const m = makeDeps({ loadConfig: () => ({ provider: 'volc', apiKey: 'SECRET_SHOULD_NOT_APPEAR' }) });
     const r = await R.main(new Date('2026-12-18T16:10:00+08:00'), m.deps);
     assert.strictEqual(r.exitCode, 1);
-    assert.strictEqual(r.reason, 'provider-not-volc');
+    assert.strictEqual(r.reason, 'provider-not-qwen');
     assert.strictEqual(m.llmCalls.length, 0);
   });
 

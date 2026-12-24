@@ -25,10 +25,11 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const SOURCE = path.join(ROOT, 'docs', 'ai-consensus', 'SKILL.md');
 
-const SELF_RE = /^SELF_NAME = (豆包|WorkBuddy|Trae)\s*$/;
+const SELF_RE = /^SELF_NAME = (豆包|WorkBuddy|Trae|dsh)\s*$/;
 const PREAMBLES = [
   '本文件已预置为 WorkBuddy，无需再改；若你的名字不是 WorkBuddy，改下面这一行。',
   '本文件已预置为 Trae，无需再改；若你的名字不是 Trae，改下面这一行。',
+  '本文件已预置为 dsh，无需再改；若 dialogue/agents.json 登记的名字不是 dsh，改下面这一行。',
 ];
 const FM_KEEP = ['name:', 'description:'];
 

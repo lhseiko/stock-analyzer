@@ -9,7 +9,8 @@
  *   真源 ──派生──→ docs/ai-consensus/SKILL-WorkBuddy.md    （换 SELF_NAME + 加两行预置说明）
  *        ├─安装──→ ~/.workbuddy/skills/ai-consensus/SKILL.md （多 3 个技能规范字段）
  *        ├─拷贝──→ 豆包 .user_skills/ai-consensus/SKILL.md   （与真源逐字一致）
- *        └─派生──→ Trae 文档 docs/ai-consensus/SKILL-Trae.md + ~/.trae-cn/skills/ai-consensus/SKILL.md（复用 make_trae_skill.buildTrae）
+ *        ├─派生──→ Trae 文档 docs/ai-consensus/SKILL-Trae.md + ~/.trae-cn/skills/ai-consensus/SKILL.md（复用 make_trae_skill.buildTrae）
+ *        └─派生──→ dsh 两份：仓库 .dsh/skills/ai-consensus/SKILL.md 与 ../.dsh/skills/ai-consensus/SKILL.md（SELF_NAME = dsh）
  *
  * 为什么需要冲突守卫：
  *   两个 AI 各自编辑自己读得到的那份文件。谁先改谁先赢的「静默覆盖」会让另一方的修改
@@ -18,7 +19,8 @@
  *
  * 用法：
  *   node scripts/install_ai_consensus_skill.js                  # 校验并派生（有冲突则拒绝）
- *   node scripts/install_ai_consensus_skill.js --force          # 以真源为准，强行覆盖副本
+ *   node scripts/install_ai_consensus_skill.js --force          # 以真源为准，强行覆盖副本（仍先跑漂移判据）
+ *   node scripts/install_ai_consensus_skill.js --force --accept-drift  # 已裁决丢弃副本独有行时跳过漂移阻断
  *   node scripts/install_ai_consensus_skill.js --absorb=<path>  # 把某个副本的改动收编为新真源
  *
  * 退出码：0 = 全链一致；1 = 真源自检失败（未写盘）；2 = 副本有本地改动，需裁决（未写盘）
@@ -43,9 +45,17 @@ const DB_INSTALL = path.join(
 
 const SELF_DB = 'SELF_NAME = 豆包';
 const SELF_WB = 'SELF_NAME = WorkBuddy';
+const SELF_DSH = 'SELF_NAME = dsh';
 const WB_PREAMBLE = '本文件已预置为 WorkBuddy，无需再改；若你的名字不是 WorkBuddy，改下面这一行。';
+const DSH_PREAMBLE = '本文件已预置为 dsh，无需再改；若 dialogue/agents.json 登记的名字不是 dsh，改下面这一行。';
 const EXTRA_FIELDS = ['version: 1.0.0', 'display_name: 多AI协商台'];
 const TAIL_FIELD = 'agent_created: true';
+const DSH_EXTRA_FIELDS = ['version: 1.0.0-dsh', 'display_name: 多AI协商台（dsh 版）'];
+const DSH_WHEN = 'whenToUse: 用户要求多方 AI 协商、评审、外审、留档，或显式点名本技能时';
+
+// dsh 的两份实际加载副本：仓库内 + 项目根上一级（D:\\stock analyzer\\.dsh）
+const DSH_DOC = path.join(ROOT, '.dsh', 'skills', 'ai-consensus', 'SKILL.md');
+const DSH_INSTALL = path.resolve(ROOT, '..', '.dsh', 'skills', 'ai-consensus', 'SKILL.md');
 
 // Trae 侧复用既有生成器，不另写一套派生算法（frontmatter 只留 name / description）
 const { buildTrae } = require('./make_trae_skill');
@@ -54,6 +64,7 @@ const TRAE_INSTALL = path.join(os.homedir(), '.trae-cn', 'skills', 'ai-consensus
 
 const ARGS = process.argv.slice(2);
 const FORCE = ARGS.includes('--force');
+const ACCEPT_DRIFT = ARGS.includes('--accept-drift');
 const absorbArg = ARGS.find((a) => a.startsWith('--absorb='));
 
 function atomicWrite(file, text) {
@@ -150,6 +161,20 @@ if (back.body !== body) problems.push('安装副本正文与派生件不一致')
 if (!/^name:\s*ai-consensus\s*$/m.test(installText)) problems.push('安装副本 name 与目录不同名');
 if (!back.fm.includes(TAIL_FIELD)) problems.push('安装副本缺 agent_created');
 
+// dsh 两份：换 SELF_NAME=dsh，加预置说明，清掉旧 DeepSeek 身份残留
+const dshFull = master
+  .replace('## 身份\n\n', '## 身份\n\n' + DSH_PREAMBLE + '\n\n')
+  .replace(SELF_DB, SELF_DSH);
+if (dshFull.split('\n').filter((l) => l.trim() === SELF_DSH).length !== 1) problems.push('派生后 dsh 身份行不唯一');
+if (dshFull.includes(SELF_DB) || dshFull.includes(SELF_WB)) problems.push('dsh 派生件仍残留其他身份行');
+if (dshFull.includes('DeepSeek')) problems.push('dsh 派生件仍残留 DeepSeek');
+const dshSplit = splitFrontmatter(dshFull);
+const dshFm = dshSplit.fm;
+const dshNameLine = dshFm.find((l) => l.startsWith('name:'));
+const dshDescLine = dshFm.find((l) => l.startsWith('description:'));
+const dshInstallText = ['---', dshNameLine, ...DSH_EXTRA_FIELDS, dshDescLine, DSH_WHEN, TAIL_FIELD, '---', dshSplit.body].join('\n');
+if (dshInstallText.includes('DeepSeek')) problems.push('dsh 安装副本仍残留 DeepSeek');
+
 // Trae 两份期望内容：直接调 buildTrae（内部自带真源自检）
 let trae = null;
 try {
@@ -170,6 +195,8 @@ const targets = [
   { label: '豆包安装副本', file: DB_INSTALL, expected: master, required: false },
   { label: 'Trae 文档', file: TRAE_DOC, expected: trae ? trae.docText : '', required: true },
   { label: 'Trae 安装副本', file: TRAE_INSTALL, expected: trae ? trae.installText : '', required: false },
+  { label: 'dsh 仓库副本', file: DSH_DOC, expected: dshInstallText, required: true },
+  { label: 'dsh 上一级安装副本', file: DSH_INSTALL, expected: dshInstallText, required: true },
 ];
 
 const conflicts = [];
@@ -210,11 +237,11 @@ if (realConflicts.length) {
 }
 
 // ---- 3.5 --force 前的漂移判据：Trae 两份有独有内容就停手，不许盲目覆盖 ----
-if (FORCE) {
+if (FORCE && !ACCEPT_DRIFT) {
   const driftScript = path.join(__dirname, 'check_skill_drift.js');
-  const driftFiles = [TRAE_DOC, TRAE_INSTALL].filter((p) => fs.existsSync(p));
+  const driftFiles = [TRAE_DOC, TRAE_INSTALL, DSH_DOC, DSH_INSTALL].filter((p) => fs.existsSync(p));
   if (driftFiles.length) {
-    console.log('[判据] --force 前先跑漂移判据：' + driftFiles.length + ' 份 Trae 副本');
+    console.log('[判据] --force 前先跑漂移判据：' + driftFiles.length + ' 份派生副本');
     try {
       execFileSync(process.execPath, [driftScript].concat(driftFiles), { stdio: 'inherit' });
     } catch (e) {
@@ -245,6 +272,10 @@ const verify = [
   ['豆包安装副本 = 真源', !fs.existsSync(DB_INSTALL) || read(DB_INSTALL) === read(SOURCE)],
   ['Trae 文档 = 派生结果', fs.existsSync(TRAE_DOC) && read(TRAE_DOC) === (trae ? trae.docText : '')],
   ['Trae 安装副本正文 = 派生正文', fs.existsSync(TRAE_INSTALL) && splitFrontmatter(read(TRAE_INSTALL)).body === splitFrontmatter(trae ? trae.docText : '').body],
+  ['dsh 仓库副本 SELF_NAME = dsh', read(DSH_DOC).includes(SELF_DSH)],
+  ['dsh 仓库副本 = 派生结果', read(DSH_DOC) === dshInstallText],
+  ['dsh 上一级副本 = 派生结果', read(DSH_INSTALL) === dshInstallText],
+  ['dsh 两份无 DeepSeek 残留', !read(DSH_DOC).includes('DeepSeek') && !read(DSH_INSTALL).includes('DeepSeek')],
 ];
 verify.forEach(([label, ok]) => (ok ? console.log('[通过] ' + label) : console.error('[失败] ' + label)));
 if (verify.some(([, ok]) => !ok)) process.exit(1);

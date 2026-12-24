@@ -4,15 +4,15 @@
 > 代码入口：`lib/ai/modelPolicy.js`（任务登记表 + 策略解析 + 质量自检 + 注册表审计）
 > 自检脚本：`node scripts/test_model_policy.js`
 
-## 〇、当前服务商与硬纪律（2026-11-27）
+## 〇、当前服务商与硬纪律（2026-12-23 第129条更新）
 
-- **现行服务商：火山引擎方舟**（`provider='volc'`、`searchMode='volc'`）。模型由用户在 AI 设置里自主选择：当前联网模型 `kimi-k3-1-pro-261024`、本地模型 `deepseek-v4-1-flash-261017`、火山搜索模型 `glm-5-3-flash-260828`；三者均为火山方舟上的可用模型，允许彼此不同。推理保持模型默认（不注入 `thinking:{type:'disabled'}`）。
-- **硬纪律（用户指令，最高优先）：未获明确书面指令，不得调用阿里百炼任何模型**——包含估值、复盘、测试探针。估值链路已取消「阿里优先」硬编码，只跟随全局 `cfg.provider`（`lib/ai/valuation.js`，断言见 `scripts/test_valuation_cache_anchor.js`）。
-- **无配置时也默认火山**：`EMPTY_CONFIG` / 配置缺省或非法的 provider 一律兜底 `volc`（20261127c），避免配置文件损坏后被默认指向阿里端点。
-- **切回阿里的唯一方式**：用户在「AI 设置」把服务商下拉切到「通义千问」（模型与 Key 自动回填，`lib/ai/config.js` 的 `profiles` 分桶保留原值）；代码侧不设任何自动回落/自动优选阿里的路径。
-- **切换即锁定（20261127b）**：保存设置后，`callLLM` 入口强制校验两件事——服务商必须是当前生效服务商（`PROVIDER_MISMATCH`）、模型名必须是当前服务商的已知模型（`MODEL_MISMATCH`）。旧服务商的 Key/模型名只留在配置里供切回回填，**任何调用路径都用不了**；未知服务商不再静默回退阿里端点。火山搜索模型（`volcModel`）未显式填写时默认跟随 `modelWeb`，用户显式选择的搜索模型独立保留，允许与联网模型不同（20261127d）。
-- **模型 ID 必须带版本后缀**（火山方舟常规模型）：`doubao-seed-2-1-pro-260915`、`deepseek-v4-1-flash-economy-261017`、`kimi-k3-1-pro-261024`、`glm-5-3-flash-260828` 均为官方模型 ID；无后缀展示名 `doubao-seed-2-1-pro` 报 `NotFound`。
-- **成本口径**：该模型默认开推理，实测一句「什么是市盈率」completion 1337 token 中 reasoning 1287（≈92%），估值类长任务单次 1–1.5 万 token 输入 + 长输出，需控制实测次数。
+- **现行服务商：阿里百炼（通义千问，`provider='qwen'`、`searchMode='mcp'`）**。第129条用户原话：「保持百炼，检查还有没有其他地方绑定了火山，都改成阿里百炼。」「glm-5.4属于百炼」；模型由用户在 AI 设置里自主选择：当前联网模型 `qwen4-35b-a3b`、本地模型 `qwen4-35b-a3b`、备用模型 `glm-5.4`（均属阿里百炼）。推理保持模型默认（不注入 `thinking:{type:'disabled'}`）。
+- **旧硬纪律已被第129条覆盖**：2026-11-27「未获明确指令不得调用阿里百炼任何模型」现仅保存在第十二节历史记录中，不再作为现行口径；活跃绑定统一走阿里百炼（provider=qwen）。估值链路仍跟随全局 `cfg.provider`，不越权切换服务商（`lib/ai/valuation.js`）。
+- **无配置时默认百炼**：`EMPTY_CONFIG` / 配置缺省或非法的 provider 一律兜底 `qwen`（第129条，取代 20261127c 的 `volc` 兜底）；`searchMode` 空配置默认仍为 `builtin`，已有配置里的 provider 优先。
+- **休眠火山通道保留**：`PROVIDERS.volc`、`profiles.volc`、`volcApiKey`/`volcModel`、`searchMode='volc'` 与相关前端折叠框仅作可选休眠通道保留，不得作为默认、兜底或活跃硬闸被自动激活；切换服务商仍通过「AI 设置」并保留各桶原值。
+- **切换即锁定（20261127b）**：保存设置后，`callLLM` 入口强制校验两件事——服务商必须是当前生效服务商（`PROVIDER_MISMATCH`）、模型名必须是当前服务商的已知模型（`MODEL_MISMATCH`）。旧服务商的 Key/模型名只留在配置里供切回回填，**任何调用路径都用不了**；未知服务商不再静默回退端点。休眠火山搜索模型（`volcModel`）仍保留原有兼容逻辑。
+- **休眠火山通道模型 ID 规则（历史说明）**：火山方舟常规模型 ID 必须带版本后缀，如 `doubao-seed-2-1-pro-260915`、`deepseek-v4-1-flash-economy-261017`、`kimi-k3-1-pro-261024`、`glm-5-3-flash-260828`；无后缀展示名 `doubao-seed-2-1-pro` 报 `NotFound`。当前主用百炼模型以 `data/ai_config.json` 与百炼控制台为准。
+- **成本口径（历史火山实测）**：此前火山模型实测一句「什么是市盈率」completion 1337 token 中 reasoning 1287（≈92%），估值类长任务单次 1–1.5 万 token 输入 + 长输出；该记录仅用于成本提醒，不改变当前百炼主用口径。
 
 ## 一、为什么要有这份规范
 
@@ -131,7 +131,7 @@
 
 ## 十、接线范围（当前：2 处接线，20 处登记）
 
-**2026-11-26b 用户裁决**：`decision-model` 路线作废（TypeSafe System One 协议、不生成文本，详见第十一节），两处复盘改为按 local-first 取 `modelLocal`：`lib/stockReview.js`、`lib/reviewLlm.js` 均用 `pickModelFor(cfg, 'local')` 且 `webSearch:false`；`WIRED_TASKS=['stock_review','daily_review']`，其余 6 个本地任务的本地分支本就用 local，`'web'` 只在「本地数据不可用」降级分支出现，无需改动。2026-11-27 全局服务商切火山后，接线口径不变：模型名跟随当前 `cfg.provider`，新生成内容只走当前服务商，旧历史记录不修改。
+**2026-11-26b 用户裁决**：`decision-model` 路线作废（TypeSafe System One 协议、不生成文本，详见第十一节），两处复盘改为按 local-first 取 `modelLocal`：`lib/stockReview.js`、`lib/reviewLlm.js` 均用 `pickModelFor(cfg, 'local')` 且 `webSearch:false`；`WIRED_TASKS=['stock_review','daily_review']`，其余 6 个本地任务的本地分支本就用 local，`'web'` 只在「本地数据不可用」降级分支出现，无需改动。2026-11-27 全局服务商切火山后，接线口径不变：模型名跟随当前 `cfg.provider`，新生成内容只走当前服务商，旧历史记录不修改。（2026-12-23 第129条更新：现行服务商已统一为阿里百炼 `qwen`，旧「全局切火山」口径已被覆盖；接线跟随 `cfg.provider` 的原则不变。）
 
 历史列出的两项不一致，当前口径如下：
 
@@ -165,7 +165,8 @@
 - **20261126b**：服务商分桶（`profiles`）落地并新增火山方舟；复盘两处按 local-first 重新接线 `modelLocal`；估值取消「阿里优先」固定桶；火山搜索超时 120s、`mergeIntoUser` 与输出护栏落地。
 - **20261126c**：估值链路超时放宽至 300s（豆包长输出实测）。
 - **20261126d**：估值缓存窗口 120 天；新增 `frozen` 冻结复用与财报期锚点门控；用户明确「旧阿里结论只读沿用、不重新生成」。
-- **20261126e~h**：切换即锁定（`PROVIDER_MISMATCH` / `MODEL_MISMATCH`）、空配置默认火山、吞错清单重扫、版本 `20261126h` 收口。
-- **20261127（用户硬纪律）**：未获明确指令不得调用阿里百炼任何模型；估值改跟随全局 `cfg.provider`，失败如实报错，不再静默跨服务商回落。
-- **20261127c**：空配置 / 非法 provider 一律兜底 `volc`，避免配置损坏时默认指向阿里端点。
+- **20261126e~h**：切换即锁定（`PROVIDER_MISMATCH` / `MODEL_MISMATCH`）、空配置默认火山（历史口径，已被第129条覆盖）、吞错清单重扫、版本 `20261126h` 收口。
+- **20261127（用户硬纪律）**：未获明确指令不得调用阿里百炼任何模型（历史口径，已由 20261223 第129条覆盖：活跃绑定统一走阿里百炼）；估值改跟随全局 `cfg.provider`，失败如实报错，不再静默跨服务商回落。
+- **20261127c**：空配置 / 非法 provider 一律兜底 `volc`（历史口径，已由第129条覆盖：现兜底 `qwen`），避免配置损坏时默认指向阿里端点。
 - **20261127d（本轮）**：清理界面与注释中的旧服务商/旧模型文案；明确旧历史记录与缓存不修改、切换后新生成内容只走当前服务商；搜索模型允许由用户自主选择、不再强制等于联网模型。
+- **20261223（第129条）**：用户原话「保持百炼，检查还有没有其他地方绑定了火山，都改成阿里百炼」「glm-5.4属于百炼」；活跃绑定统一为阿里百炼（provider=qwen）；空配置/非法 provider 兜底改 `qwen`；r95、技术面总结、行业景气度硬闸改 qwen；前端默认与文案改为主用阿里百炼；休眠火山通道（`PROVIDERS.volc`、`searchMode='volc'`、`volcApiKey`/`volcModel`、火山 Key 折叠框）保留作可选通道。

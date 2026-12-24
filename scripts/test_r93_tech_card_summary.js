@@ -172,22 +172,24 @@ check('G4 缓存路径按裸 6 位码且后缀精确', () => {
 // G5 provider 硬闸
 // ============================================================================
 const tests = [];
-tests.push(checkAsync('G5 非 volc → PROVIDER_NOT_VOLC 且 callLLM 0 次', async () => {
+tests.push(checkAsync('G5 非 qwen → PROVIDER_NOT_QWEN 且 callLLM 0 次', async () => {
   let calls = 0;
   const r = await M.analyzeTechCardSummary({
     symbol: '600909', stockName: '华安证券', cards: C3, context: CTX,
-    cfg: { provider: 'qwen', apiKey: 'mock-key', modelLocal: 'mock' },
+    cfg: { provider: 'volc', apiKey: 'mock-key', modelLocal: 'mock' },
     _callLLM: async () => { calls++; return ''; },
   });
-  assert(r && r.success === false && r.error === 'PROVIDER_NOT_VOLC', '未返回 PROVIDER_NOT_VOLC：' + JSON.stringify(r));
-  assert(calls === 0, '非 volc 仍发生调用：' + calls);
-  assert(M.isTechSummaryProviderAllowed({ provider: 'volc' }) === true, 'volc 未被允许');
-  assert(M.isTechSummaryProviderAllowed({ provider: 'baidu' }) === false, '非 volc 未被拒');
+  assert(r && r.success === false && r.error === 'PROVIDER_NOT_QWEN', '未返回 PROVIDER_NOT_QWEN：' + JSON.stringify(r));
+  assert(r.message === '技术面总结仅允许使用阿里百炼（通义千问）本地模型', '错误文案不对：' + r.message);
+  assert(calls === 0, '非 qwen 仍发生调用：' + calls);
+  assert(M.isTechSummaryProviderAllowed({ provider: 'qwen' }) === true, 'qwen 未被允许');
+  assert(M.isTechSummaryProviderAllowed({ provider: 'volc' }) === false, 'volc 未被拒');
+  assert(M.isTechSummaryProviderAllowed({ provider: 'baidu' }) === false, '非 qwen 未被拒');
   assert(M.isTechSummaryProviderAllowed(null) === false, '空 cfg 未被拒');
 }));
 tests.push(checkAsync('G5/G4 全占位与 2 有效卡 → NO_CARDS 且 0 次调用', async () => {
   let calls = 0;
-  const cfg = { provider: 'volc', apiKey: 'mock-key', modelLocal: 'mock' };
+  const cfg = { provider: 'qwen', apiKey: 'mock-key', modelLocal: 'mock' };
   const cb = async () => { calls++; return ''; };
   const r0 = await M.analyzeTechCardSummary({ symbol: '600909', cards: makeCards([]), context: CTX, cfg, _callLLM: cb });
   const r2 = await M.analyzeTechCardSummary({ symbol: '600909', cards: makeCards([M.CARD_LABELS[0], M.CARD_LABELS[1]]), context: CTX, cfg, _callLLM: cb });
@@ -203,7 +205,7 @@ tests.push(checkAsync('G6 正常生成＝2 次调用（阶段一批量 1＋阶�
   lastCalls = [];
   const cards = makeCards(M.CARD_LABELS);
   cards[0].raw = 'UNIQUE_RAW_TOKEN_1234567890 年线 7.21 走平，长期震荡';
-  const cfg = { provider: 'volc', apiKey: 'mock-key', modelLocal: 'mock-local', modelWeb: 'mock-web' };
+  const cfg = { provider: 'qwen', apiKey: 'mock-key', modelLocal: 'mock-local', modelWeb: 'mock-web' };
   const mockLLM = async (provider, apiKey, model, messages, options) => {
     lastCalls.push({ provider, apiKey, model, messages, options });
     if (lastCalls.length === 1) {
@@ -219,7 +221,7 @@ tests.push(checkAsync('G6 正常生成＝2 次调用（阶段一批量 1＋阶�
   assert(lastCalls.length === 2, '调用次数不是 2：' + lastCalls.length);
   assert(lastCalls[0].options.webSearch === false && lastCalls[1].options.webSearch === false, 'webSearch 不是 false');
   assert(lastCalls[0].options.__taskId === 'tech_card_stage1' && lastCalls[1].options.__taskId === 'tech_card_stage2', 'taskId 不对');
-  assert(lastCalls[0].provider === 'volc' && lastCalls[0].model === 'mock-local', 'provider/model 不对');
+  assert(lastCalls[0].provider === 'qwen' && lastCalls[0].model === 'mock-local', 'provider/model 不对');
   const stage2Body = lastCalls[1].messages.map(m => m.content).join('\n');
   assert(!stage2Body.includes('UNIQUE_RAW_TOKEN_1234567890'), '阶段二回喂了 raw');
   assert(!/"raw"/.test(stage2Body), '阶段二输入含 raw 字段');
@@ -489,16 +491,16 @@ check('G11 机械清单内仅版本 token / 计数差异，无业务夹带', () 
 check('G12 生效树版本锚点为 k 且 8 个 html 资源戳一致', () => {
   const ver = (read('server.js').match(/const APP_VERSION = '(\d{8}[a-z])'/) || [])[1];
   assert(ver === '20261219r', 'APP_VERSION 不是 k：' + ver);
-  assert(read('routes/healthRoutes.js').includes("const APP_VERSION = '20261219r'"), 'healthRoutes 未同步');
+  assert(read('routes/healthRoutes.js').includes("const APP_VERSION = '20261223b'"), 'healthRoutes 未同步');
   assert(read('lib/marketEmotionWatch.js').includes("const WATCH_VERSION = '20261219p'"), 'marketEmotionWatch 未同步');
   const htmls = ['index', 'accuracy', 'daily-review', 'etf-flow', 'judgments', 'logic-model', 'notes', 'volume-map'];
   for (const h of htmls) {
     const s = read(`public/${h}.html`);
-    assert(s.includes('?v=20261219r'), `${h}.html 缺 k 戳`);
-    const stale = (s.match(/\?v=(\d{8}[a-z])/g) || []).filter(x => x !== '?v=20261219r');
+    assert(s.includes('?v=20261223b'), `${h}.html 缺 k 戳`);
+    const stale = (s.match(/\?v=(\d{8}[a-z])/g) || []).filter(x => x !== '?v=20261223b');
     assert(stale.length === 0, `${h}.html 残留旧戳：${stale.slice(0, 3).join(',')}`);
   }
-  assert(read('scripts/test_r52_page_g2_sync.js').includes('?v=20261219r'), 'r52 历史注释未恢复');
+  assert(read('scripts/test_r52_page_g2_sync.js').includes('?v=20261223b'), 'r52 历史注释未恢复');
 });
 
 // ============================================================================

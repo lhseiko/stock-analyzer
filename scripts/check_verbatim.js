@@ -57,17 +57,18 @@ function parseRounds(file) {
     const body = blocks[i + 1] || '';
     const codeMatch = body.match(/```(?:text)?\r?\n([\s\S]*?)\r?\n```/);
     const anchors = [];
-    const anchorLines = body.match(/^-\s*锚点[^\n]*$/gm) || [];
+    const anchorLines = body.match(/^(?:[-*]\s*)?锚点[^\n]*$/gm) || [];
     for (const line of anchorLines) {
       const scope = /全文/.test(line) ? 'full' : 'body';
-      const h = line.match(/首10字=\s*`([^`]*)`/);
-      const t = line.match(/末10字=\s*`([^`]*)`/);
-      const L = line.match(/总字数=\s*\*{0,2}(\d+)\*{0,2}/);
+      const clean = line.replace(/`/g, '');
+      const h = clean.match(/首10字\s*=\s*(.*?)(?=\s*(?:[\/｜|;；]\s*)?(?:末10字|总字数|$))/);
+      const t = clean.match(/末10字\s*=\s*(.*?)(?=\s*(?:[\/｜|;；]\s*)?(?:总字数|首10字|$))/);
+      const L = clean.match(/总字数\s*=\s*\*{0,2}(\d+)\*{0,2}/);
       anchors.push({
         scope,
         hasScopeWord: /全文|正文/.test(line),
-        head: h ? h[1] : null,
-        tail: t ? t[1] : null,
+        head: h ? h[1].trim() : null,
+        tail: t ? t[1].trim() : null,
         len: L ? Number(L[1]) : null,
       });
     }
@@ -128,7 +129,7 @@ for (const r of rounds) {
   say(`\n## 第 ${r.n} 轮锚点重算`);
   say(`  正文口径：${m.body.len} 字 / 首10=${m.body.head} / 末10=${m.body.tail}`);
   say(`  全文口径：${m.full.len} 字 / 首10=${m.full.head} / 末10=${m.full.tail}`);
-  if (!r.anchors.length) { say('  ⚠ 未声明锚点（建议补 S4-a 三件套）'); continue; }
+  if (!r.anchors.length) { anchorFail++; say('  ✗ 未声明锚点（缺 S4-a 三件套，按失真计，不得假绿）'); continue; }
   for (const a of r.anchors) {
     const act = a.scope === 'full' ? m.full : m.body;
     const probs = [];
@@ -142,11 +143,12 @@ for (const r of rounds) {
 }
 
 // —— 2. 引用扫描 ——
-const REF_FILES = ['00-任务.md', '02-提案.md', '04-汇总.md', '07-最终方案.md', '11-拍板.md', '13-任务卡.md', 'progress.md', 'STATUS.md', 'ASK.md'];
+// 第131条 W4：引用清单补 05-汇总.md / 01-约束.md / 08-外审包.md / 12-外审回复.md；04-汇总.md 已废弃（不再扫描；历史文件只读）
+const REF_FILES = ['00-任务.md', '01-约束.md', '02-提案.md', '05-汇总.md', '07-最终方案.md', '08-外审包.md', '11-拍板.md', '12-外审回复.md', '13-任务卡.md', 'progress.md', 'STATUS.md', 'ASK.md'];
 function listRefFiles() {
   const out = [];
   for (const f of fs.readdirSync(dir)) {
-    if (REF_FILES.includes(f) || /^03-评审-.+\.md$/.test(f) || /^interject-\d+\.md$/.test(f)) out.push(path.join(dir, f));
+    if (REF_FILES.includes(f) || /^03-评审-.+\.md$/.test(f) || /^14-验收-.+\.md$/.test(f) || /^interject-\d+\.md$/.test(f)) out.push(path.join(dir, f));
   }
   const wake = path.join(DIALOGUE, 'WAKE.md');
   if (fs.existsSync(wake)) out.push(wake);

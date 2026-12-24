@@ -45,3 +45,6 @@ miaoxiang/mx_finance_data/
 # 多 AI 协商交流区（ai-consensus 技能落盘：用户原话、评审意见、外审包）
 # 公开仓库，且内含用户原话与代码证据片段，按 .trae/ 同口径不入库
 dialogue/
+
+# 施工前备份目录（旧版 SKILL / PROTOCOL 快照，仅本地留档，不入库）
+docs/ai-consensus/.bak-*/

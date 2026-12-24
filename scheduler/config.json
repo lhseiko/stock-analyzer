@@ -1,0 +1,35 @@
+{
+  "owner": "wake-scheduler",
+  "enabledAfter": null,
+  "p2OnlyKey": null,
+  "WAKE_DISPATCH_TIMEOUT_MIN": 10,
+  "WAKE_CLAIM_TTL_MIN": 30,
+  "perAgentDailyLimit": 30,
+  "globalDailyLimit": 80,
+  "consecutiveFailureLimit": 5,
+  "maxConcurrentDispatch": 1,
+  "pollIntervalSec": 60,
+  "schedulerLockStaleSec": 600,
+  "wakeLockStaleSec": 60,
+  "heartbeatMissedPeriods": 3,
+  "agents": {
+    "豆包": {
+      "adapter": "doubao"
+    },
+    "Trae": {
+      "adapter": null
+    },
+    "WorkBuddy": {
+      "adapter": null
+    },
+    "dsh": {
+      "adapter": null
+    }
+  },
+  "adapters": {
+    "doubao": {
+      "kind": "doubao-cli",
+      "version": "2.41.1"
+    }
+  }
+}

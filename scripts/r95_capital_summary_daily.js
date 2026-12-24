@@ -240,9 +240,9 @@ async function main(now = new Date(), depsInput = {}) {
   // ④ provider 运行时硬校验（不只看测试配置）
   let cfg = null;
   try { cfg = deps.loadConfig(); } catch (_) { cfg = null; }
-  if (!cfg || cfg.provider !== 'volc') {
-    logBoth(`[fail] provider-not-volc date=${today} provider=${(cfg && cfg.provider) || 'none'}`);
-    return { exitCode: 1, today, reason: 'provider-not-volc', results: {} };
+  if (!cfg || cfg.provider !== 'qwen') {
+    logBoth(`[fail] provider-not-qwen date=${today} provider=${(cfg && cfg.provider) || 'none'}`);
+    return { exitCode: 1, today, reason: 'provider-not-qwen', results: {} };
   }
 
   // ⑤ 单实例锁

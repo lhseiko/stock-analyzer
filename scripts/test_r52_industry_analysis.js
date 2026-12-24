@@ -85,7 +85,7 @@ const GOOD_EV = { title: '好证据', url: 'https://a.com/ok', date: '2026-12-01
     ok(out.cached === true && out.analysis.tier === 'up', '命中直接返回缓存结论');
   }
 
-  console.log('\n[用例6 M6：失败不重试 / 禁止阿里百炼 / 无 Key 降级]');
+  console.log('\n[用例6 M6：失败不重试 / 允许阿里百炼 / 无 Key 降级]');
   {
     let n2 = 0;
     const o2 = await A.getIndustryAnalysis('化学制品', {
@@ -101,7 +101,7 @@ const GOOD_EV = { title: '好证据', url: 'https://a.com/ok', date: '2026-12-01
       date: '20261211', dir: TMP,
       deps: { cacheHit: () => null, loadConfig: () => ({ provider: 'qwen', apiKey: 'k', modelWeb: 'qwen-max' }), callLLM: () => { n3 += 1; return '{}'; } },
     });
-    ok(n3 === 0 && o3.reason === 'PROVIDER_BLOCKED', 'provider=qwen（阿里百炼）→ 不调用、记 unknown（长期偏好）');
+    ok(n3 === 1 && o3.ok === true && o3.reason !== 'PROVIDER_BLOCKED', 'provider=qwen（阿里百炼）→ 正常放行、调用1次（实测 ' + n3 + ' 次）');
 
     let n4 = 0;
     const o4 = await A.getIndustryAnalysis('化学制品', {

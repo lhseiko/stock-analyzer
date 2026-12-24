@@ -85,7 +85,7 @@ router.post('/api/ai/config', (req, res) => {
       provider, apiKey, model, modelWeb, modelLocal, modelBackup, useCustomProtocol, searchMode,
       volcApiKey, volcModel, baiduApiKey,
     } = req.body || {};
-    const cfg = saveConfig({
+    const saved = saveConfig({
       provider,
       apiKey,
       model,
@@ -98,14 +98,17 @@ router.post('/api/ai/config', (req, res) => {
       volcModel,
       baiduApiKey,
     });
+    const cfg = saved && saved.config ? saved.config : saved;
+    const warnings = [];
     // 20261126b：不兼容组合提示（只提示、不改行为）。
     // 阿里 MCP 复用主 Key，而主 Key 随服务商变化：非 qwen 服务商拿不到百炼 Key，
     // 该通道会因缺 Key 降级为纯推理（不会真去 401 打阿里）。
-    const warnings = [];
     if (cfg.searchMode === 'mcp' && cfg.provider !== 'qwen') {
       const label = (cfg.profiles && cfg.profiles[cfg.provider] && cfg.profiles[cfg.provider].label) || cfg.provider;
       warnings.push(`搜索方式「阿里百炼 MCP」只认百炼 Key，当前服务商是「${label}」，该通道会降级为纯推理；要用阿里搜索请把服务商切回通义千问，或把搜索方式改成火山/百度`);
     }
+    // 第130条 S4：配置隔离/审计 warning 合并进响应顶层 warnings（仅警告码与字段名，无密钥/配置原文）
+    if (saved && Array.isArray(saved.warnings)) warnings.push(...saved.warnings);
     res.json({ success: true, config: cfg, warnings });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -430,7 +433,7 @@ router.get('/api/ai/capital-card-summary/:symbol', (req, res) => {
 });
 
 // [20261217a 第93条] 技术面页「技术面总结」：两阶段（12 卡逐卡解读 → 一段整页总结）。
-// POST 仅在用户点「生成/重新生成」时调用；GET 只读缓存，不耗额度。provider 硬闸在 analyze 内（仅 volc）。
+// POST 仅在用户点「生成/重新生成」时调用；GET 只读缓存，不耗额度。provider 硬闸在 analyze 内（仅 qwen / 阿里百炼）。
 const {
   analyzeTechCardSummary,
   TECH_CARD_SUMMARY_VERSION,

@@ -70,8 +70,10 @@ ok(boxStart > -1 && boxEnd > boxStart, '#aiVolcFields 容器仍存在且可解�
 ok(volcBoxBody.includes('class="hidden"'), '#aiVolcFields 仍带 hidden 类（按需展开）', '');
 ok(volcBoxBody.includes('aiVolcApiKey'), '#aiVolcFields 内含火山 Key（已退回折叠区）', '');
 ok(!volcBoxBody.includes('aiVolcModel'), '#aiVolcFields 不再含独立火山模型输入框（已合并到 #aiModelWeb）', '');
-ok(HTML.includes('🌐 联网模型（modelWeb｜火山联网搜索共用）'), '单框 label 已注明与火山联网搜索共用', '');
-ok(HTML.includes('火山联网搜索也使用此模型'), '单框 placeholder 说明搜索共用', '');
+ok(HTML.includes('🌐 联网模型（modelWeb｜当前服务商联网 / 搜索共用）'), '单框 label 已改为当前服务商通用说明（第129条）', '');
+ok(HTML.includes('若选择火山休眠搜索通道，该通道也使用此联网模型'), '单框 placeholder 说明仅火山休眠通道共用', '');
+ok(HTML.includes('当前主用 <b>阿里百炼（通义千问 / DashScope）</b>'), '当前主用文案为阿里百炼（第129条）', '');
+ok(volcBoxBody.includes('可选休眠通道'), '#aiVolcFields 标明为可选休眠通道（第129条）', '');
 
 // ── 4. placeholder：当前文案口径（20261127e，单框合并）─────────────────
 ok(/id="aiApiKey"[^>]*placeholder="[^"]*粘贴你的 API Key/.test(HTML), 'API Key placeholder 保留原型文案', '');
@@ -88,8 +90,9 @@ eq('app.js 中 getElementById(aiModelBackup) 恰好 2 处（回填 + 保存）',
 ok(APP.includes('const volcModel = modelWeb;'), '保存时 volcModel 与 modelWeb 同源（单框统一）', '');
 eq('app.js 中 getElementById(aiVolcFields) 仍为 1 处', count(APP, "getElementById('aiVolcFields')"), 1);
 ok(APP.includes("volcBox.classList.toggle('hidden', mode !== 'volc')"), 'syncSearchModeFields 仍按 volc 模式控制模型容器', '');
-ok(/body: JSON.stringify\(\{[\s\S]{0,220}volcApiKey/.test(APP), 'POST body 仍携带 volcApiKey 字段', '');
+ok(/searchMode,\s*volcApiKey,\s*baiduApiKey/.test(APP) && APP.includes('if (provider === \'volc\') payload.volcModel = volcModel;') && /body: JSON\.stringify\(payload\)/.test(APP), '第130条 S4：POST payload 仍携带 volcApiKey，仅 volc 发送 volcModel', '');
 ok(ROUTES.includes('volcApiKey') && ROUTES.includes('volcModel'), 'aiRoutes.js 仍接收 volcApiKey / volcModel', '');
+ok(ROUTES.includes('saved.warnings') && ROUTES.includes('warnings }'), '第130条 S4：配置路由合并 saved.warnings 到响应顶层', '');
 ok(CONFIG.includes('volcApiKey: keep(cfg.volcApiKey, cur.volcApiKey)'), 'config.js 仍按「传空保留原值」落盘火山 Key', '');
 ok(CONFIG.includes('hasVolcKey: !!c.volcApiKey'), 'config.js 仍只回显 hasVolcKey 布尔、不回显明文', '');
 ok(CONFIG.includes("volcApiKey: c.volcApiKey || ''"), 'config.js 的 loadConfig 仍读取 volcApiKey（重启后保持）', '');
@@ -113,13 +116,13 @@ for (const f of htmlFiles) {
   stampCount += all.length;
   staleCount += all.filter((v) => v !== '?v=' + ver).length;
 }
-// [第104条] public/ 新增 health-alerts.html（2 处 ?v=：style.css + healthAlertsPage.js），8→9 / 60→62
-eq('9 个 HTML 均带版本戳文件数', htmlFiles.length, 9);
+// [第130条] 新增 public/volume-map.html 等后现场 10 个 HTML / 64 处 ?v=（不删页面凑数）
+eq('10 个 HTML 均带版本戳文件数', htmlFiles.length, 10);
 // [任务卡 #015] 删除 emotionSummary.js 脚本引入，全站 ?v= 从 58 → 57 处
 // [第34条 个股决策试点] index.html 新增 stockDecisionRules.js / newStockDecision.js 两个脚本，57 → 59 处
 // [第47条 S3] index.html 新增 stockDecisionG2.js（G2 独立模块，G1 不退役），59 → 60 处
 // [第104条] health-alerts.html 新增 2 处 ?v=，60 → 62 处
-eq('全站 ?v= 戳共 62 处', stampCount, 62);
+eq('全站 ?v= 戳共 64 处', stampCount, 64);
 eq('旧版本戳残留 0 处', staleCount, 0);
 
 // ── 8. 隔离边界：联网方式下拉与后端通道未被触碰 ───────────────────────

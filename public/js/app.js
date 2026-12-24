@@ -4640,7 +4640,7 @@ const App = {
       if (inFlight) { btn.disabled = true; btn.textContent = '生成中…'; }
       else if (!settled || valid < 3) { btn.disabled = true; btn.textContent = '生成技术面总结'; }
       else { btn.disabled = false; btn.textContent = hasOverall ? '重新生成' : (st.status === 'fail' ? '重试' : '生成技术面总结'); }
-      btn.title = !settled ? '价格行为卡加载中' : (valid < 3 ? '有效卡片不足 3 张' : '点击后调用火山本地模型两阶段生成');
+      btn.title = !settled ? '价格行为卡加载中' : (valid < 3 ? '有效卡片不足 3 张' : '点击后调用阿里百炼本地模型两阶段生成');
       btn.onclick = () => this._triggerTechCardSummary();
     }
 
@@ -6417,7 +6417,7 @@ const App = {
       this.aiConfig = await r.json();
     } catch {
       this.aiConfig = {
-        provider: 'volc', hasKey: false, modelWeb: '', modelLocal: '', modelBackup: '',
+        provider: 'qwen', hasKey: false, modelWeb: '', modelLocal: '', modelBackup: '',
         searchMode: 'builtin', hasVolcKey: false, volcModel: '', hasBaiduKey: false,
         mcpQuota: null,
         useCustomProtocol: true,
@@ -6440,7 +6440,7 @@ const App = {
   // 后端配置按 profiles[provider] 分桶，切回阿里（qwen）只需把下拉拨回去，Key/模型自动回来。
   syncProviderFields() {
     const provEl = document.getElementById('aiProvider');
-    const provider = provEl ? provEl.value : 'volc';
+    const provider = provEl ? provEl.value : 'qwen';
     const cfg = this.aiConfig || {};
     const p = (cfg.profiles && cfg.profiles[provider]) || null;
     const webEl = document.getElementById('aiModelWeb');
@@ -6468,8 +6468,8 @@ const App = {
     // 20260917：打开前强制重新拉取服务端最新配置，避免 init 时 loadAIConfig() 未 await 完成
     // 导致 this.aiConfig 为 undefined/旧值，从而误显示「尚未配置 API Key」「内置联网搜索」。
     try { await this.loadAIConfig(); } catch {}
-    const cfg = this.aiConfig || { provider: 'volc', modelWeb: '', modelLocal: '', hasKey: false, useCustomProtocol: true };
-    document.getElementById('aiProvider').value = cfg.provider || 'volc';
+    const cfg = this.aiConfig || { provider: 'qwen', modelWeb: '', modelLocal: '', hasKey: false, useCustomProtocol: true };
+    document.getElementById('aiProvider').value = cfg.provider || 'qwen';
     // 20261126b：按当前服务商带出该家已存的模型名与 Key 状态（分桶后切家即可回填）
     this.syncProviderFields();
     const modeEl = document.getElementById('aiSearchMode');
@@ -6530,13 +6530,16 @@ const App = {
     statusEl.textContent = '保存中…';
     statusEl.className = 'ai-settings-status';
     try {
+      const payload = {
+        provider, apiKey, modelWeb, modelBackup, modelLocal, useCustomProtocol: true,
+        searchMode, volcApiKey, baiduApiKey,
+      };
+      // 20261223 第130条 S4：仅 provider==='volc' 才发送 volcModel=modelWeb，非 volc 不发，避免写脏休眠模型
+      if (provider === 'volc') payload.volcModel = volcModel;
       const r = await fetch('/api/ai/config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          provider, apiKey, modelWeb, modelBackup, modelLocal, useCustomProtocol: true,
-          searchMode, volcApiKey, volcModel, baiduApiKey,
-        }),
+        body: JSON.stringify(payload),
       });
       const j = await r.json();
       if (j.success) {

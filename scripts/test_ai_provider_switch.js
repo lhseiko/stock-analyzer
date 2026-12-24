@@ -73,9 +73,13 @@ const volcKeyOnly = migrateLegacyConfig({ provider: 'volc', searchMode: 'volc', 
 const flatKeyOnly = flattenProfile(volcKeyOnly);
 ok(flatKeyOnly.apiKey === 'ARK-ONLY-KEY', '火山桶无 Key 时复用 volcApiKey');
 
-// 非法 provider 回退（20261127c：兜底改火山，避免无配置时指向阿里端点）
+// 第129条（2026-12-23）：缺省/非法 provider 回落 qwen（阿里百炼），取代旧火山兜底口径
+const defaulted = migrateLegacyConfig({});
+ok(defaulted.provider === 'qwen', '缺省 provider 回落 qwen');
 const bad = migrateLegacyConfig({ provider: 'not-exist', profiles: {} });
-ok(bad.provider === 'volc', '非法 provider 回退 volc');
+ok(bad.provider === 'qwen', '非法 provider 回退 qwen');
+const pubEmpty = publicConfig({ provider: '', profiles: {} });
+ok(pubEmpty.provider === 'qwen', 'publicConfig 空 provider 兜底 qwen');
 
 // ── §5 publicConfig 不泄露明文 Key ─────────────────────
 section('§5 publicConfig 只回传 hasKey 摘要，不回传明文');
