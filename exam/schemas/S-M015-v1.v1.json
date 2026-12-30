@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaId": "S-M015-v1",
+  "schemaVersion": "v1",
+  "moduleId": "M015",
+  "promptId": "P-M015-v1",
+  "answerContractId": "AC-M015",
+  "answerContractVersion": "v1",
+  "rubricVersion": "rv-v17-1",
+  "inputType": "ai_answer",
+  "classification": "mixed",
+  "requiredSchema": {
+    "extRead": "string"
+  },
+  "localDeterministicFields": [
+    "heatScore",
+    "rank"
+  ],
+  "forbiddenFields": [
+    "heatScore",
+    "rank",
+    "本地热度排名",
+    "评分聚合字段",
+    "未列字段",
+    "参考答案字段"
+  ],
+  "allowAdditionalProperties": false,
+  "g8Rules": [],
+  "promptFamily": "ai_answer_family",
+  "jsonSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "extRead"
+    ],
+    "properties": {
+      "extRead": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1200
+      }
+    }
+  }
+}

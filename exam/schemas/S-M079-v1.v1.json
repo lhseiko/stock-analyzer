@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaId": "S-M079-v1",
+  "schemaVersion": "v1",
+  "moduleId": "M079",
+  "promptId": "P-M079-v1",
+  "answerContractId": "AC-M079",
+  "answerContractVersion": "v1",
+  "rubricVersion": "rv-v17-1",
+  "inputType": "ai_answer",
+  "classification": "full",
+  "requiredSchema": {
+    "industryAnalysis": "string",
+    "drivers": "array",
+    "sources": "array"
+  },
+  "localDeterministicFields": [
+    "industryIndexQuote",
+    "industryPE"
+  ],
+  "forbiddenFields": [
+    "industryIndexQuote",
+    "industryPE",
+    "行业指数本地数值",
+    "未列字段",
+    "参考答案字段"
+  ],
+  "allowAdditionalProperties": false,
+  "g8Rules": [],
+  "promptFamily": "ai_answer_family",
+  "jsonSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "industryAnalysis",
+      "drivers",
+      "sources"
+    ],
+    "properties": {
+      "industryAnalysis": {
+        "type": "string",
+        "minLength": 1
+      },
+      "drivers": {
+        "type": "array"
+      },
+      "sources": {
+        "type": "array"
+      }
+    }
+  }
+}

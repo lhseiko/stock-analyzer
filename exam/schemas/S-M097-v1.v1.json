@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaId": "S-M097-v1",
+  "schemaVersion": "v1",
+  "moduleId": "M097",
+  "promptId": "FEED-M097-v1",
+  "answerContractId": "AC-M097",
+  "answerContractVersion": "v1",
+  "rubricVersion": "rv-v17-1",
+  "inputType": "feed_raw",
+  "classification": "feed",
+  "requiredSchema": {
+    "claims": "array"
+  },
+  "localDeterministicFields": [
+    "rating",
+    "impactLevel"
+  ],
+  "forbiddenFields": [
+    "rating",
+    "impactLevel",
+    "本地判断字段",
+    "本地评级字段",
+    "未列字段",
+    "参考答案字段"
+  ],
+  "allowAdditionalProperties": false,
+  "g8Rules": [],
+  "promptFamily": "feed_raw_family",
+  "jsonSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "claims"
+    ],
+    "properties": {
+      "claims": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text",
+            "source",
+            "date"
+          ],
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "itemSchema": {
+    "itemFields": [
+      "text",
+      "source",
+      "date"
+    ]
+  },
+  "isAiAnswer": false
+}

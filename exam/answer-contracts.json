@@ -1,0 +1,1741 @@
+{
+  "version": "v17",
+  "contractVersion": "v1",
+  "rubricVersion": "rv-v17-1",
+  "rubricVersionSingle": true,
+  "note": "定性共享答卷键只由 questionFamily/promptFamily/内容与合同版本派生，questionFamily/promptFamily 不得含模块编号；字段归属以本表白名单为唯一口径；rubricVersion 统一 rv-v17-1。",
+  "questionFamilies": [
+    "open_analysis",
+    "closed_field_interpretation",
+    "external_raw_feed",
+    "macro_qualitative",
+    "industry_qualitative",
+    "single_stock_qualitative",
+    "periodic_qualitative"
+  ],
+  "promptFamilies": [
+    "ai_answer_family",
+    "feed_raw_family"
+  ],
+  "disallowedQuestionFamilyPatterns": [
+    "^M[0-9]{3}$",
+    "M[0-9]{3}"
+  ],
+  "questionKeyFields": [
+    "questionFamily",
+    "questionTextHash",
+    "promptFamily",
+    "promptVersion",
+    "promptTextHash",
+    "scope",
+    "period",
+    "materialHash",
+    "answerContractId",
+    "answerContractVersion",
+    "rubricVersion"
+  ],
+  "questionKeyExcludedFields": [
+    "moduleId",
+    "examId",
+    "routeId",
+    "slot",
+    "takerId",
+    "platformKey",
+    "displayName"
+  ],
+  "answerKeyFields": [
+    "questionKey",
+    "answerContractId",
+    "answerContractVersion",
+    "rubricVersion"
+  ],
+  "answerIdFormat": "ans_<answerKey前16位hex>",
+  "sharedObjectRequiredFields": [
+    "answerKey",
+    "questionKey",
+    "answerId",
+    "answerContractId",
+    "answerContractVersion",
+    "rubricVersion",
+    "attempts",
+    "activeAttemptId",
+    "answerRefs",
+    "moduleBindings",
+    "reviewPass"
+  ],
+  "attemptFields": [
+    "attemptId",
+    "state",
+    "createdAt",
+    "rawAnswerRef",
+    "formattedAnswerRef",
+    "review",
+    "reviewPass"
+  ],
+  "errors": {
+    "duplicate": "DUP_ANSWER_FETCH",
+    "projectionMissing": "PROJECTION_INVALID",
+    "contractMismatch": "ANSWER_KEY_CONTRACT_MISMATCH",
+    "fieldNotAllowed": "FIELD_NOT_ALLOWED"
+  },
+  "rubricVersionPerModule": {
+    "M004": "rv-v17-1",
+    "M008": "rv-v17-1",
+    "M010": "rv-v17-1",
+    "M023": "rv-v17-1",
+    "M036": "rv-v17-1",
+    "M037": "rv-v17-1",
+    "M038": "rv-v17-1",
+    "M039": "rv-v17-1",
+    "M046": "rv-v17-1",
+    "M052": "rv-v17-1",
+    "M064": "rv-v17-1",
+    "M065": "rv-v17-1",
+    "M079": "rv-v17-1",
+    "M080": "rv-v17-1",
+    "M083": "rv-v17-1",
+    "M099": "rv-v17-1",
+    "M104": "rv-v17-1",
+    "M006": "rv-v17-1",
+    "M015": "rv-v17-1",
+    "M124": "rv-v17-1",
+    "M014": "rv-v17-1",
+    "M016": "rv-v17-1",
+    "M097": "rv-v17-1",
+    "M112": "rv-v17-1"
+  },
+  "modules": {
+    "M004": {
+      "moduleId": "M004",
+      "answerContractId": "AC-M004",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M004-v1",
+      "schemaId": "S-M004-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "hotSummary",
+        "events",
+        "sources",
+        "asOf"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "marketRank",
+        "priceChangePct",
+        "turnoverRate"
+      ],
+      "forbiddenFields": [
+        "marketRank",
+        "priceChangePct",
+        "turnoverRate",
+        "本地排序字段",
+        "本地统计字段",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "hotSummary",
+        "events",
+        "sources",
+        "asOf"
+      ],
+      "projectionWhitelist": [
+        "hotSummary",
+        "events",
+        "sources",
+        "asOf"
+      ],
+      "classification": "full",
+      "inputType": "ai_answer"
+    },
+    "M008": {
+      "moduleId": "M008",
+      "answerContractId": "AC-M008",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M008-v1",
+      "schemaId": "S-M008-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "highlights",
+        "risks",
+        "sources",
+        "asOf"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "userNotes",
+        "localScore"
+      ],
+      "forbiddenFields": [
+        "userNotes",
+        "localScore",
+        "本地用户笔记",
+        "本地评分字段",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "highlights",
+        "risks",
+        "sources",
+        "asOf"
+      ],
+      "projectionWhitelist": [
+        "highlights",
+        "risks",
+        "sources",
+        "asOf"
+      ],
+      "classification": "full",
+      "inputType": "ai_answer"
+    },
+    "M010": {
+      "moduleId": "M010",
+      "answerContractId": "AC-M010",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M010-v1",
+      "schemaId": "S-M010-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "marketRead",
+        "fundFlow",
+        "sentiment",
+        "sources",
+        "asOf"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "indexQuote",
+        "turnover",
+        "fundFlowNumbers"
+      ],
+      "forbiddenFields": [
+        "indexQuote",
+        "turnover",
+        "fundFlowNumbers",
+        "本地行情数值字段",
+        "fundFlowNumbers 数值字段",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "marketRead",
+        "fundFlow",
+        "sentiment",
+        "sources",
+        "asOf"
+      ],
+      "projectionWhitelist": [
+        "marketRead",
+        "fundFlow",
+        "sentiment",
+        "sources",
+        "asOf"
+      ],
+      "classification": "full",
+      "inputType": "ai_answer"
+    },
+    "M023": {
+      "moduleId": "M023",
+      "answerContractId": "AC-M023",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M023-v1",
+      "schemaId": "S-M023-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "technicalSummary",
+        "levels",
+        "evidence",
+        "asOf"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "ma5",
+        "ma10",
+        "ma20",
+        "volumeRatio",
+        "macd"
+      ],
+      "forbiddenFields": [
+        "ma5",
+        "ma10",
+        "ma20",
+        "volumeRatio",
+        "macd",
+        "本地技术指标字段",
+        "均线数值字段",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "technicalSummary",
+        "levels",
+        "evidence",
+        "asOf"
+      ],
+      "projectionWhitelist": [
+        "technicalSummary",
+        "levels",
+        "evidence",
+        "asOf"
+      ],
+      "classification": "full",
+      "inputType": "ai_answer"
+    },
+    "M036": {
+      "moduleId": "M036",
+      "answerContractId": "AC-M036",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M036-v1",
+      "schemaId": "S-M036-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "allCardSummary",
+        "inputRefs",
+        "sources"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "currentPrice",
+        "_conclusions"
+      ],
+      "forbiddenFields": [
+        "currentPrice",
+        "_conclusions",
+        "其他外部卡",
+        "旧卡旧答案",
+        "未回填或过期前置",
+        "本地模型补写",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "allCardSummary",
+        "inputRefs",
+        "sources"
+      ],
+      "projectionWhitelist": [
+        "allCardSummary",
+        "inputRefs",
+        "sources"
+      ],
+      "classification": "full",
+      "inputType": "ai_answer"
+    },
+    "M037": {
+      "moduleId": "M037",
+      "answerContractId": "AC-M037",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M037-v1",
+      "schemaId": "S-M037-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "valuationConclusion",
+        "assumptions",
+        "sources"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "pe",
+        "pb",
+        "marketCap",
+        "valuationFormula"
+      ],
+      "forbiddenFields": [
+        "pe",
+        "pb",
+        "marketCap",
+        "valuationFormula",
+        "本地估值计算数值",
+        "估值公式字段",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "valuationConclusion",
+        "assumptions",
+        "sources"
+      ],
+      "projectionWhitelist": [
+        "valuationConclusion",
+        "assumptions",
+        "sources"
+      ],
+      "classification": "full",
+      "inputType": "ai_answer"
+    },
+    "M038": {
+      "moduleId": "M038",
+      "answerContractId": "AC-M038",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M038-v1",
+      "schemaId": "S-M038-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "earningsSummary",
+        "keyMetrics",
+        "period",
+        "sources"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "revenue",
+        "netProfit",
+        "eps",
+        "roe",
+        "reportPeriod"
+      ],
+      "forbiddenFields": [
+        "revenue",
+        "netProfit",
+        "eps",
+        "roe",
+        "reportPeriod",
+        "本地财报表数值",
+        "预测字段",
+        "keyMetrics 内数值",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "earningsSummary",
+        "keyMetrics",
+        "period",
+        "sources"
+      ],
+      "projectionWhitelist": [
+        "earningsSummary",
+        "keyMetrics",
+        "period",
+        "sources"
+      ],
+      "classification": "partial",
+      "inputType": "ai_answer"
+    },
+    "M039": {
+      "moduleId": "M039",
+      "answerContractId": "AC-M039",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M039-v1",
+      "schemaId": "S-M039-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "revenueCostTrend",
+        "evidence",
+        "period",
+        "sources"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "revenue",
+        "cost",
+        "eps"
+      ],
+      "forbiddenFields": [
+        "revenue",
+        "cost",
+        "eps",
+        "本地财务图表原始数值",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "revenueCostTrend",
+        "evidence",
+        "period",
+        "sources"
+      ],
+      "projectionWhitelist": [
+        "revenueCostTrend",
+        "evidence",
+        "period",
+        "sources"
+      ],
+      "classification": "full",
+      "inputType": "ai_answer"
+    },
+    "M046": {
+      "moduleId": "M046",
+      "answerContractId": "AC-M046",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M046-v1",
+      "schemaId": "S-M046-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "cashFlowAnalysis",
+        "evidence",
+        "period",
+        "sources"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "operatingCashFlow",
+        "capex",
+        "freeCashFlow"
+      ],
+      "forbiddenFields": [
+        "operatingCashFlow",
+        "capex",
+        "freeCashFlow",
+        "本地财务图表原始数值",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "cashFlowAnalysis",
+        "evidence",
+        "period",
+        "sources"
+      ],
+      "projectionWhitelist": [
+        "cashFlowAnalysis",
+        "evidence",
+        "period",
+        "sources"
+      ],
+      "classification": "full",
+      "inputType": "ai_answer"
+    },
+    "M052": {
+      "moduleId": "M052",
+      "answerContractId": "AC-M052",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M052-v1",
+      "schemaId": "S-M052-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "expenseAnalysis",
+        "evidence",
+        "period",
+        "sources"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "sellingExpense",
+        "adminExpense",
+        "rdExpense",
+        "financeExpense"
+      ],
+      "forbiddenFields": [
+        "sellingExpense",
+        "adminExpense",
+        "rdExpense",
+        "financeExpense",
+        "本地财务图表原始数值",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "expenseAnalysis",
+        "evidence",
+        "period",
+        "sources"
+      ],
+      "projectionWhitelist": [
+        "expenseAnalysis",
+        "evidence",
+        "period",
+        "sources"
+      ],
+      "classification": "full",
+      "inputType": "ai_answer"
+    },
+    "M064": {
+      "moduleId": "M064",
+      "answerContractId": "AC-M064",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M064-v1",
+      "schemaId": "S-M064-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "researchSummary",
+        "valuationView",
+        "sources",
+        "asOf"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "researchReportList",
+        "ratingRaw"
+      ],
+      "forbiddenFields": [
+        "researchReportList",
+        "ratingRaw",
+        "本地研报列表字段",
+        "评级原文完整性字段",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "researchSummary",
+        "valuationView",
+        "sources",
+        "asOf"
+      ],
+      "projectionWhitelist": [
+        "researchSummary",
+        "valuationView",
+        "sources",
+        "asOf"
+      ],
+      "classification": "full",
+      "inputType": "ai_answer"
+    },
+    "M065": {
+      "moduleId": "M065",
+      "answerContractId": "AC-M065",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M065-v1",
+      "schemaId": "S-M065-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "announcementSummary",
+        "events",
+        "sources",
+        "asOf"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "announcementList",
+        "announcementDate"
+      ],
+      "forbiddenFields": [
+        "announcementList",
+        "announcementDate",
+        "公告原文完整性字段",
+        "本地筛选标记",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "announcementSummary",
+        "events",
+        "sources",
+        "asOf"
+      ],
+      "projectionWhitelist": [
+        "announcementSummary",
+        "events",
+        "sources",
+        "asOf"
+      ],
+      "classification": "full",
+      "inputType": "ai_answer"
+    },
+    "M079": {
+      "moduleId": "M079",
+      "answerContractId": "AC-M079",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M079-v1",
+      "schemaId": "S-M079-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "industryAnalysis",
+        "drivers",
+        "sources"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "industryIndexQuote",
+        "industryPE"
+      ],
+      "forbiddenFields": [
+        "industryIndexQuote",
+        "industryPE",
+        "行业指数本地数值",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "industryAnalysis",
+        "drivers",
+        "sources"
+      ],
+      "projectionWhitelist": [
+        "industryAnalysis",
+        "drivers",
+        "sources"
+      ],
+      "classification": "full",
+      "inputType": "ai_answer"
+    },
+    "M080": {
+      "moduleId": "M080",
+      "answerContractId": "AC-M080",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M080-v1",
+      "schemaId": "S-M080-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "prosperityJudgement",
+        "evidence",
+        "sources"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "prosperityIndex",
+        "industryRevenue"
+      ],
+      "forbiddenFields": [
+        "prosperityIndex",
+        "industryRevenue",
+        "本地景气指标数值",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "prosperityJudgement",
+        "evidence",
+        "sources"
+      ],
+      "projectionWhitelist": [
+        "prosperityJudgement",
+        "evidence",
+        "sources"
+      ],
+      "classification": "full",
+      "inputType": "ai_answer"
+    },
+    "M083": {
+      "moduleId": "M083",
+      "answerContractId": "AC-M083",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M083-v1",
+      "schemaId": "S-M083-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "volumeSummary",
+        "evidence",
+        "asOf"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "volume",
+        "amount",
+        "turnoverRate",
+        "volumeRatio"
+      ],
+      "forbiddenFields": [
+        "volume",
+        "amount",
+        "turnoverRate",
+        "volumeRatio",
+        "量能引擎 11 卡本地数值",
+        "量能红线字段",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "volumeSummary",
+        "evidence",
+        "asOf"
+      ],
+      "projectionWhitelist": [
+        "volumeSummary",
+        "evidence",
+        "asOf"
+      ],
+      "classification": "full",
+      "inputType": "ai_answer"
+    },
+    "M099": {
+      "moduleId": "M099",
+      "answerContractId": "AC-M099",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M099-v1",
+      "schemaId": "S-M099-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "whatHappened",
+        "why",
+        "whatNext",
+        "sources",
+        "asOf"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume",
+        "amount",
+        "turnoverRate",
+        "pctChange"
+      ],
+      "forbiddenFields": [
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume",
+        "amount",
+        "turnoverRate",
+        "pctChange",
+        "本地行情数值",
+        "价格成交数值",
+        "旧本地复盘",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "whatHappened",
+        "why",
+        "whatNext",
+        "sources",
+        "asOf"
+      ],
+      "projectionWhitelist": [
+        "whatHappened",
+        "why",
+        "whatNext",
+        "sources",
+        "asOf"
+      ],
+      "classification": "full",
+      "inputType": "ai_answer"
+    },
+    "M104": {
+      "moduleId": "M104",
+      "answerContractId": "AC-M104",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M104-v1",
+      "schemaId": "S-M104-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "marketSummary",
+        "drivers",
+        "sources",
+        "asOf"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "indexOpen",
+        "indexHigh",
+        "indexLow",
+        "indexClose",
+        "indexVolume",
+        "indexPctChange"
+      ],
+      "forbiddenFields": [
+        "indexOpen",
+        "indexHigh",
+        "indexLow",
+        "indexClose",
+        "indexVolume",
+        "indexPctChange",
+        "本地指数行情数值",
+        "旧本地复盘",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "marketSummary",
+        "drivers",
+        "sources",
+        "asOf"
+      ],
+      "projectionWhitelist": [
+        "marketSummary",
+        "drivers",
+        "sources",
+        "asOf"
+      ],
+      "classification": "full",
+      "inputType": "ai_answer"
+    },
+    "M006": {
+      "moduleId": "M006",
+      "answerContractId": "AC-M006",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M006-v1",
+      "schemaId": "S-M006-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "extRead"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "sameDayJudgment",
+        "score",
+        "rank"
+      ],
+      "forbiddenFields": [
+        "sameDayJudgment",
+        "score",
+        "rank",
+        "本地打分字段",
+        "本地排名字段",
+        "本地判断字段",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "extRead"
+      ],
+      "projectionWhitelist": [
+        "extRead"
+      ],
+      "classification": "mixed",
+      "inputType": "ai_answer"
+    },
+    "M015": {
+      "moduleId": "M015",
+      "answerContractId": "AC-M015",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M015-v1",
+      "schemaId": "S-M015-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "extRead"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "heatScore",
+        "rank"
+      ],
+      "forbiddenFields": [
+        "heatScore",
+        "rank",
+        "本地热度排名",
+        "评分聚合字段",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "extRead"
+      ],
+      "projectionWhitelist": [
+        "extRead"
+      ],
+      "classification": "mixed",
+      "inputType": "ai_answer"
+    },
+    "M124": {
+      "moduleId": "M124",
+      "answerContractId": "AC-M124",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "P-M124-v1",
+      "schemaId": "S-M124-v1",
+      "promptFamily": "ai_answer_family",
+      "questionFamily": "open_analysis",
+      "requiredFields": [
+        "extHighlights",
+        "extRisks",
+        "sources"
+      ],
+      "optionalEmptyArrays": [
+        "extHighlights",
+        "extRisks",
+        "sources"
+      ],
+      "localDeterministicFields": [
+        "userNotes",
+        "localScore"
+      ],
+      "forbiddenFields": [
+        "userNotes",
+        "localScore",
+        "本地用户自记字段",
+        "本地评分",
+        "整卡本地评分",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "extHighlights",
+        "extRisks",
+        "sources"
+      ],
+      "projectionWhitelist": [
+        "extHighlights",
+        "extRisks",
+        "sources"
+      ],
+      "classification": "mixed",
+      "inputType": "ai_answer"
+    },
+    "M014": {
+      "moduleId": "M014",
+      "answerContractId": "AC-M014",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "FEED-M014-v1",
+      "schemaId": "S-M014-v1",
+      "promptFamily": "feed_raw_family",
+      "questionFamily": "external_raw_feed",
+      "requiredFields": [
+        "items"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "filter",
+        "tags",
+        "rank"
+      ],
+      "forbiddenFields": [
+        "filter",
+        "tags",
+        "rank",
+        "本地筛选结果",
+        "本地标签",
+        "本地排序结果",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "items"
+      ],
+      "projectionWhitelist": [
+        "items"
+      ],
+      "classification": "feed",
+      "inputType": "feed_raw"
+    },
+    "M016": {
+      "moduleId": "M016",
+      "answerContractId": "AC-M016",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "FEED-M016-v1",
+      "schemaId": "S-M016-v1",
+      "promptFamily": "feed_raw_family",
+      "questionFamily": "external_raw_feed",
+      "requiredFields": [
+        "events"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "impactLevel",
+        "localFilter"
+      ],
+      "forbiddenFields": [
+        "impactLevel",
+        "localFilter",
+        "本地等级判断",
+        "本地影响判断字段",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "events"
+      ],
+      "projectionWhitelist": [
+        "events"
+      ],
+      "classification": "feed",
+      "inputType": "feed_raw"
+    },
+    "M097": {
+      "moduleId": "M097",
+      "answerContractId": "AC-M097",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "FEED-M097-v1",
+      "schemaId": "S-M097-v1",
+      "promptFamily": "feed_raw_family",
+      "questionFamily": "external_raw_feed",
+      "requiredFields": [
+        "claims"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "rating",
+        "impactLevel"
+      ],
+      "forbiddenFields": [
+        "rating",
+        "impactLevel",
+        "本地判断字段",
+        "本地评级字段",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "claims"
+      ],
+      "projectionWhitelist": [
+        "claims"
+      ],
+      "classification": "feed",
+      "inputType": "feed_raw"
+    },
+    "M112": {
+      "moduleId": "M112",
+      "answerContractId": "AC-M112",
+      "answerContractVersion": "v1",
+      "rubricVersion": "rv-v17-1",
+      "promptId": "FEED-M112-v1",
+      "schemaId": "S-M112-v1",
+      "promptFamily": "feed_raw_family",
+      "questionFamily": "external_raw_feed",
+      "requiredFields": [
+        "cells"
+      ],
+      "optionalEmptyArrays": [],
+      "localDeterministicFields": [
+        "score",
+        "grade",
+        "weight",
+        "rank"
+      ],
+      "forbiddenFields": [
+        "score",
+        "grade",
+        "weight",
+        "rank",
+        "本地计分内核字段",
+        "未列字段",
+        "参考答案字段"
+      ],
+      "fieldWhitelist": [
+        "cells"
+      ],
+      "projectionWhitelist": [
+        "cells"
+      ],
+      "classification": "mixed_external_fetch",
+      "inputType": "feed_raw"
+    }
+  },
+  "fieldWhitelists": {
+    "AC-M004": {
+      "contractId": "AC-M004",
+      "version": "v1",
+      "fields": [
+        "hotSummary",
+        "events",
+        "sources",
+        "asOf"
+      ]
+    },
+    "AC-M008": {
+      "contractId": "AC-M008",
+      "version": "v1",
+      "fields": [
+        "highlights",
+        "risks",
+        "sources",
+        "asOf"
+      ]
+    },
+    "AC-M010": {
+      "contractId": "AC-M010",
+      "version": "v1",
+      "fields": [
+        "marketRead",
+        "fundFlow",
+        "sentiment",
+        "sources",
+        "asOf"
+      ]
+    },
+    "AC-M023": {
+      "contractId": "AC-M023",
+      "version": "v1",
+      "fields": [
+        "technicalSummary",
+        "levels",
+        "evidence",
+        "asOf"
+      ]
+    },
+    "AC-M036": {
+      "contractId": "AC-M036",
+      "version": "v1",
+      "fields": [
+        "allCardSummary",
+        "inputRefs",
+        "sources"
+      ]
+    },
+    "AC-M037": {
+      "contractId": "AC-M037",
+      "version": "v1",
+      "fields": [
+        "valuationConclusion",
+        "assumptions",
+        "sources"
+      ]
+    },
+    "AC-M038": {
+      "contractId": "AC-M038",
+      "version": "v1",
+      "fields": [
+        "earningsSummary",
+        "keyMetrics",
+        "period",
+        "sources"
+      ]
+    },
+    "AC-M039": {
+      "contractId": "AC-M039",
+      "version": "v1",
+      "fields": [
+        "revenueCostTrend",
+        "evidence",
+        "period",
+        "sources"
+      ]
+    },
+    "AC-M046": {
+      "contractId": "AC-M046",
+      "version": "v1",
+      "fields": [
+        "cashFlowAnalysis",
+        "evidence",
+        "period",
+        "sources"
+      ]
+    },
+    "AC-M052": {
+      "contractId": "AC-M052",
+      "version": "v1",
+      "fields": [
+        "expenseAnalysis",
+        "evidence",
+        "period",
+        "sources"
+      ]
+    },
+    "AC-M064": {
+      "contractId": "AC-M064",
+      "version": "v1",
+      "fields": [
+        "researchSummary",
+        "valuationView",
+        "sources",
+        "asOf"
+      ]
+    },
+    "AC-M065": {
+      "contractId": "AC-M065",
+      "version": "v1",
+      "fields": [
+        "announcementSummary",
+        "events",
+        "sources",
+        "asOf"
+      ]
+    },
+    "AC-M079": {
+      "contractId": "AC-M079",
+      "version": "v1",
+      "fields": [
+        "industryAnalysis",
+        "drivers",
+        "sources"
+      ]
+    },
+    "AC-M080": {
+      "contractId": "AC-M080",
+      "version": "v1",
+      "fields": [
+        "prosperityJudgement",
+        "evidence",
+        "sources"
+      ]
+    },
+    "AC-M083": {
+      "contractId": "AC-M083",
+      "version": "v1",
+      "fields": [
+        "volumeSummary",
+        "evidence",
+        "asOf"
+      ]
+    },
+    "AC-M099": {
+      "contractId": "AC-M099",
+      "version": "v1",
+      "fields": [
+        "whatHappened",
+        "why",
+        "whatNext",
+        "sources",
+        "asOf"
+      ]
+    },
+    "AC-M104": {
+      "contractId": "AC-M104",
+      "version": "v1",
+      "fields": [
+        "marketSummary",
+        "drivers",
+        "sources",
+        "asOf"
+      ]
+    },
+    "AC-M006": {
+      "contractId": "AC-M006",
+      "version": "v1",
+      "fields": [
+        "extRead"
+      ]
+    },
+    "AC-M015": {
+      "contractId": "AC-M015",
+      "version": "v1",
+      "fields": [
+        "extRead"
+      ]
+    },
+    "AC-M124": {
+      "contractId": "AC-M124",
+      "version": "v1",
+      "fields": [
+        "extHighlights",
+        "extRisks",
+        "sources"
+      ]
+    },
+    "AC-M014": {
+      "contractId": "AC-M014",
+      "version": "v1",
+      "fields": [
+        "items",
+        "title",
+        "url",
+        "publishedAt",
+        "summary"
+      ]
+    },
+    "AC-M016": {
+      "contractId": "AC-M016",
+      "version": "v1",
+      "fields": [
+        "events",
+        "event",
+        "date",
+        "source",
+        "url"
+      ]
+    },
+    "AC-M097": {
+      "contractId": "AC-M097",
+      "version": "v1",
+      "fields": [
+        "claims",
+        "text",
+        "source",
+        "date"
+      ]
+    },
+    "AC-M112": {
+      "contractId": "AC-M112",
+      "version": "v1",
+      "fields": [
+        "cells",
+        "cellId",
+        "rawText",
+        "source",
+        "asOf"
+      ]
+    }
+  },
+  "questionContracts": {
+    "AC-M004": {
+      "contractId": "AC-M004",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "hotSummary",
+        "events",
+        "sources",
+        "asOf"
+      ],
+      "projectionRequired": [
+        "hotSummary",
+        "events",
+        "sources",
+        "asOf"
+      ]
+    },
+    "AC-M008": {
+      "contractId": "AC-M008",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "highlights",
+        "risks",
+        "sources",
+        "asOf"
+      ],
+      "projectionRequired": [
+        "highlights",
+        "risks",
+        "sources",
+        "asOf"
+      ]
+    },
+    "AC-M010": {
+      "contractId": "AC-M010",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "marketRead",
+        "fundFlow",
+        "sentiment",
+        "sources",
+        "asOf"
+      ],
+      "projectionRequired": [
+        "marketRead",
+        "fundFlow",
+        "sentiment",
+        "sources",
+        "asOf"
+      ]
+    },
+    "AC-M023": {
+      "contractId": "AC-M023",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "technicalSummary",
+        "levels",
+        "evidence",
+        "asOf"
+      ],
+      "projectionRequired": [
+        "technicalSummary",
+        "levels",
+        "evidence",
+        "asOf"
+      ]
+    },
+    "AC-M036": {
+      "contractId": "AC-M036",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "allCardSummary",
+        "inputRefs",
+        "sources"
+      ],
+      "projectionRequired": [
+        "allCardSummary",
+        "inputRefs",
+        "sources"
+      ]
+    },
+    "AC-M037": {
+      "contractId": "AC-M037",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "valuationConclusion",
+        "assumptions",
+        "sources"
+      ],
+      "projectionRequired": [
+        "valuationConclusion",
+        "assumptions",
+        "sources"
+      ]
+    },
+    "AC-M038": {
+      "contractId": "AC-M038",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "earningsSummary",
+        "keyMetrics",
+        "period",
+        "sources"
+      ],
+      "projectionRequired": [
+        "earningsSummary",
+        "keyMetrics",
+        "period",
+        "sources"
+      ]
+    },
+    "AC-M039": {
+      "contractId": "AC-M039",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "revenueCostTrend",
+        "evidence",
+        "period",
+        "sources"
+      ],
+      "projectionRequired": [
+        "revenueCostTrend",
+        "evidence",
+        "period",
+        "sources"
+      ]
+    },
+    "AC-M046": {
+      "contractId": "AC-M046",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "cashFlowAnalysis",
+        "evidence",
+        "period",
+        "sources"
+      ],
+      "projectionRequired": [
+        "cashFlowAnalysis",
+        "evidence",
+        "period",
+        "sources"
+      ]
+    },
+    "AC-M052": {
+      "contractId": "AC-M052",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "expenseAnalysis",
+        "evidence",
+        "period",
+        "sources"
+      ],
+      "projectionRequired": [
+        "expenseAnalysis",
+        "evidence",
+        "period",
+        "sources"
+      ]
+    },
+    "AC-M064": {
+      "contractId": "AC-M064",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "researchSummary",
+        "valuationView",
+        "sources",
+        "asOf"
+      ],
+      "projectionRequired": [
+        "researchSummary",
+        "valuationView",
+        "sources",
+        "asOf"
+      ]
+    },
+    "AC-M065": {
+      "contractId": "AC-M065",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "announcementSummary",
+        "events",
+        "sources",
+        "asOf"
+      ],
+      "projectionRequired": [
+        "announcementSummary",
+        "events",
+        "sources",
+        "asOf"
+      ]
+    },
+    "AC-M079": {
+      "contractId": "AC-M079",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "industryAnalysis",
+        "drivers",
+        "sources"
+      ],
+      "projectionRequired": [
+        "industryAnalysis",
+        "drivers",
+        "sources"
+      ]
+    },
+    "AC-M080": {
+      "contractId": "AC-M080",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "prosperityJudgement",
+        "evidence",
+        "sources"
+      ],
+      "projectionRequired": [
+        "prosperityJudgement",
+        "evidence",
+        "sources"
+      ]
+    },
+    "AC-M083": {
+      "contractId": "AC-M083",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "volumeSummary",
+        "evidence",
+        "asOf"
+      ],
+      "projectionRequired": [
+        "volumeSummary",
+        "evidence",
+        "asOf"
+      ]
+    },
+    "AC-M099": {
+      "contractId": "AC-M099",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "whatHappened",
+        "why",
+        "whatNext",
+        "sources",
+        "asOf"
+      ],
+      "projectionRequired": [
+        "whatHappened",
+        "why",
+        "whatNext",
+        "sources",
+        "asOf"
+      ]
+    },
+    "AC-M104": {
+      "contractId": "AC-M104",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "marketSummary",
+        "drivers",
+        "sources",
+        "asOf"
+      ],
+      "projectionRequired": [
+        "marketSummary",
+        "drivers",
+        "sources",
+        "asOf"
+      ]
+    },
+    "AC-M006": {
+      "contractId": "AC-M006",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "extRead"
+      ],
+      "projectionRequired": [
+        "extRead"
+      ]
+    },
+    "AC-M015": {
+      "contractId": "AC-M015",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "extRead"
+      ],
+      "projectionRequired": [
+        "extRead"
+      ]
+    },
+    "AC-M124": {
+      "contractId": "AC-M124",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "extHighlights",
+        "extRisks",
+        "sources"
+      ],
+      "projectionRequired": [
+        "extHighlights",
+        "extRisks",
+        "sources"
+      ]
+    },
+    "AC-M014": {
+      "contractId": "AC-M014",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "items"
+      ],
+      "projectionRequired": [
+        "items"
+      ]
+    },
+    "AC-M016": {
+      "contractId": "AC-M016",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "events"
+      ],
+      "projectionRequired": [
+        "events"
+      ]
+    },
+    "AC-M097": {
+      "contractId": "AC-M097",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "claims"
+      ],
+      "projectionRequired": [
+        "claims"
+      ]
+    },
+    "AC-M112": {
+      "contractId": "AC-M112",
+      "version": "v1",
+      "rubricVersion": "rv-v17-1",
+      "required": [
+        "cells"
+      ],
+      "projectionRequired": [
+        "cells"
+      ]
+    }
+  }
+}

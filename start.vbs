@@ -146,6 +146,10 @@ WshShell.Environment("PROCESS")("SA_NO_AUTO_OPEN") = "1"
 ' monthly trigger) so the active LLM endpoint (currently Volcengine Ark) is only hit on explicit
 ' user action - this stops silent API billing while the app runs unattended. Delete the line below to re-enable.
 WshShell.Environment("PROCESS")("SA_NO_BG_AI") = "1"
+' Task 149: outsource switch (default off / M008 local card on; controlled by apply_outsource_switch.js only)
+WshShell.Environment("PROCESS")("EXAM_OUTSOURCE") = "on"
+WshShell.Environment("PROCESS")("EXAM_M008_LOCAL_CARD") = "on"
+' Task 155 v17: 全量试卷模式；本地生成入口已停用（不再配置 M099 本地生成开关）
 cmd = "cmd /c " & q & q & nodeExe & q & " " & q & target & q & " >> " & q & baseDir & "\logs\server.log" & q & " 2>&1" & q
 WshShell.Run cmd, 0, False
 

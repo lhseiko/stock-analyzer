@@ -762,15 +762,10 @@ const Notes = {
         (n.ai === true || n.type === 'ai')
       ).length;
 
-      // 2) 强制联网重新分析，不使用任何缓存（force:true 绕过后端 TTL 缓存）
-      const resp = await fetch('/api/ai/aspects', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ symbol, stockName: name, force: true }),
-        signal: ac ? ac.signal : undefined,
-      });
-      const data = await resp.json();
-      stopTick(); // 已拿到结果 → 停掉「已等待 N 秒」计时，避免它覆盖下方结果提示
+      // 第 155 条 v17：本地 AI 亮点/雷点生成调用已删除，仅提示走外部试卷答案或空态
+      stopTick();
+      if (this.isCurrentStock(symbol)) this.setAiStatus('<span class="sn-status error">第 155 条 v17：本地 AI 亮点/雷点生成已删除，请走外部试卷答案回填</span>', 8000);
+      return;
       // 20260917j：等待期间用户可能已切到别的个股 —— 只在目标股票仍是当前股票时才重画，
       // 否则会把新股票的页面刷成上一只股票的内容（用户反馈的「亮点/雷点不随个股切换」）。
       const stillCurrent = this.isCurrentStock(symbol);

@@ -1071,6 +1071,7 @@ const App = {
     const symbol = this.currentSymbol;
     if (!symbol) return;
     this.overviewExtraSymbol = symbol;
+    if (window.ExamFieldRenderers) { window.ExamFieldRenderers.refresh({ symbol }).catch(() => {}); window.ExamFieldRenderers.refreshField('M006', symbol).catch(() => {}); }
     const name = this.currentData?.name || mainData?.quote?.name || '';
     const industry = mainData?.quote?.industry || '';
 
@@ -2364,68 +2365,10 @@ const App = {
       return;
     }
 
-    try {
-      const resp = await fetch(`/api/ai/aspects/${encodeURIComponent(symbol)}`);
-      const data = await resp.json();
-      if (this.overviewExtraSymbol !== symbol) return;
-      if (!data || data.success === false || !Array.isArray(data.highlights) || !Array.isArray(data.risks)) {
-        v.innerHTML = '<span class="asp-empty">尚未生成</span>';
-        v.className = 'score-value aspect neutral';
-        // 20261016b（审计 H2）：原仅提示「点个股页某按钮」，概览卡内无入口，用户常无从下手。
-        // 改为在本卡内直接给一个生成按钮（POST /api/ai/aspects），失败时如实回显原因。
-        d.innerHTML = '<span class="asp-gen-hint">尚未生成 · </span>'
-          + `<button type="button" class="asp-gen-btn" id="aspectGenBtn">立即生成</button>`;
-        const genBtn = document.getElementById('aspectGenBtn');
-        if (genBtn) {
-          genBtn.addEventListener('click', async () => {
-            genBtn.disabled = true;
-            genBtn.textContent = '生成中…';
-            d.innerHTML = '<span class="asp-gen-hint">AI 联网生成中，通常需要数秒…</span>';
-            try {
-              const r = await fetch('/api/ai/aspects', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ symbol, stockName: name, industry: industry || '' })
-              });
-              const j = await r.json();
-              if (j && j.success !== false) {
-                await this._loadAspectBrief(symbol, name, industry);
-              } else {
-                d.innerHTML = `<span class="asp-gen-hint">⚠️ 生成失败：${this.escapeHtml((j && (j.message || j.error)) || '未知原因')}</span>`;
-              }
-            } catch (err) {
-              d.innerHTML = `<span class="asp-gen-hint">⚠️ 生成异常：${this.escapeHtml(err.message || '网络错误')}</span>`;
-            }
-          });
-        }
-        return;
-      }
-      // 20260904a：亮点/雷点可能是 {text,outdated} 对象或字符串（向后兼容）
-      const _asText = (x) => (x && typeof x === 'object' && x.text != null) ? String(x.text) : (x == null ? '' : String(x));
-      const hl = _asText(data.highlights[0]).slice(0, 70);
-      const rk = _asText(data.risks[0]).slice(0, 70);
-      v.innerHTML = `<div class="asp-hl">✅ ${this.escapeHtml(hl) || '—'}</div><div class="asp-rk">⚠️ ${this.escapeHtml(rk) || '—'}</div>`;
-      v.className = 'score-value aspect';
-      const dt = data.date ? new Date(data.date).toISOString().slice(0, 10) : '';
-      const latestLabel = data.latestReportLabel ? ` · 最新报告期 ${data.latestReportLabel}` : '';
-      // 20261016b（审计 H1）：旧结论别当成当天观点展示。
-      // [第73条] 时效改由后端三态契约给（expired/reason/freshness），前端不再自算天数——
-      //   两套口径并存会出现「后端判新鲜、前端判过期」的双标（W6）。旧自算只作后端未升级时的兜底。
-      let staleTip = '';
-      if (data.expired === true) {
-        const asOfDay = (data.freshness && data.freshness.asOf) ? String(data.freshness.asOf).slice(0, 10) : (dt || '未知时间');
-        staleTip = ` · ⚠️ 旧结论（生成于 ${asOfDay}，非当日观点）`;
-      } else if (data.expired === undefined && dt) {
-        const ageDays = Math.floor((Date.now() - new Date(dt + 'T00:00:00').getTime()) / 86400000);
-        if (Number.isFinite(ageDays) && ageDays > 7) staleTip = ` · ⚠️ 已过期（生成于 ${ageDays} 天前）`;
-      }
-      d.textContent = `来源：AI 联网生成${dt ? '（' + dt + '）' : ''}${latestLabel}${staleTip}`;
-    } catch (e) {
-      if (this.overviewExtraSymbol !== symbol) return;
-      v.innerHTML = '<span class="asp-empty">加载失败</span>';
-      v.className = 'score-value aspect neutral';
-      d.textContent = 'AI 亮点/雷点加载失败';
-    }
+    // 第 155 条 v17：M008/M124 本地亮点/雷点生成调用已删除；仅展示空态或外部试卷答案回填块
+    v.innerHTML = '<span class="asp-empty">本地亮点/雷点生成已删除（第 155 条 v17）</span>';
+    v.className = 'score-value aspect neutral';
+    d.textContent = '仅展示外部试卷答案或空态，不调用本地模型';
   },
 
   // ---- 个股近期热点追踪与分析（20260826g） ----
@@ -2435,6 +2378,11 @@ const App = {
   async loadHotTopics(symbol, name) {
     if (!symbol) return;
     this.hotTopicsSymbol = symbol;
+    if (window.ExamFieldRenderers && window.ExamFieldRenderers.shouldSkipLocal('M004')) {
+      const empty = document.getElementById('hotTopicsEmpty');
+      if (empty) { empty.style.display = ''; empty.textContent = '外部试卷模式：显示已校验外部答案（无有效答案时保留已有内容/空态）'; }
+      return;
+    }
     try {
       const resp = await fetch(`/api/hot-topics/${encodeURIComponent(symbol)}?name=${encodeURIComponent(name || '')}`);
       const data = await resp.json();
@@ -2972,7 +2920,7 @@ const App = {
   },
 
   /**
-   * [第73条] 资金量能总结的时效提示：过期=黄条+角标+「重新生成」；无内容=灰条+「生成」。
+   * [第73条 / 第144条] 资金量能总结的时效提示：只读缓存，不再提供「生成/重新生成」按钮。
    *   提示条插在 capConclusionBlock 之前（既有安全位置，不挤 .ve-verdict 的 flex 容器——第 13 条实测教训）。
    */
   _paintCapitalSummaryFreshness(block) {
@@ -2985,21 +2933,16 @@ const App = {
     if (st.status === 'ok' && st.expired) {
       html = this._freshnessNoteHtml(
         { expired: true, reason: st.reason, freshness: st.freshness },
-        { actionHtml: '<button type="button" class="ai-trigger-btn u-ml-8" id="capSummaryRegenBtn">重新生成</button>' }
+        {}
       );
     } else if (st.status === 'empty') {
       html = this._freshnessNoteHtml(
         { unavailable: true },
-        {
-          emptyHint: '这份总结还没生成过（打开页面不消耗额度，点按钮才生成）',
-          actionHtml: '<button type="button" class="ai-trigger-btn u-ml-8" id="capSummaryRegenBtn">生成整页总结</button>',
-        }
+        { emptyHint: '暂无本地旧缓存（只读，非外部答案）' }
       );
     }
     if (!html) return;
     block.insertAdjacentHTML('beforebegin', html.replace('<div class="ai-fresh-note', '<div id="' + NOTE_ID + '" class="ai-fresh-note'));
-    const btn = document.getElementById('capSummaryRegenBtn');
-    if (btn) btn.onclick = () => this._triggerCapitalCardSummary();
   },
 
   async loadCapitalCardSummary(data) {
@@ -3036,52 +2979,12 @@ const App = {
       console.warn('[资金量能总结] 读缓存失败：', e && e.message);
     }
 
-    // ② 无内容：只给「尚未生成 + 按钮」，不自动 POST。
-    //   [第73条 契约红线] 原实现在这里直接 POST（旧 :2955 自动生成链），是「打开页面就烧额度」的根源，已移除。
+    // ② 无内容：只给只读空态，不自动 POST，也不再提供本地生成入口。
+    //   [第73条 契约红线] 原实现在这里直接 POST（旧 :2955 自动生成链），是「打开页面就烧额度」的根源，已移除；
+    //   [第144条] 本地生成链已物理删除，按钮与 POST 入口一并清理。
     if (this._capitalSummarySymbol !== symbol) return;
     this._capitalSummaryState = { status: 'empty' };
     this._paintCapitalConclusionBlock();
-  },
-
-  /**
-   * [第73条] 资金量能总结的唯一生成入口——只由用户点按钮调用。
-   *   原 loadCapitalCardSummary 里「无缓存即自动 POST」的链已搬到这里，且不再有任何自动调用点。
-   *   位置放在读缓存函数之后：文件里「先读缓存、后生成」的静态顺序保持，既有 S7 守卫原样通过。
-   */
-  async _triggerCapitalCardSummary() {
-    const symbol = this.currentSymbol;
-    if (!symbol || this._capitalSummaryInFlight) return;
-    const packed = this._collectCapitalCards(this.currentData || {});
-    if (!packed.cards.length) return;
-    if (this._capitalSummarySymbol !== symbol) this._capitalSummarySymbol = symbol;
-    this._capitalSummaryState = { status: 'loading' };
-    this._paintCapitalConclusionBlock();
-    this._capitalSummaryInFlight = true;
-    try {
-      const r = await fetch('/api/ai/capital-card-summary', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ symbol, stockName: packed.context.name, cards: packed.cards, context: packed.context, force: true }),
-      });
-      const j = await r.json();
-      if (this._capitalSummarySymbol !== symbol) return;
-      if (j && j.success && j.overall) {
-        this._capitalSummaryState = {
-          status: 'ok', overall: j.overall, cards: j.cards || [], cached: !!j.cached,
-          expired: false, reason: 'within-ttl',
-          freshness: j.date ? { asOf: j.date } : null,
-        };
-      } else {
-        this._capitalSummaryState = { status: 'fail', message: (j && (j.message || j.error)) || '总结生成失败' };
-        console.warn('[资金量能总结] 生成失败：', this._capitalSummaryState.message);
-      }
-    } catch (e) {
-      this._capitalSummaryState = { status: 'fail', message: e && e.message };
-      console.warn('[资金量能总结] 生成异常：', e && e.message);
-    } finally {
-      this._capitalSummaryInFlight = false;
-      this._paintCapitalConclusionBlock();
-    }
   },
 
   renderVolumeEngine(data) {
@@ -4372,277 +4275,17 @@ const App = {
     return `布林带位置：${s.bollPosition}，反映股价在通道中的相对高低。${s.bollPosition.includes('上轨') ? '贴近上轨，短期偏强但注意回落。' : s.bollPosition.includes('下轨') ? '贴近下轨，短期偏弱但关注反弹。' : ''}`;
   },
 
-  // ---- [第93条] 技术面整页总结：12 卡采集 / 只读缓存 / 唯一 POST / 安全渲染 ----
-  _techSummaryClipRaw(s) {
-    const v = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
-    if (!v) return '暂无数据';
-    return v.slice(0, 400);
-  },
-
-  _techSummarySubstantiveLen(raw) {
-    const s = String(raw == null ? '' : raw).trim();
-    if (!s) return 0;
-    return s
-      .replace(/暂无数据|暂无单卡解读|暂无|无数据/g, '')
-      .replace(/[\s:：,，。.;；!！?？()（）\[\]【】\-—_~～·]/g, '')
-      .length;
-  },
-
-  _countSubstantiveTechCards(cards) {
-    return (Array.isArray(cards) ? cards : []).filter(c => c && this._techSummarySubstantiveLen(c.raw) >= 10).length;
-  },
-
-  /** 采集技术面 12 卡原料 + 白名单上下文；缺源一律「暂无数据」，不重算任何技术指标 */
-  _collectTechCards(data) {
-    const d = (data && typeof data === 'object') ? data : (this.currentData || {});
-    const pa = (this.paData && typeof this.paData === 'object') ? this.paData : null;
-    const quote = (d && d.quote) || {};
-    const tech = (d && d.technical) || {};
-    const signals = tech.signals || null;
-    const ind = tech.indicators || {};
-    const fmt = (v) => {
-      if (typeof v !== 'number' || !isFinite(v)) return '--';
-      if (typeof Storage !== 'undefined' && Storage.formatNumber) return Storage.formatNumber(v);
-      return String(Math.round(v * 100) / 100);
-    };
-    const lastNum = (arr) => {
-      if (!Array.isArray(arr)) return null;
-      for (let i = arr.length - 1; i >= 0; i--) {
-        if (typeof arr[i] === 'number' && isFinite(arr[i])) return arr[i];
-      }
-      return null;
-    };
-    const lt = (pa && pa.longTerm) || {};
-    const st = (pa && pa.shortTerm) || {};
-    const co = (pa && pa.coordination) || {};
-    const meta = (pa && pa.meta) || {};
-    const acc = (pa && pa.accuracy) || {};
-    const context = {
-      symbol: String(d.symbol || this.currentSymbol || ''),
-      stockName: String(d.name || quote.name || ''),
-      quoteDate: String(quote.date || (meta.range ? String(meta.range).slice(-10) : '')),
-      price: (typeof quote.price === 'number' && isFinite(quote.price)) ? quote.price : null,
-      changePct: (typeof quote.changePct === 'number' && isFinite(quote.changePct)) ? quote.changePct : null,
-      longTermVerdict: String(lt.verdict || ''),
-      longTermScore: (typeof lt.score === 'number' && isFinite(lt.score)) ? lt.score : null,
-      longTermComponents: (lt.components && typeof lt.components === 'object') ? lt.components : null,
-      longTermWinding: lt.winding === true,
-      longTermGate: lt.gate ? String(lt.gate) : '',
-      shortTermDirection: String(st.direction || ''),
-      shortTermProbability: String(st.probability || ''),
-      scenario: String(co.scenario || ''),
-      dominant: String(co.dominant || ''),
-      consistent: co.consistent === true,
-      accuracy: (typeof acc.accuracy === 'number' && isFinite(acc.accuracy)) ? acc.accuracy : null,
-      meta: meta.range ? `K线窗口 ${meta.range} · 日K ${meta.dailyBars} 根 / 月K ${meta.monthlyBars} 根` : '',
-    };
-
-    // ① 长期趋势定性
-    let raw1 = '暂无数据';
-    if (pa && lt.verdict) {
-      const parts = [`判定${lt.verdict}（得分${lt.score != null ? lt.score : '--'}）`];
-      if (lt.ma250) parts.push(`年线MA250 ${fmt(lt.ma250.value)}（${lt.ma250.slopeState || '--'}，偏离${fmt(lt.ma250.positionPct)}%）`);
-      if (lt.ma120) parts.push(`半年线MA120 ${fmt(lt.ma120.value)}（价格位于其${lt.ma120.position || '--'}）`);
-      if (lt.monthlyMacd && lt.monthlyMacd.available) {
-        const md = lt.monthlyMacd;
-        const state = md.lastCross || md.zeroPos || '';
-        parts.push(`月线MACD DIF ${fmt(md.dif)}、DEA ${fmt(md.dea)}、柱 ${fmt(md.hist)}${state ? '，' + state : ''}`);
-      }
-      if (lt.structure) parts.push(`结构${lt.structure}`);
-      if (Array.isArray(lt.evidence) && lt.evidence.length) parts.push(lt.evidence.join('；'));
-      raw1 = parts.join('；');
-    }
-
-    // ② 短期动向预判
-    let raw2 = '暂无数据';
-    if (pa && st.direction) {
-      const parts = [
-        `方向${st.direction}（概率${st.probability || '--'}）`,
-        `bias5 ${fmt(st.bias5)}`, `biasZ ${fmt(st.biasZ)}`, `slopeSpread ${fmt(st.slopeSpread)}`,
-        `形态${st.pattern || '暂无'}`, `量比${fmt(st.volRatio)}`,
-      ];
-      if (st.high20 != null || st.low20 != null) parts.push(`20日高${fmt(st.high20)}/低${fmt(st.low20)}`);
-      if (pa.singleRange && pa.singleRange.conclusion) parts.push(`箱体：${pa.singleRange.conclusion}`);
-      const zones = (arr, name) => {
-        const xs = (Array.isArray(arr) ? arr : []).slice(0, 3).map(z => `${fmt(z.low)}~${fmt(z.high)}`);
-        if (xs.length) parts.push(`${name}：${xs.join('、')}`);
-      };
-      zones(st.resistances, '阻力上3');
-      zones(st.supports, '支撑下3');
-      if (Array.isArray(st.evidence) && st.evidence.length) parts.push(st.evidence.join('；'));
-      raw2 = parts.join('；');
-    }
-
-    // ③ 长短周期协调性评估
-    let raw3 = '暂无数据';
-    if (pa && co && (co.scenario || co.text)) {
-      const parts = [
-        co.consistent === true ? '趋势一致' : '长短背离',
-        `场景${co.scenario || '--'}`,
-        `最终主导力量${co.dominant || '--'}`,
-      ];
-      if (co.text) parts.push(co.text);
-      raw3 = parts.join('；');
-    }
-
-    // ④ 趋势延续与反转的量化边界
-    let raw4 = '暂无数据';
-    if (pa && pa.falsification && Array.isArray(pa.falsification.edges) && pa.falsification.edges.length) {
-      const edges = pa.falsification.edges.slice(0, 5).map(e => `${e.condition || '--'}→${e.effect || '--'}`);
-      const parts = [`边界${pa.falsification.edges.length}条：${edges.join('；')}`];
-      const tl = pa.falsification.trendline || (pa.charts && pa.charts.trendline);
-      if (tl && typeof tl.value === 'number') {
-        parts.push(`趋势线 ${fmt(tl.value)}（${tl.broken ? '已跌破' : '未破'}；与月线卡趋势线同源，不重复计权）`);
-      }
-      raw4 = parts.join('；');
-    }
-
-    // 月线趋势结构（长期视角）
-    let raw5 = '暂无数据';
-    if (pa && pa.charts && pa.charts.monthly && Array.isArray(pa.charts.monthly.labels) && pa.charts.monthly.labels.length) {
-      const m = pa.charts.monthly;
-      const n = m.labels.length;
-      const first = m.labels[0];
-      const last = m.labels[n - 1];
-      let close = null;
-      if (Array.isArray(m.ohlc) && m.ohlc.length) {
-        const lastBar = m.ohlc[m.ohlc.length - 1];
-        if (Array.isArray(lastBar)) close = typeof lastBar[1] === 'number' ? lastBar[1] : null;
-        else if (lastBar && typeof lastBar === 'object') close = lastBar.close;
-      }
-      const parts = [`月K ${n} 根（${first}~${last}）`];
-      if (close != null) parts.push(`最新月收盘${fmt(close)}`);
-      parts.push(`MA5 ${fmt(lastNum(m.ma5))}、MA10 ${fmt(lastNum(m.ma10))}、MA30 ${fmt(lastNum(m.ma30))}`);
-      if (m.macd) parts.push(`月线MACD DIF ${fmt(lastNum(m.macd.dif))}、DEA ${fmt(lastNum(m.macd.dea))}、柱 ${fmt(lastNum(m.macd.hist))}`);
-      const tl = pa.charts.trendline || (pa.falsification && pa.falsification.trendline);
-      if (tl && typeof tl.value === 'number') parts.push(`月线趋势线 ${fmt(tl.value)}（${tl.broken ? '已跌破' : '未破'}；与边界卡同源）`);
-      raw5 = parts.join('；');
-    }
-
-    // 成交密集区与价格引力（近3年）
-    let raw6 = '暂无数据';
-    const prof = (pa && pa.longTerm && pa.longTerm.profile) || (pa && pa.charts && pa.charts.profile) || null;
-    if (prof && (prof.currentPrice != null || prof.abovePct != null || prof.belowPct != null)) {
-      const parts = [];
-      if (prof.currentPrice != null) parts.push(`现价${fmt(prof.currentPrice)}`);
-      if (prof.abovePct != null) parts.push(`上方筹码${fmt(prof.abovePct)}%`);
-      if (prof.belowPct != null) parts.push(`下方筹码${fmt(prof.belowPct)}%`);
-      if (prof.resistance) parts.push(`上方阻力带${fmt(prof.resistance.low)}~${fmt(prof.resistance.high)}（${fmt(prof.resistance.pct)}%）`);
-      if (prof.support) parts.push(`下方支撑带${fmt(prof.support.low)}~${fmt(prof.support.high)}（${fmt(prof.support.pct)}%）`);
-      if (Array.isArray(prof.bins) && prof.bins.length) {
-        const peaks = prof.bins
-          .filter(b => b && typeof b.pct === 'number' && isFinite(b.pct) && b.low != null && b.high != null)
-          .slice().sort((a, b) => b.pct - a.pct).slice(0, 3);
-        if (peaks.length) parts.push('成交密集峰Top3：' + peaks.map(b => `${fmt(b.low)}~${fmt(b.high)}（${fmt(b.pct)}%）`).join('、'));
-      }
-      if (parts.length) raw6 = parts.join('；');
-    }
-
-    // 技术指标信号（七项 + technical.techScore/trendScore，路径在 technical 下）
-    let raw7 = '暂无数据';
-    if (signals) {
-      const parts = [
-        `趋势${signals.trend || '--'}`,
-        `RSI信号${signals.rsiSignal || '--'}`,
-        `MACD信号${signals.macdSignal || '--'}`,
-        `KDJ信号${signals.kdjSignal || '--'}`,
-        `布林位置${signals.bollPosition || '--'}`,
-        `量能${signals.volumeTrend || '--'}（量比${signals.volumeRatio != null ? fmt(signals.volumeRatio) : '--'}）`,
-      ];
-      if (tech.techScore != null) parts.push(`技术评分${tech.techScore}`);
-      if (tech.trendScore != null) parts.push(`趋势评分${tech.trendScore}`);
-      raw7 = parts.join('；');
-    }
-
-    // MACD 指标
-    let raw8 = '暂无数据';
-    if (signals && (signals.macdSignal || (ind.macd && (ind.macd.dif != null || ind.macd.signal != null || ind.macd.histogram != null)))) {
-      const parts = [`信号${signals.macdSignal || '--'}`];
-      if (ind.macd) parts.push(`DIF ${fmt(ind.macd.dif)}、DEA ${fmt(ind.macd.signal)}、柱 ${fmt(ind.macd.histogram)}`);
-      if (signals) parts.push(this._macdConclusion(signals, ind));
-      raw8 = parts.join('；');
-    }
-
-    // RSI (14)
-    let raw9 = '暂无数据';
-    if (signals && (signals.rsiSignal || ind.rsi != null)) {
-      const parts = [`信号${signals.rsiSignal || '--'}`, `RSI(14) ${fmt(ind.rsi)}`];
-      if (signals) parts.push(this._rsiConclusion(signals, ind));
-      raw9 = parts.join('；');
-    }
-
-    // KDJ 指标
-    let raw10 = '暂无数据';
-    if (signals && (signals.kdjSignal || ind.kdj)) {
-      const parts = [`信号${signals.kdjSignal || '--'}`];
-      if (ind.kdj) parts.push(`K ${fmt(ind.kdj.k)}、D ${fmt(ind.kdj.d)}、J ${fmt(ind.kdj.j)}`);
-      if (signals) parts.push(this._kdjConclusion(signals, ind));
-      raw10 = parts.join('；');
-    }
-
-    // 布林带 + 均线
-    let raw11 = '暂无数据';
-    if (signals && (signals.bollPosition || ind.boll || ind.ma5 != null || ind.ma20 != null)) {
-      const parts = [`布林位置${signals.bollPosition || '--'}`];
-      if (ind.boll) parts.push(`上轨${fmt(ind.boll.upper)}、中轨${fmt(ind.boll.middle)}、下轨${fmt(ind.boll.lower)}`);
-      parts.push(`MA5 ${fmt(ind.ma5)}、MA10 ${fmt(ind.ma10)}、MA20 ${fmt(ind.ma20)}、MA60 ${fmt(ind.ma60)}、MA120 ${fmt(ind.ma120)}`);
-      if (signals && signals.bollPosition) parts.push(this._bollConclusion(signals));
-      raw11 = parts.join('；');
-    }
-
-    // 成交量分析（只拼接 #volumeAnalysis 已展示字段，不重算）
-    let raw12 = '暂无数据';
-    if (signals) {
-      const parts = [`成交量趋势${signals.volumeTrend || '--'}`, `量比${signals.volumeRatio != null ? fmt(signals.volumeRatio) : '--'}`];
-      if (ind.rsi != null) parts.push(`RSI(14) ${fmt(ind.rsi)}`);
-      if (ind.macd && ind.macd.histogram != null) parts.push(`MACD柱 ${fmt(ind.macd.histogram)}`);
-      if (ind.ma5 != null) parts.push(`MA5 ${fmt(ind.ma5)}`);
-      if (ind.ma20 != null) parts.push(`MA20 ${fmt(ind.ma20)}`);
-      if (ind.ma60 != null) parts.push(`MA60 ${fmt(ind.ma60)}`);
-      if (ind.boll && ind.boll.upper != null) parts.push(`布林上轨 ${fmt(ind.boll.upper)}`);
-      raw12 = parts.join('；');
-    }
-
-    const cards = [
-      { label: '①长期趋势定性', raw: this._techSummaryClipRaw(raw1) },
-      { label: '②短期动向预判', raw: this._techSummaryClipRaw(raw2) },
-      { label: '③长短周期协调性评估', raw: this._techSummaryClipRaw(raw3) },
-      { label: '④趋势延续与反转的量化边界', raw: this._techSummaryClipRaw(raw4) },
-      { label: '月线趋势结构（长期视角）', raw: this._techSummaryClipRaw(raw5) },
-      { label: '成交密集区与价格引力（近3年）', raw: this._techSummaryClipRaw(raw6) },
-      { label: '技术指标信号', raw: this._techSummaryClipRaw(raw7) },
-      { label: 'MACD 指标', raw: this._techSummaryClipRaw(raw8) },
-      { label: 'RSI (14)', raw: this._techSummaryClipRaw(raw9) },
-      { label: 'KDJ 指标', raw: this._techSummaryClipRaw(raw10) },
-      { label: '布林带 + 均线', raw: this._techSummaryClipRaw(raw11) },
-      { label: '成交量分析', raw: this._techSummaryClipRaw(raw12) },
-    ];
-    return { cards, context };
-  },
+  // ---- [第93条 / 第144条] 技术面整页总结：本地生成与 12 卡采集已清理，只保留只读缓存渲染 ----
 
   /** 技术面总结卡渲染：LLM 正文/单卡解读一律 textContent，绝不直喂 innerHTML */
   _paintTechSummary() {
     const body = document.getElementById('techSummaryBody');
     const note = document.getElementById('techSummaryNote');
-    const btn = document.getElementById('techSummaryRegenBtn');
     const details = document.getElementById('techCardReads');
     const readsBody = document.getElementById('techCardReadsBody');
     if (!body) return;
-    const packed = this._collectTechCards(this.currentData || {});
-    const valid = this._countSubstantiveTechCards(packed.cards);
-    const missing = Math.max(0, packed.cards.length - valid);
     const st = this._techSummaryState || { status: 'loading' };
     const hasOverall = !!(st && st.overall);
-    const settled = this._techSummaryPaSettled === true;
-    const inFlight = this._techSummaryInFlight === true || st.status === 'loading';
-
-    if (btn) {
-      if (inFlight) { btn.disabled = true; btn.textContent = '生成中…'; }
-      else if (!settled || valid < 3) { btn.disabled = true; btn.textContent = '生成技术面总结'; }
-      else { btn.disabled = false; btn.textContent = hasOverall ? '重新生成' : (st.status === 'fail' ? '重试' : '生成技术面总结'); }
-      btn.title = !settled ? '价格行为卡加载中' : (valid < 3 ? '有效卡片不足 3 张' : '点击后调用阿里百炼本地模型两阶段生成');
-      btn.onclick = () => this._triggerTechCardSummary();
-    }
 
     body.innerHTML = '';
     const appendText = (cls, text) => {
@@ -4659,19 +4302,8 @@ const App = {
       p.className = 'tech-summary-text';
       p.textContent = String(st.overall);
       body.appendChild(p);
-      if (st.status === 'fail' && st.message) {
-        appendText('tech-summary-fail', '总结生成失败：' + st.message + '（已保留旧总结，可点击重试）');
-      }
-      if (missing > 0) appendText('tech-summary-gap', missing + ' 张卡暂无数据');
     } else if (st.status === 'empty') {
-      appendText('tech-summary-empty', '这份总结还没生成过（打开页面不消耗额度，点按钮才生成）');
-      if (missing > 0) appendText('tech-summary-gap', missing + ' 张卡暂无数据');
-    } else if (st.status === 'fail') {
-      appendText('tech-summary-fail', '总结生成失败：' + (st.message || '未知错误') + '，可点击重试');
-      if (missing > 0) appendText('tech-summary-gap', missing + ' 张卡暂无数据');
-    } else if (!settled) {
-      appendText('tech-summary-empty', '价格行为卡加载中，加载完成后可生成技术面总结');
-      if (missing > 0) appendText('tech-summary-gap', missing + ' 张卡暂无数据');
+      appendText('tech-summary-empty', '暂无本地旧缓存（只读，非外部答案）');
     }
 
     if (note) {
@@ -4679,10 +4311,6 @@ const App = {
         note.innerHTML = this._freshnessNoteHtml({ expired: true, reason: st.reason, freshness: st.freshness }, {});
       } else if (st.status === 'ok' && st.freshness) {
         note.innerHTML = this._freshnessNoteHtml({ expired: false, freshness: st.freshness }, {});
-      } else if (!settled) {
-        note.textContent = '价格行为卡加载中…';
-      } else if (valid < 3) {
-        note.textContent = '有效卡片不足 3 张，至少 3 张卡有内容后才能生成';
       } else {
         note.textContent = '';
       }
@@ -4749,61 +4377,6 @@ const App = {
       if (this._techSummarySymbol !== symbol) return;
       console.warn('[技术面总结] 读缓存失败：', e && e.message);
       this._techSummaryState = { status: 'empty' };
-    } finally {
-      if (this._techSummarySymbol === symbol) {
-        this._techSummaryInFlight = false;
-        this._paintTechSummary();
-      }
-    }
-  },
-
-  /** 唯一 POST 入口：只由用户点击「生成/重新生成」按钮调用 */
-  async _triggerTechCardSummary() {
-    const symbol = this.currentSymbol;
-    if (!symbol || this._techSummaryInFlight) return;
-    if (!this._techSummaryPaSettled) return;
-    const packed = this._collectTechCards(this.currentData || {});
-    if (this._countSubstantiveTechCards(packed.cards) < 3) return;
-    if (this._techSummarySymbol !== symbol) this._techSummarySymbol = symbol;
-    const prev = this._techSummaryState || {};
-    this._techSummaryState = {
-      status: 'loading', overall: prev.overall || '', cards: Array.isArray(prev.cards) ? prev.cards : [],
-      expired: false, freshness: prev.freshness || null,
-    };
-    this._techSummaryInFlight = true;
-    this._paintTechSummary();
-    try {
-      const r = await fetch('/api/ai/tech-card-summary', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          symbol, stockName: packed.context.stockName, cards: packed.cards,
-          context: packed.context, force: true,
-        }),
-      });
-      const j = await r.json();
-      if (this._techSummarySymbol !== symbol) return;
-      if (j && j.success && j.overall) {
-        this._techSummaryState = {
-          status: 'ok', overall: j.overall, cards: Array.isArray(j.cards) ? j.cards : [], cached: !!j.cached,
-          expired: false, reason: 'within-ttl',
-          freshness: j.date ? { asOf: j.date } : null,
-        };
-      } else {
-        const msg = (j && (j.message || j.error)) || '总结生成失败';
-        this._techSummaryState = {
-          status: 'fail', message: msg, overall: prev.overall || '',
-          cards: Array.isArray(prev.cards) ? prev.cards : [], expired: false, freshness: prev.freshness || null,
-        };
-        console.warn('[技术面总结] 生成失败：', msg);
-      }
-    } catch (e) {
-      if (this._techSummarySymbol !== symbol) return;
-      console.warn('[技术面总结] 生成异常：', e && e.message);
-      this._techSummaryState = {
-        status: 'fail', message: (e && e.message) || '网络异常', overall: prev.overall || '',
-        cards: Array.isArray(prev.cards) ? prev.cards : [], expired: false, freshness: prev.freshness || null,
-      };
     } finally {
       if (this._techSummarySymbol === symbol) {
         this._techSummaryInFlight = false;
@@ -5444,7 +5017,7 @@ const App = {
     if (!forceRefresh && this.deepLoadedSymbol === symbol && this.deepData && this.deepData.sections) {
       this.ensureDeepSkeleton();
       this.updateDeepCacheBar(this.deepData);
-      setTimeout(() => { try { DeepCharts.renderAll(this.deepData.sections, symbol, this.currentData?.name); } catch (e) {} try { this.syncDeepGroupsVisibility(); } catch (e) {} }, 100);
+      setTimeout(() => { try { DeepCharts.renderAll(this.deepData.sections, symbol, this.currentData?.name); } catch (e) {} try { this.syncDeepGroupsVisibility(); } catch (e) {} if (window.ExamFieldRenderers) window.ExamFieldRenderers.refresh({ symbol }).catch(() => {}); }, 100);
       if (loadingEl) loadingEl.classList.add('hidden');
       if (contentEl) contentEl.style.opacity = '1';
       return;
@@ -5487,7 +5060,7 @@ const App = {
       if (data.auditWarning) { const w = document.getElementById('auditWarning'); if (w) { w.textContent = data.auditWarning; w.classList.remove('hidden'); } }
       self.ensureDeepSkeleton();
       self.updateDeepCacheBar(data);
-      setTimeout(() => { try { DeepCharts.renderAll(data.sections, symbol, self.currentData?.name); } catch (e) { console.error('DeepCharts render error:', e); } try { self.syncDeepGroupsVisibility(); } catch (e) {} }, 100);
+      setTimeout(() => { try { DeepCharts.renderAll(data.sections, symbol, self.currentData?.name); } catch (e) { console.error('DeepCharts render error:', e); } try { self.syncDeepGroupsVisibility(); } catch (e) {} if (window.ExamFieldRenderers) window.ExamFieldRenderers.refresh({ symbol }).catch(() => {}); }, 100);
       self.toast(forceRefresh ? '已重新分析完成' : (data.fromCache ? '已加载缓存数据' : '深度分析数据加载完成'));
       bgPreload.finish('深度分析/财报解读');
       if (loadingEl) loadingEl.classList.add('hidden');
@@ -5866,6 +5439,7 @@ const App = {
 
       this.industryData = data;
       this.industryDataLoaded = true;
+      if (window.ExamFieldRenderers) { const ic = (data && data.industry && (data.industry.induCode || data.industry.code)) || ''; window.ExamFieldRenderers.refresh({ symbol: this.currentSymbol, industryCode: ic }).catch(() => {}); }
       this.industryLoadedSymbol = this.currentSymbol; // 标记已为当前股票加载
       // 20261124a：拿到该股二级行业名后刷新 tab 上榜染色（榜单缓存可能先于本请求就绪）
       this.refreshIndustryTabRank();
@@ -5907,6 +5481,7 @@ const App = {
     const industryName = ind.name ? ind.name : '';
     const induName = ind.induName ? ind.induName : '';
     const pollParams = { symbol, induCode, industryName, induName };
+    if (window.ExamFieldRenderers && window.ExamFieldRenderers.shouldSkipLocal('M079')) return;
 
     // 已加载且非强制刷新：直接渲染，无需重新查询
     if (!force && this.industryBoardLoadedSymbol === symbol && this.industryBoardData) {
@@ -6081,6 +5656,7 @@ const App = {
       this.industryProsperityData = data;
       if (data && data.success) {
         IndustryCharts.renderIndustryProsperity(data, { stockName });
+        if (window.ExamFieldRenderers) { const ind = this.industryData && this.industryData.industry; const ic = (ind && (ind.induCode || ind.code)) || (data.industry && (data.industry.induCode || data.industry.code)) || ''; window.ExamFieldRenderers.refresh({ symbol: this.currentSymbol, industryCode: ic }).catch(() => {}); }
       } else {
         // 非 A 股 / 无申万二级 / 无数据：隐藏卡片
         const card = document.getElementById('indProsperityCard');
@@ -6310,8 +5886,6 @@ const App = {
     if (tsBody) tsBody.textContent = '正在加载当前股票的技术面总结…';
     const tsNote = document.getElementById('techSummaryNote');
     if (tsNote) tsNote.textContent = '';
-    const tsBtn = document.getElementById('techSummaryRegenBtn');
-    if (tsBtn) { tsBtn.disabled = true; tsBtn.textContent = '生成技术面总结'; }
     const tsDetails = document.getElementById('techCardReads');
     if (tsDetails) { tsDetails.style.display = 'none'; tsDetails.open = false; }
     const tsReads = document.getElementById('techCardReadsBody');
@@ -6638,6 +6212,7 @@ const App = {
   async loadValuationAICache() {
     const symbol = this.currentSymbol;
     if (!symbol) return;
+    if (window.ExamFieldRenderers && window.ExamFieldRenderers.shouldSkipLocal('M037')) return;
     const body = document.getElementById('valuationAiBody');
     if (!body) return;
     try {
@@ -6667,6 +6242,10 @@ const App = {
   async runValuationAI(force) {
     const symbol = this.currentSymbol;
     if (!symbol) return;
+    if (window.ExamFieldRenderers && window.ExamFieldRenderers.shouldSkipLocal('M037')) {
+      const note = document.getElementById('valuationAiDate'); if (note) note.textContent = '外部试卷模式：M037 已外包，不新调本地 /api/ai/valuation';
+      return;
+    }
     const body = document.getElementById('valuationAiBody');
     const btn = document.getElementById('valuationAiBtn');
     if (!body || !btn) return;
@@ -8676,6 +8255,7 @@ const App = {
       // 20261124a：行业涨跌幅榜缓存就绪，刷新行业分析 tab 上榜染色
       this.refreshIndustryTabRank();
       this.renderMarketOverview(data);
+      if (window.ExamFieldRenderers) window.ExamFieldRenderers.refresh({}).catch(() => {});
       const upd = document.getElementById('marketUpdated');
       if (upd) {
         const d = new Date(data.updatedAt || Date.now());
@@ -9140,6 +8720,7 @@ const App = {
 
   // 首页大盘/板块 AI 滚动解读
   async loadMarketAI(force) {
+    if (window.ExamFieldRenderers && window.ExamFieldRenderers.shouldSkipLocal('M010')) return;
     const btn = document.getElementById('marketAIBtn');
     if (btn) btn.disabled = true;
     try {
