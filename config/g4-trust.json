@@ -1,0 +1,17 @@
+{
+  "version": "v17",
+  "g4TrustRemote": {
+    "enabled": true,
+    "remoteRef": "origin",
+    "frozenTag": "exam-v17-g4-20261230-r4",
+    "manifestSha256": "bdaab9c7d651698dde83883277551f2d457dbf4a0f10f689fb8c0c9261fa23a3",
+    "manifestPath": "exam/g4-manifest.json",
+    "anchorPath": "outbox/evidence/g4-anchor.json",
+    "protectionEvidencePath": "outbox/evidence/g4-remote-protection.md",
+    "productionDefaultEnabled": true,
+    "failClosed": true,
+    "errorCode": "G4_TRUST_ANCHOR_INVALID",
+    "note": "缺失/关闭/校验失败/哈希不符均报 G4_TRUST_ANCHOR_INVALID；生产默认 enabled=true"
+  },
+  "protectedCount": 75
+}
