@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaId": "S-M006-v1",
+  "schemaVersion": "v1",
+  "moduleId": "M006",
+  "promptId": "P-M006-v1",
+  "answerContractId": "AC-M006",
+  "answerContractVersion": "v1",
+  "rubricVersion": "rv-v17-1",
+  "inputType": "ai_answer",
+  "classification": "mixed",
+  "requiredSchema": {
+    "extRead": "string"
+  },
+  "localDeterministicFields": [
+    "sameDayJudgment",
+    "score",
+    "rank"
+  ],
+  "forbiddenFields": [
+    "sameDayJudgment",
+    "score",
+    "rank",
+    "本地打分字段",
+    "本地排名字段",
+    "本地判断字段",
+    "未列字段",
+    "参考答案字段"
+  ],
+  "allowAdditionalProperties": false,
+  "g8Rules": [],
+  "promptFamily": "ai_answer_family",
+  "jsonSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "extRead"
+    ],
+    "properties": {
+      "extRead": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1200
+      }
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaId": "S-M064-v1",
+  "schemaVersion": "v1",
+  "moduleId": "M064",
+  "promptId": "P-M064-v1",
+  "answerContractId": "AC-M064",
+  "answerContractVersion": "v1",
+  "rubricVersion": "rv-v17-1",
+  "inputType": "ai_answer",
+  "classification": "full",
+  "requiredSchema": {
+    "researchSummary": "string",
+    "valuationView": "string",
+    "sources": "array",
+    "asOf": "string"
+  },
+  "localDeterministicFields": [
+    "researchReportList",
+    "ratingRaw"
+  ],
+  "forbiddenFields": [
+    "researchReportList",
+    "ratingRaw",
+    "本地研报列表字段",
+    "评级原文完整性字段",
+    "未列字段",
+    "参考答案字段"
+  ],
+  "allowAdditionalProperties": false,
+  "g8Rules": [],
+  "promptFamily": "ai_answer_family",
+  "jsonSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "researchSummary",
+      "valuationView",
+      "sources",
+      "asOf"
+    ],
+    "properties": {
+      "researchSummary": {
+        "type": "string",
+        "minLength": 1
+      },
+      "valuationView": {
+        "type": "string",
+        "minLength": 1
+      },
+      "sources": {
+        "type": "array"
+      },
+      "asOf": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

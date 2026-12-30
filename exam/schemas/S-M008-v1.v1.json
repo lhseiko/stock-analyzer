@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaId": "S-M008-v1",
+  "schemaVersion": "v1",
+  "moduleId": "M008",
+  "promptId": "P-M008-v1",
+  "answerContractId": "AC-M008",
+  "answerContractVersion": "v1",
+  "rubricVersion": "rv-v17-1",
+  "inputType": "ai_answer",
+  "classification": "full",
+  "requiredSchema": {
+    "highlights": "array",
+    "risks": "array",
+    "sources": "array",
+    "asOf": "string"
+  },
+  "localDeterministicFields": [
+    "userNotes",
+    "localScore"
+  ],
+  "forbiddenFields": [
+    "userNotes",
+    "localScore",
+    "本地用户笔记",
+    "本地评分字段",
+    "未列字段",
+    "参考答案字段"
+  ],
+  "allowAdditionalProperties": false,
+  "g8Rules": [],
+  "promptFamily": "ai_answer_family",
+  "jsonSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "highlights",
+      "risks",
+      "sources",
+      "asOf"
+    ],
+    "properties": {
+      "highlights": {
+        "type": "array"
+      },
+      "risks": {
+        "type": "array"
+      },
+      "sources": {
+        "type": "array"
+      },
+      "asOf": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

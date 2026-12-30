@@ -1,0 +1,656 @@
+{
+  "version": "v17",
+  "source": "02-提案 v17 / 07-最终方案 v12 / 13-任务卡 v1.5",
+  "status": "design_baseline_not_measured",
+  "formula": "E2E_q(n)=max_w(n_w)*30+max_i(ceil(g_i/c_i))*60+overhead; overhead=ceil(T/2)+ceil(S_cap/2)",
+  "scope": {
+    "watchlist": [
+      "601318",
+      "600909",
+      "000783",
+      "600460",
+      "688289",
+      "603288",
+      "603014"
+    ],
+    "removedCount": 1,
+    "observationPoolPermanentlyExcludedCount": 3,
+    "moduleCount": 24,
+    "routeCount": 25
+  },
+  "operatingDay": {
+    "start": "09:00",
+    "endNextDay": "09:00",
+    "rollingMinutes": 1440,
+    "from1555To0900Minutes": 1025,
+    "quotaResetAt": "09:00",
+    "notNaturalMidnight": true
+  },
+  "lanes": {
+    "KRange": [
+      3,
+      7
+    ],
+    "defaultK": 4,
+    "maxK": 7,
+    "assignmentMode": "platform_group",
+    "windowPolicy": "per_lane",
+    "maxSymbolsPerLane": 3,
+    "T": 4,
+    "S_cap": 8,
+    "overhead": 6,
+    "default": {
+      "K": 4,
+      "T": 4,
+      "assignmentMode": "platform_group",
+      "windowPolicy": "per_lane",
+      "lanes": [
+        {
+          "laneId": "deepseek-A",
+          "platformKey": "deepseek",
+          "assignedSymbols": [
+            "601318",
+            "600909"
+          ],
+          "quota": 26,
+          "maxConcurrent": 1
+        },
+        {
+          "laneId": "qwen-B",
+          "platformKey": "qwen",
+          "assignedSymbols": [
+            "000783",
+            "600460"
+          ],
+          "quota": 26,
+          "maxConcurrent": 1
+        },
+        {
+          "laneId": "glm-C",
+          "platformKey": "glm",
+          "assignedSymbols": [
+            "688289",
+            "603288"
+          ],
+          "quota": 25,
+          "maxConcurrent": 1
+        },
+        {
+          "laneId": "chatgpt-D",
+          "platformKey": "chatgpt",
+          "assignedSymbols": [
+            "603014"
+          ],
+          "quota": 25,
+          "maxConcurrent": 1
+        }
+      ],
+      "auxLane": "chatgpt-D",
+      "stockLoads": {
+        "deepseek-A": 18,
+        "qwen-B": 18,
+        "glm-C": 18,
+        "chatgpt-D": 12
+      },
+      "auxLoads": {
+        "deepseek-A": 0,
+        "qwen-B": 0,
+        "glm-C": 0,
+        "chatgpt-D": 4
+      },
+      "maxQuarterlyPapersPerDay": 4,
+      "maxQuarterlyPapersPerWindowPerDay": 1,
+      "heaviestDay": {
+        "aiPapers": 70,
+        "tasks": 73
+      },
+      "emergencyOnly": false,
+      "productionDefault": true
+    },
+    "k3": {
+      "K": 3,
+      "T": 3,
+      "assignmentMode": "platform_group",
+      "windowPolicy": "per_lane",
+      "lanes": [
+        {
+          "laneId": "deepseek-A",
+          "platformKey": "deepseek",
+          "assignedSymbols": [
+            "601318",
+            "600909",
+            "000783"
+          ],
+          "quota": 34,
+          "maxConcurrent": 1
+        },
+        {
+          "laneId": "qwen-B",
+          "platformKey": "qwen",
+          "assignedSymbols": [
+            "600460",
+            "688289"
+          ],
+          "quota": 34,
+          "maxConcurrent": 1
+        },
+        {
+          "laneId": "chatgpt-D",
+          "platformKey": "chatgpt",
+          "assignedSymbols": [
+            "603288",
+            "603014"
+          ],
+          "quota": 34,
+          "maxConcurrent": 1
+        }
+      ],
+      "auxLane": "chatgpt-D",
+      "stockLoads": {
+        "deepseek-A": 27,
+        "qwen-B": 18,
+        "chatgpt-D": 21
+      },
+      "auxLoads": {
+        "deepseek-A": 0,
+        "qwen-B": 0,
+        "chatgpt-D": 4
+      },
+      "maxQuarterlyPapersPerDay": 3,
+      "maxQuarterlyPapersPerWindowPerDay": 1,
+      "heaviestDay": {
+        "aiPapers": 69,
+        "tasks": 72
+      },
+      "emergencyOnly": true,
+      "productionDefault": false
+    },
+    "quotaSum": 102,
+    "accountFingerprintFormula": "sha256(platformKey+'|'+loginAccountHash+'|'+profileDirHash)",
+    "samePlatformSameAccountMultiWindowCountsAsT": false
+  },
+  "takers": {
+    "T": 4,
+    "dailyQuota": 102,
+    "quotaTotal": 102,
+    "perLaneMaxConcurrent": 1,
+    "platformKeysUnique": true,
+    "samePlatformMultiAccountSecondLane": false
+  },
+  "graders": {
+    "S_cap_default": 8,
+    "S_cap_dsh_explicit_enabled": 10,
+    "doubao": {
+      "graderId": "doubao",
+      "platformKey": "doubao",
+      "maxConcurrent": 4,
+      "quota": 50,
+      "dailyQuota": 50,
+      "enabled": true,
+      "dailyOverflowEnabled": true,
+      "substituteEnabled": true,
+      "panelEnabled": true
+    },
+    "WorkBuddy": {
+      "graderId": "WorkBuddy",
+      "platformKey": "workbuddy",
+      "maxConcurrent": 2,
+      "quota": 20,
+      "dailyQuota": 20,
+      "enabled": true,
+      "dailyOverflowEnabled": true,
+      "substituteEnabled": true,
+      "panelEnabled": true
+    },
+    "Trae": {
+      "graderId": "Trae",
+      "platformKey": "trae",
+      "maxConcurrent": 2,
+      "quota": 20,
+      "dailyQuota": 20,
+      "enabled": true,
+      "dailyOverflowEnabled": true,
+      "substituteEnabled": true,
+      "panelEnabled": true
+    },
+    "dsh": {
+      "graderId": "dsh",
+      "platformKey": "dsh",
+      "maxConcurrent": 2,
+      "quota": 20,
+      "dailyQuota": 20,
+      "enabled": false,
+      "dailyOverflowEnabled": false,
+      "substituteEnabled": true,
+      "panelEnabled": true
+    },
+    "totalDailyQuota": 110,
+    "dshEnabledSemantics": "dsh.enabled=false 仅表示不作为日常收费溢出默认承接方；dailyOverflowEnabled=false 仅禁默认日常收费溢出，不等于禁止替补/会审；substituteEnabled=true、panelEnabled=true 保留，dsh 仍可替补/会审（按唯一顺序 WorkBuddy→Trae→dsh→豆包）"
+  },
+  "costPolicy": {
+    "mode": "quota_first",
+    "paidPoolMode": "balanced_paid_pool",
+    "priorityClassUsesDoubaoOnly": true,
+    "normalUsesDoubaoRemainderThenPaid": true,
+    "g04PaidCostBoundary": {
+      "status": "pending_user_confirmation",
+      "items": [
+        "16份/日常态",
+        "20份/日最重",
+        "费用上限",
+        "单价来源"
+      ],
+      "noLiveBillingBeforeApproval": true
+    }
+  },
+  "panel": {
+    "sizes": [
+      3,
+      4
+    ],
+    "rules": {
+      "3": "pass>=2 通过；reject>=2 拒收；其余 disputed",
+      "4": "pass>=3 通过；reject>=3 拒收；其余 disputed",
+      "special": "3:1 通过→通过；1:3 拒收→拒收（1 pass/3 reject 必须拒收，不列 disputed）；2:2、1:1:1:1 等 disputed"
+    },
+    "maxExtraVotesPerDay": 24,
+    "order": [
+      "WorkBuddy",
+      "Trae",
+      "dsh",
+      "豆包"
+    ],
+    "orderText": "WorkBuddy→Trae→dsh→豆包",
+    "doubaoOnlyIfRemainingQuotaPositive": true,
+    "candidateOrExternalForbidden": true,
+    "worstVotes": {
+      "normal": 90,
+      "heaviest": 94,
+      "graderDailyQuota": 110
+    },
+    "concurrency": "会审使用自身并发槽，不进入主审 S_cap/overhead/E2E_q；最坏额外票耗时上界 720 分钟为串行保守上界，常态并行约<=360 分钟；不作 09:00 保证",
+    "timeBoundMinutes": 720,
+    "timeBoundParallelTypical": 360,
+    "overLimitTerminal": "disputed",
+    "noAutoBackfillOnDisputed": true,
+    "dshHeaviestRemaining": 20,
+    "dshHeaviestCanTake4Votes": true
+  },
+  "capacity": {
+    "normal": {
+      "tasks": 69,
+      "aiPapers": 66,
+      "priorityAi": 29,
+      "normalAi": 37,
+      "feedTasks": 3,
+      "routeBreakdown": {
+        "priorityDaily": 28,
+        "M104": 1,
+        "normalDailyWatchlist": 35,
+        "M010": 2,
+        "feed": 3
+      }
+    },
+    "heaviest": {
+      "aiPapers": 70,
+      "tasks": 73,
+      "quarterlyExtra": 4
+    },
+    "quarterly": {
+      "perQuarterMax": 28,
+      "modules": {
+        "M038": 7,
+        "M039": 7,
+        "M046": 7,
+        "M052": 7
+      },
+      "windowDays": 90,
+      "releaseOnDisclosure": false,
+      "maxPerDay": "min(4,K)",
+      "maxPerDayK4": 4,
+      "maxPerDayK3": 3,
+      "maxPerWindowPerDay": 1
+    },
+    "peakInFlight1530": 58,
+    "priority": {
+      "modules": {
+        "M037": "P0",
+        "M083": "P1",
+        "M099": "P1",
+        "M104": "P1",
+        "M036": "P2"
+      },
+      "countPerDay": 29
+    },
+    "feedRoutes": [
+      "M014-feed",
+      "M016-feed",
+      "M097-event-feed"
+    ],
+    "feedDailyTasks": 3
+  },
+  "baselines": {
+    "priority29": {
+      "n": 29,
+      "maxW": 8,
+      "doubao": 29,
+      "paid": 0,
+      "batches": 8,
+      "e2e": 726,
+      "end1530": {
+        "dayOffset": 1,
+        "time": "03:36",
+        "isoDate": "2026-01-02"
+      },
+      "end1555": {
+        "dayOffset": 1,
+        "time": "04:01",
+        "isoDate": "2026-01-02"
+      },
+      "end1845": {
+        "dayOffset": 1,
+        "time": "06:51",
+        "isoDate": "2026-01-02"
+      }
+    },
+    "normal37": {
+      "n": 37,
+      "maxW": 10,
+      "doubao": 21,
+      "paid": {
+        "WorkBuddy": 8,
+        "Trae": 8,
+        "total": 16
+      },
+      "batches": 6,
+      "e2e": 666,
+      "afterPriority1530": {
+        "dayOffset": 0,
+        "time": "14:42",
+        "isoDate": "2026-01-01"
+      },
+      "afterPriority1555": {
+        "dayOffset": 0,
+        "time": "15:07",
+        "isoDate": "2026-01-01"
+      }
+    },
+    "normal36": {
+      "n": 36,
+      "maxW": 10,
+      "doubao": 20,
+      "paid": {
+        "WorkBuddy": 8,
+        "Trae": 8,
+        "total": 16
+      },
+      "batches": 5,
+      "e2e": 606,
+      "afterPriority1530": {
+        "dayOffset": 0,
+        "time": "13:42",
+        "isoDate": "2026-01-01"
+      }
+    },
+    "normal41": {
+      "n": 41,
+      "maxW": 11,
+      "doubao": 21,
+      "paid": {
+        "WorkBuddy": 10,
+        "Trae": 10,
+        "total": 20
+      },
+      "batches": 6,
+      "e2e": 696,
+      "afterPriority1530": {
+        "dayOffset": 0,
+        "time": "15:12",
+        "isoDate": "2026-01-01"
+      },
+      "afterPriority1555": {
+        "dayOffset": 0,
+        "time": "15:37",
+        "isoDate": "2026-01-01"
+      }
+    },
+    "day66": {
+      "e2e": 1392,
+      "end": {
+        "dayOffset": 1,
+        "time": "14:42",
+        "isoDate": "2026-01-02"
+      }
+    },
+    "day70": {
+      "e2e": 1422,
+      "end": {
+        "dayOffset": 1,
+        "time": "15:12",
+        "isoDate": "2026-01-02"
+      },
+      "end1555": {
+        "dayOffset": 1,
+        "time": "15:37",
+        "isoDate": "2026-01-02"
+      }
+    },
+    "m036": {
+      "maxW": 2,
+      "batches": 2,
+      "e2e": 186,
+      "end1845": {
+        "dayOffset": 0,
+        "time": "21:51",
+        "isoDate": "2026-01-01"
+      }
+    },
+    "dshEnabled": {
+      "S_cap": 10,
+      "overhead": 7,
+      "paid16": {
+        "WorkBuddy": 6,
+        "Trae": 5,
+        "dsh": 5,
+        "total": 16
+      },
+      "paid20": {
+        "WorkBuddy": 7,
+        "Trae": 7,
+        "dsh": 6,
+        "total": 20
+      },
+      "priority29": {
+        "e2e": 727,
+        "end1530": {
+          "dayOffset": 1,
+          "time": "03:37",
+          "isoDate": "2026-01-02"
+        },
+        "end1555": {
+          "dayOffset": 1,
+          "time": "04:02",
+          "isoDate": "2026-01-02"
+        }
+      },
+      "normal37": {
+        "e2e": 667,
+        "afterPriority1530": {
+          "dayOffset": 0,
+          "time": "14:44",
+          "isoDate": "2026-01-01"
+        },
+        "afterPriority1555": {
+          "dayOffset": 0,
+          "time": "15:09",
+          "isoDate": "2026-01-01"
+        }
+      },
+      "normal41": {
+        "e2e": 697,
+        "afterPriority1530": {
+          "dayOffset": 0,
+          "time": "15:14",
+          "isoDate": "2026-01-01"
+        },
+        "afterPriority1555": {
+          "dayOffset": 0,
+          "time": "15:39",
+          "isoDate": "2026-01-01"
+        }
+      },
+      "day66": {
+        "e2e": 1394
+      },
+      "day70": {
+        "e2e": 1424
+      }
+    },
+    "k3": {
+      "T": 3,
+      "S_cap": 8,
+      "overhead": 6,
+      "stockLoads": {
+        "deepseek-A": 27,
+        "qwen-B": 18,
+        "chatgpt-D": 21
+      },
+      "auxLane": "chatgpt-D",
+      "dLoadWithAuxMax": 25,
+      "priority29": {
+        "maxW": 12,
+        "batches": 8,
+        "e2e": 846,
+        "end1530": {
+          "dayOffset": 1,
+          "time": "05:36",
+          "isoDate": "2026-01-02"
+        },
+        "end1555": {
+          "dayOffset": 1,
+          "time": "06:01",
+          "isoDate": "2026-01-02"
+        },
+        "end1845": {
+          "dayOffset": 1,
+          "time": "08:51",
+          "isoDate": "2026-01-02"
+        }
+      },
+      "normal37": {
+        "maxW": 15,
+        "batches": 6,
+        "e2e": 816,
+        "afterPriority1530": {
+          "dayOffset": 0,
+          "time": "19:12",
+          "isoDate": "2026-01-01"
+        },
+        "actualUnderPreempt": {
+          "dayOffset": 0,
+          "time": "09:18",
+          "isoDate": "2027-01-02"
+        }
+      },
+      "m036": {
+        "maxW": 3,
+        "e2e": 216,
+        "end1845": {
+          "dayOffset": 0,
+          "time": "22:21",
+          "isoDate": "2026-01-01"
+        }
+      },
+      "heaviest": {
+        "aiPapers": 69,
+        "tasks": 72,
+        "normal40": {
+          "maxW": 16,
+          "batches": 6,
+          "e2e": 846,
+          "raw192": {
+            "dayOffset": 0,
+            "time": "19:42",
+            "isoDate": "2026-01-01"
+          },
+          "actualUnderPreempt": {
+            "dayOffset": 0,
+            "time": "09:48",
+            "isoDate": "2027-01-02"
+          }
+        }
+      }
+    }
+  },
+  "timeAndDeadlines": {
+    "timezone": "Asia/Hong_Kong/UTC+8",
+    "priority": {
+      "softTarget": "24:00",
+      "softMissFlag": "prioritySoftTargetMissed=true（只记不判死）",
+      "hardDeadline": "次日09:00",
+      "hardMissState": "未交卷",
+      "hardMissCodes": [
+        "CAPACITY_EXCEEDED",
+        "OPERATING_DAY_CUTOFF"
+      ],
+      "receivedAttemptsReadonly": true,
+      "copyCard": "已收答卷只读保留并注明无需重复粘贴"
+    },
+    "normal": {
+      "at0900Nonterminal": "待续跑",
+      "notUnsubmitted": true,
+      "maxCarryOverDays": 1,
+      "carryoverExpiredState": "未交卷(CARRYOVER_EXPIRED)",
+      "attemptTimeoutIsAttemptLevelOnly": true,
+      "attemptFailureCodes": [
+        "timed_out",
+        "reviewer_unavailable"
+      ],
+      "preopenTarget": "09:20",
+      "preopenMissFlag": "preopenBackfillMissed∈{false,true,\"n/a\"}",
+      "preopenEvalOnlyAt": "D+1 09:20",
+      "normalNotBackfilledField": "normalNotBackfilledAt0920"
+    },
+    "slotRollover": {
+      "08:30": "自然日X的08:30槽归运营日X-1，目标X 09:20",
+      "15:30": "归D日",
+      "15:55": "归D日",
+      "16:00": "归D日，目标D+1 09:20"
+    },
+    "allowOverflowDefault": false,
+    "overflowOnlyWhen": true,
+    "overflowOnlyScope": "watchlist 股卷按全局 priority 顺序补位",
+    "overflowCodes": [
+      "OVERFLOW_CONFLICT"
+    ],
+    "dshDefault": {
+      "dailyOverflowEnabled": false,
+      "substituteEnabled": true,
+      "panelEnabled": true,
+      "enabled": false
+    }
+  },
+  "stateMachine": {
+    "taskStates": [
+      "待出卷",
+      "已出卷",
+      "作答中",
+      "校验中",
+      "已回填",
+      "已拒收",
+      "未交卷",
+      "待续跑"
+    ],
+    "noLocalFallbackState": true,
+    "failureOutcomes": [
+      "空态",
+      "未交卷",
+      "已拒收",
+      "过期只读"
+    ],
+    "noLocalAnswerOnFailure": true
+  },
+  "schedules": {
+    "note": "未实跑 T/S 前不得把方案测算写成实测；T/S 校准以零模型实跑证据为准"
+  }
+}
