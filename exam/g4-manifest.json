@@ -1,0 +1,385 @@
+{
+  "version": "g4-v1",
+  "frozenTag": "exam-v17-g4-20261230-r3",
+  "createdAt": "2026-12-30",
+  "modelCalls": 0,
+  "digestAlgorithm": "sha256(RFC8785-JCS({version,files:[{path,sha256,bytes}] sorted by path}))",
+  "manifestSha256": "d14f9cd79fc49be8066566e8abb72da276c49fb7c0e860457640d671861afa31",
+  "files": [
+    {
+      "path": "config/exam-limits.json",
+      "sha256": "c1d69a00c6666ca860ae423f1e5ff100b8563d8b0390e757d945cec9459fcc6f",
+      "bytes": 8815
+    },
+    {
+      "path": "config/exam-rules.json",
+      "sha256": "387dc010533ea3a54b16bacb0ef81e12b6ab3cf3752e9b8342a0be9dacfa812b",
+      "bytes": 5787
+    },
+    {
+      "path": "exam/answer-contracts.json",
+      "sha256": "0e853680a4e878ac8952436d8d8e587c4b57dcddd1ab17751acd01c15d8440be",
+      "bytes": 38962
+    },
+    {
+      "path": "exam/cutover.json",
+      "sha256": "6285f22f652923a3d4422156c748ddf25fe9cca62d67a25b3f2510eb2d183900",
+      "bytes": 10546
+    },
+    {
+      "path": "exam/limits.json",
+      "sha256": "4681d41cd76d9a7ee07e9fbba8014be5e99a84f5c9add5c6a60bbaff32bec9d2",
+      "bytes": 15512
+    },
+    {
+      "path": "exam/modules.json",
+      "sha256": "4deb618a7815dbc7fa3646e79937de80530d96b038b6ecb4646885dee310e184",
+      "bytes": 73512
+    },
+    {
+      "path": "exam/prompts/FEED-M014-v1.v1.md",
+      "sha256": "107bf35b6c586ea5d6c095e2b434a0faade83c7d02d54437d5e1b0d239a2aa1a",
+      "bytes": 1636
+    },
+    {
+      "path": "exam/prompts/FEED-M016-v1.v1.md",
+      "sha256": "69a2760889dc68eb33a811ac6918631198a3f36237942fe72270df28fbf8acb2",
+      "bytes": 1623
+    },
+    {
+      "path": "exam/prompts/FEED-M097-v1.v1.md",
+      "sha256": "6897e2b0a77cc35a1fc50e7f9d97f8e5c4b99c698423f093bd99feb9b2189382",
+      "bytes": 1610
+    },
+    {
+      "path": "exam/prompts/FEED-M112-v1.v1.md",
+      "sha256": "1e96238a32a70b8dc55a78c8ba81ee59e67396db4dbc5c545be7e095c7b7acbc",
+      "bytes": 1736
+    },
+    {
+      "path": "exam/prompts/P-M004-v1.v1.md",
+      "sha256": "e43a39734847c54003cbb518f70c1f737fe740eebec49017ee7933c048d5e463",
+      "bytes": 1609
+    },
+    {
+      "path": "exam/prompts/P-M006-v1.v1.md",
+      "sha256": "677bed00587c5dce524dbe50e2a0a00593fddf299d411837f7c78bae9580b308",
+      "bytes": 1631
+    },
+    {
+      "path": "exam/prompts/P-M008-v1.v1.md",
+      "sha256": "c8daa87d331f2a9b149607e3973b8d746152700c27c8eaf142431cd3ac1376f0",
+      "bytes": 1595
+    },
+    {
+      "path": "exam/prompts/P-M010-v1.v1.md",
+      "sha256": "88f0c05547ca99291105027c8f7033dd58266ae5fab5a0a1af2d9c5430295080",
+      "bytes": 1785
+    },
+    {
+      "path": "exam/prompts/P-M015-v1.v1.md",
+      "sha256": "1c4795196b97edeab7578c145dd260494e877ac9de7d9bad28594fea87cfd414",
+      "bytes": 1580
+    },
+    {
+      "path": "exam/prompts/P-M023-v1.v1.md",
+      "sha256": "96c36ef556b689df8cb7a50f64f27d1afaa86dcd56937f142d3b1598b8dd3efe",
+      "bytes": 1762
+    },
+    {
+      "path": "exam/prompts/P-M036-v1.v1.md",
+      "sha256": "c3149d7b1482c0a303730d550d212dc8e66f3278b4e28e53a9e56e388afca673",
+      "bytes": 1739
+    },
+    {
+      "path": "exam/prompts/P-M037-v1.v1.md",
+      "sha256": "33897e0ebef3f3bc750b1f0789d1623fa36c234af458d7179a0040e7a697f708",
+      "bytes": 1624
+    },
+    {
+      "path": "exam/prompts/P-M038-v1.v1.md",
+      "sha256": "728e4ef9d082d45394657c4574978d97b3c9243897456702b5f39d293f036254",
+      "bytes": 1856
+    },
+    {
+      "path": "exam/prompts/P-M039-v1.v1.md",
+      "sha256": "f5719aaa6851ae8b952396eee96e745c957ad5e0c68d8678e00897231113665d",
+      "bytes": 1583
+    },
+    {
+      "path": "exam/prompts/P-M046-v1.v1.md",
+      "sha256": "d05b5d73cf99ed99d1cf9e4ded50a441d667936b515f7b4910831cebe196f9e9",
+      "bytes": 1612
+    },
+    {
+      "path": "exam/prompts/P-M052-v1.v1.md",
+      "sha256": "1aab53399d38dce12ca7854f2f99eacf3783683685da08adfff9c1c87a0e453e",
+      "bytes": 1634
+    },
+    {
+      "path": "exam/prompts/P-M064-v1.v1.md",
+      "sha256": "30c3fbb13e89cd697666375aecc421b87701e22e371e0570fa092584152484e1",
+      "bytes": 1635
+    },
+    {
+      "path": "exam/prompts/P-M065-v1.v1.md",
+      "sha256": "be5e1be989c45b36181855a07154f3b21b9d6596ef028cc4bce67d57ff717ba2",
+      "bytes": 1618
+    },
+    {
+      "path": "exam/prompts/P-M079-v1.v1.md",
+      "sha256": "5e634dc6f42427bb23dd6211d60cca3a47525935c25d180992f55f409c1b8cd5",
+      "bytes": 1571
+    },
+    {
+      "path": "exam/prompts/P-M080-v1.v1.md",
+      "sha256": "bcc3c03ef93c995beb66db90268f9740478e1b3447aaff1f2fb226ef2c52769d",
+      "bytes": 1562
+    },
+    {
+      "path": "exam/prompts/P-M083-v1.v1.md",
+      "sha256": "cd4b9377e432783e4259a8ddf8be1afe15b8f4262163a3993787d77c51305437",
+      "bytes": 1632
+    },
+    {
+      "path": "exam/prompts/P-M099-v1.v1.md",
+      "sha256": "0cdb736279bd5325963cd79eb387c1ea7583b974609054890a220bc6b95ac71a",
+      "bytes": 1706
+    },
+    {
+      "path": "exam/prompts/P-M104-v1.v1.md",
+      "sha256": "54372bc59b888531bbd60a72808ad9c27e5fc28a4727996901df37723198c447",
+      "bytes": 1653
+    },
+    {
+      "path": "exam/prompts/P-M124-v1.v1.md",
+      "sha256": "4a26f90328b82d7ddeb4bda9b2cd6064ddb8e21c435e9c09b284a09b1ab05e28",
+      "bytes": 1672
+    },
+    {
+      "path": "exam/schedule.json",
+      "sha256": "cdbbe2e3ee7ff62e4ac7d0f9bb2c0c4b6ca5d043caf94855597ed856bcf1edbc",
+      "bytes": 26600
+    },
+    {
+      "path": "exam/schemas/S-M004-v1.v1.json",
+      "sha256": "7afe4462be90bc1023e536712f3827728b0b7b5a8db783bca3abe1bee1cbc2b9",
+      "bytes": 1268
+    },
+    {
+      "path": "exam/schemas/S-M006-v1.v1.json",
+      "sha256": "7d4dc9f3f08e6aae18e221b74db19678700bfe55ed73cf993b5619a708b52669",
+      "bytes": 996
+    },
+    {
+      "path": "exam/schemas/S-M008-v1.v1.json",
+      "sha256": "d33b75e9abfebc6803460236bbd83161334145a88fe698c7071bb55daff90422",
+      "bytes": 1189
+    },
+    {
+      "path": "exam/schemas/S-M010-v1.v1.json",
+      "sha256": "d9eec44c510d72aab717dc78720db52091bd679501dc41cfa8483a2a658a09cd",
+      "bytes": 1534
+    },
+    {
+      "path": "exam/schemas/S-M014-v1.v1.json",
+      "sha256": "0fd427da3879eb88a3a1be6c58289c4f7f731d66f54cfed3b623e72c2e89301a",
+      "bytes": 1592
+    },
+    {
+      "path": "exam/schemas/S-M015-v1.v1.json",
+      "sha256": "ac534f45591c8afad86d5e261d78391ddcec551c89acdf3c7059b99effc2943b",
+      "bytes": 932
+    },
+    {
+      "path": "exam/schemas/S-M016-v1.v1.json",
+      "sha256": "0815aee883121e2d94491a6fb75417bf69ade59c74c793fec7f6497e451b721f",
+      "bytes": 1557
+    },
+    {
+      "path": "exam/schemas/S-M023-v1.v1.json",
+      "sha256": "f1d000c87c2f6f699c201a2d48ae71e5ca69ac2e0995a43d0bff9431e13e1885",
+      "bytes": 1469
+    },
+    {
+      "path": "exam/schemas/S-M036-v1.v1.json",
+      "sha256": "980597eb3f9cf12440db15711ca0dc3c00bb532bc382b9b0abbcdc77bf79454f",
+      "bytes": 1362
+    },
+    {
+      "path": "exam/schemas/S-M037-v1.v1.json",
+      "sha256": "6d59597a836f2802390ae8b37b32a851bc797f2dfb49c1355d6c08e25b6d3533",
+      "bytes": 1208
+    },
+    {
+      "path": "exam/schemas/S-M038-v1.v1.json",
+      "sha256": "8ab4f387522e2e59862d4128946e8b8875545b2b6a79c91791ec7d26321c1e97",
+      "bytes": 1933
+    },
+    {
+      "path": "exam/schemas/S-M039-v1.v1.json",
+      "sha256": "3185ea38972bce6a43178b8311239ec98d9cb1858cb9b0643188341a325a8047",
+      "bytes": 1240
+    },
+    {
+      "path": "exam/schemas/S-M046-v1.v1.json",
+      "sha256": "bcbc87b8d8703f9d7f2ad4a79be8b16346e2c181cb0ac0869ba10179e750f96f",
+      "bytes": 1280
+    },
+    {
+      "path": "exam/schemas/S-M052-v1.v1.json",
+      "sha256": "124a5a7c9ab26099d3b946e6b3e05f9643bf0d9d3d487b2f5eeb94b1118362b9",
+      "bytes": 1323
+    },
+    {
+      "path": "exam/schemas/S-M064-v1.v1.json",
+      "sha256": "b90f51495146a0c49ab81eab60d9e20228005ca8a3c7fcc929ccfa456ed3bad9",
+      "bytes": 1311
+    },
+    {
+      "path": "exam/schemas/S-M065-v1.v1.json",
+      "sha256": "da5bbfecaca71f56821271be1608885aa1012d693cd63d4455c960eb5cb98be3",
+      "bytes": 1280
+    },
+    {
+      "path": "exam/schemas/S-M079-v1.v1.json",
+      "sha256": "48bd4c3291b5ed7cf63816d27f75de497ac616de2f9df225a88330853f38c290",
+      "bytes": 1127
+    },
+    {
+      "path": "exam/schemas/S-M080-v1.v1.json",
+      "sha256": "8e16de62f3f22e10726cb4761b83becaed63a8212c873ef760ac6962e6e29e2b",
+      "bytes": 1143
+    },
+    {
+      "path": "exam/schemas/S-M083-v1.v1.json",
+      "sha256": "3da87878a32b028011bb275fe85c8689c5185e360edbebcaec3553c7e9872517",
+      "bytes": 1217
+    },
+    {
+      "path": "exam/schemas/S-M097-v1.v1.json",
+      "sha256": "101d19779d5fd37e0b8b9abfed84ac94deaa579b58b5da7bf5b24eaca2a7fdbe",
+      "bytes": 1439
+    },
+    {
+      "path": "exam/schemas/S-M099-v1.v1.json",
+      "sha256": "051967ad3c19e2913408be6ebffae9a88bbd03ac323927df60fcd65a54986e3c",
+      "bytes": 1542
+    },
+    {
+      "path": "exam/schemas/S-M104-v1.v1.json",
+      "sha256": "f5d6e4422b78091c6c3f2214e2825a303bc9c913b0d04965ac3cc960948fe167",
+      "bytes": 1381
+    },
+    {
+      "path": "exam/schemas/S-M112-v1.v1.json",
+      "sha256": "caf8bdeabbe2d258570238c58c2ea1fc24e8420981e83c121038a7436391943b",
+      "bytes": 1673
+    },
+    {
+      "path": "exam/schemas/S-M124-v1.v1.json",
+      "sha256": "5f71c6e512d419d7ff2362c6162d6ef7bd611286702487e3b46058b59b1981fb",
+      "bytes": 1207
+    },
+    {
+      "path": "lib/examGate.js",
+      "sha256": "cd857f39106fb24150ffb3914caa28dc819a7a0b18f3293c43e9d07829ba5292",
+      "bytes": 4322
+    },
+    {
+      "path": "lib/examLedger.js",
+      "sha256": "b47fc178d14cac2093ec458d926f2e0e494b88f110c13fc27c192cbdcff18df8",
+      "bytes": 32264
+    },
+    {
+      "path": "lib/examReviewGate.js",
+      "sha256": "4bc92d4be92b5a472fcf091b6716c1027a9fb1660efe9ae2082157113e7a5d52",
+      "bytes": 1088
+    },
+    {
+      "path": "lib/examRoutes.js",
+      "sha256": "85b970e4b30f31e2f5bc7b4ea970efb78629479c7b28183e3beca91346895ca4",
+      "bytes": 19703
+    },
+    {
+      "path": "lib/examUtil.js",
+      "sha256": "e507f715530dc02a0ba06c6b0a8d41ef896a6975bfeca81931414bd6050b83c7",
+      "bytes": 5885
+    },
+    {
+      "path": "lib/examV17.js",
+      "sha256": "75b7b803f400db71b867830234fce0c4de9ff181ce8be1b0b39ca6907c5a6437",
+      "bytes": 59276
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "a1c75d39ed8763471e3e3bac18efbeb91baad486751b818a2ec7ebc2f064f6a2",
+      "bytes": 24573
+    },
+    {
+      "path": "package.json",
+      "sha256": "233488e3625b3cb5e87952d376c609a55f7c350baca1876dd9632ab634be6f50",
+      "bytes": 491
+    },
+    {
+      "path": "public/js/app.js",
+      "sha256": "6d4e07af82b8be063db5c9ca07e2e2ef24b7b9b6a2e9e8d3938741d454d997ac",
+      "bytes": 611804
+    },
+    {
+      "path": "public/js/examBadge.js",
+      "sha256": "4355f53aa78e89e8df4510c35f0a09656e056946a04aeadcafec5f44d2b1d520",
+      "bytes": 14627
+    },
+    {
+      "path": "public/js/examFieldRenderers.js",
+      "sha256": "39aea2c09e9a70f38f450a50b5ec4f7a97eb9b70110ffc4e9a12362152eddb67",
+      "bytes": 27559
+    },
+    {
+      "path": "public/js/notes.js",
+      "sha256": "a6b6cfc567b536b24dee241697473a369e2fa539e8720c735ba563407189a5b0",
+      "bytes": 60267
+    },
+    {
+      "path": "public/js/stockReviewUI.js",
+      "sha256": "2e528a13c3a809839bbba68c4ae28394ebc662dfe9ce9a652e0ae883347b1076",
+      "bytes": 34115
+    },
+    {
+      "path": "routes/aiRoutes.js",
+      "sha256": "90062813ceef97182b79ac7b0a821cc0da91029e0607652acf98e8e53f21a6a5",
+      "bytes": 35215
+    },
+    {
+      "path": "scripts/build_g4_manifest.js",
+      "sha256": "f8ca5c1ebf1c02d8acf4e2adf70592c4b3cfe90cc94aa3224f99a1b631d6d9df",
+      "bytes": 4673
+    },
+    {
+      "path": "scripts/build_v17_exam_assets.js",
+      "sha256": "3faf1af900d426ad96c607f3f37cebf08f09be9bd515b122ef650a9d0ee6986f",
+      "bytes": 44199
+    },
+    {
+      "path": "scripts/check_outsource_readiness.js",
+      "sha256": "68a98dfc62418997e1b74053d1dda56cf4da0d4e942a5140e5cf8848aa229155",
+      "bytes": 12876
+    },
+    {
+      "path": "scripts/verify_g4_manifest.js",
+      "sha256": "11a599847369df79e85d397f3de4ea4635c9af3285cc9abfef0dab0d5c0a2bc8",
+      "bytes": 4675
+    },
+    {
+      "path": "start.bat",
+      "sha256": "32b7f5ea56d23fcf1a44ea5c7da5585039bd085ef3a03b0a7f95d9cf521c7732",
+      "bytes": 2753
+    },
+    {
+      "path": "start.vbs",
+      "sha256": "193109ae3007e7eb636daa88285d599df57119d099ffe392064820ba54ecf9ad",
+      "bytes": 7935
+    }
+  ]
+}

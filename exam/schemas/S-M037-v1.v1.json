@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaId": "S-M037-v1",
+  "schemaVersion": "v1",
+  "moduleId": "M037",
+  "promptId": "P-M037-v1",
+  "answerContractId": "AC-M037",
+  "answerContractVersion": "v1",
+  "rubricVersion": "rv-v17-1",
+  "inputType": "ai_answer",
+  "classification": "full",
+  "requiredSchema": {
+    "valuationConclusion": "string",
+    "assumptions": "array",
+    "sources": "array"
+  },
+  "localDeterministicFields": [
+    "pe",
+    "pb",
+    "marketCap",
+    "valuationFormula"
+  ],
+  "forbiddenFields": [
+    "pe",
+    "pb",
+    "marketCap",
+    "valuationFormula",
+    "本地估值计算数值",
+    "估值公式字段",
+    "未列字段",
+    "参考答案字段"
+  ],
+  "allowAdditionalProperties": false,
+  "g8Rules": [],
+  "promptFamily": "ai_answer_family",
+  "jsonSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "valuationConclusion",
+      "assumptions",
+      "sources"
+    ],
+    "properties": {
+      "valuationConclusion": {
+        "type": "string",
+        "minLength": 1
+      },
+      "assumptions": {
+        "type": "array"
+      },
+      "sources": {
+        "type": "array"
+      }
+    }
+  }
+}

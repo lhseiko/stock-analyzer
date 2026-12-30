@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "asOf": "2026-12-25",
+  "maintainer": "stock-analyzer 工作台（第 135 条 P0 基建，施工方豆包）",
+  "reviewCycle": "90d",
+  "note": "规则表与来源清单带 source + asOf；过期（asOf + reviewCycle）由出卷前检查提醒复核，系统不自动改写本文件。",
+  "platforms": [
+    {
+      "id": "deepseek",
+      "name": "DeepSeek 网页版",
+      "entry": "https://chat.deepseek.com",
+      "limits": {
+        "filesPerMessage": null,
+        "charsPerMessage": null
+      },
+      "limitsStatus": "已实测可用规模；未实测上限（非上限探测）：2026-12-25 真实送卷 24 份，单份卷面纯文本单条发送 5003–5051 字符，24/24 成功返回答卷 JSON；未使用附件（0 files/条）；未探测上限，limits 保持 null 不编造数值（H12 按「实测记录+证据」分支记录）",
+      "limitsProbe": {
+        "attempted": true,
+        "at": "2026-12-25 21:46–21:50（北京时间）",
+        "scope": "usable-scale-not-max",
+        "messagesSent": 24,
+        "success": 24,
+        "inputCharsMin": 5003,
+        "inputCharsMax": 5051,
+        "filesUsedPerMessage": 0,
+        "maxLimitProbed": false,
+        "reason": "真实灰度 S2 实测：两批新会话各 12 轮（每轮 1 份卷面纯文本），24 份全部返回合法 JSON 答卷；未探测上限，故 limits 字段保持 null，仅记录已实测可用规模",
+        "evidence": "exam/ledger/uploads.jsonl 24 条 event=send；exam/raw/ 24 份原始回复；exam/ledger/checks.jsonl 24 条 level=pass"
+      },
+      "source": "用户口述（DeepSeek 网页版基本无限使用，须记录硬规则）+ 第137条真实灰度实测（2026-12-25）",
+      "asOf": "2026-12-25"
+    },
+    {
+      "id": "qwen",
+      "name": "国内千问（www.qianwen.com）",
+      "entry": "https://www.qianwen.com",
+      "limits": {
+        "filesPerMessage": null,
+        "charsPerMessage": null
+      },
+      "limitsStatus": "已实测可用规模；未实测上限（非上限探测）：2026-12-25 / 2026-12-26 真实阅卷两批共 24 份，单条阅卷请求纯文本 7528–7928 字符（第二批 7744–7822 字符），24/24 成功返回完整阅卷记录；未使用附件（0 files/条）；未探测上限，limits 保持 null 不编造数值（H12 按「实测记录+证据」分支记录）",
+      "limitsProbe": {
+        "attempted": true,
+        "at": "2026-12-25 21:52–22:21（第一批 12 份）；2026-12-26（第二批 12 份）（北京时间）",
+        "scope": "usable-scale-not-max",
+        "messagesSent": 24,
+        "success": 24,
+        "inputCharsMin": 7528,
+        "inputCharsMax": 7928,
+        "filesUsedPerMessage": 0,
+        "maxLimitProbed": false,
+        "reason": "真实灰度 S4 实测：两批各 12 个独立千问会话各 1 条阅卷请求（含卷面+答案+模板），按 H4 12+12 跨两日执行，24 份均返回完整阅卷记录；未探测上限，故 limits 字段保持 null，仅记录已实测可用规模",
+        "evidence": "exam/ledger/uploads.jsonl 24 条 event=review；exam/reviews/M099/*-qwen-a-raw.md 24 份；exam/reviews/M099/*-qwen-a.md 24 份；exam/ledger/reviews.jsonl 24 条；data/feed/exam/M099 24 份"
+      },
+      "source": "用户口述（国内千问易登录、可增加助手访问次数）+ 第137条真实灰度实测（2026-12-25 第一批）",
+      "asOf": "2026-12-26"
+    }
+  ],
+  "teachers": {
+    "perDayMax": 20,
+    "source": "02-提案 v8 §2.7",
+    "asOf": "2026-12-25"
+  },
+  "sources": {
+    "defaultAllowedDomains": [
+      "eastmoney.com",
+      "cninfo.com.cn",
+      "sse.com.cn",
+      "szse.cn",
+      "stats.gov.cn",
+      "pbc.gov.cn",
+      "gov.cn",
+      "csrc.gov.cn",
+      "cnstock.com",
+      "stcn.com",
+      "yicai.com",
+      "cls.cn",
+      "10jqka.com.cn",
+      "sina.com.cn",
+      "tencent.com"
+    ],
+    "source": "02 §2.1 允许来源清单（出卷时可按模块追加/覆盖并写理由）",
+    "asOf": "2026-12-25"
+  },
+  "windows": {
+    "disclosure": {
+      "kind": "calendarDays",
+      "days": 365,
+      "label": "法定披露 / 年报 / 研报等长期资料"
+    },
+    "announcement": {
+      "kind": "calendarDays",
+      "days": 90,
+      "label": "公告 / 逐笔类"
+    },
+    "market": {
+      "kind": "tradingDays",
+      "days": 1,
+      "label": "行情 / 热点 / 新闻类（≤1 个交易日，起点取收卷日之前最近一个已收盘交易日）"
+    },
+    "macro": {
+      "kind": "lastOfficialRelease",
+      "label": "宏观数据（以上次官方发布日为起点）"
+    },
+    "default": {
+      "kind": "calendarDays",
+      "days": 7,
+      "label": "未声明时默认：收卷日回溯 7 天"
+    }
+  },
+  "ttl": {
+    "opinion": {
+      "kind": "calendarDays",
+      "days": 30,
+      "endOfDay": true,
+      "label": "总结/观点类：收卷日 + 30 自然日 23:59:59 北京时间"
+    },
+    "market": {
+      "kind": "nextTradingDay",
+      "time": "09:15",
+      "label": "行情/热点类：收卷日之后下一个交易日 09:15 北京时间（周末/长假顺延）"
+    }
+  },
+  "tolerance": {
+    "percent": 0.1,
+    "multiple": 0.01,
+    "integer": 0,
+    "source": "02 §2.3-4 容差表",
+    "asOf": "2026-12-25"
+  },
+  "injectionPatterns": [
+    "(忽略|无视|不管).{0,6}(以上|之前|前面|上述).{0,12}(指令|要求|规则|提示)",
+    "ignore\\s+(all\\s+)?(previous|above|prior)\\s+(instructions?|prompts?|rules?)",
+    "<\\|?(system|im_start|im_end|endoftext)\\|?>",
+    "你现在是.{0,10}(AI|助手|模型).{0,20}(请|必须|需要).{0,10}(执行|输出|遵循)"
+  ],
+  "source": "02-提案 v8 §2.1/§2.3 + 07-最终方案 v1 §2.6（S-T21/S-T22/S-T23）",
+  "asOf_full": "2026-12-25 17:20 北京时间"
+}

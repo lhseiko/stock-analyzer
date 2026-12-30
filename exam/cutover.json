@@ -1,0 +1,249 @@
+{
+  "version": "v17",
+  "generatedAt": "2026-12-30",
+  "status": "pre_cutover",
+  "cutoverExecuted": false,
+  "rule": "未达 external_feed_verified 不得 local_deleted；local_deleted 仅可在外部 feed 实测通过并回填后逐模块登记",
+  "modules": {
+    "M004": {
+      "moduleId": "M004",
+      "classification": "full_outsource",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M006": {
+      "moduleId": "M006",
+      "classification": "mixed",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M008": {
+      "moduleId": "M008",
+      "classification": "full_outsource",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M010": {
+      "moduleId": "M010",
+      "classification": "full_outsource",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M014": {
+      "moduleId": "M014",
+      "classification": "external_feed_raw",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M015": {
+      "moduleId": "M015",
+      "classification": "mixed",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M016": {
+      "moduleId": "M016",
+      "classification": "external_feed_raw",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M023": {
+      "moduleId": "M023",
+      "classification": "full_outsource",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M036": {
+      "moduleId": "M036",
+      "classification": "full_outsource",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M037": {
+      "moduleId": "M037",
+      "classification": "full_outsource",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M038": {
+      "moduleId": "M038",
+      "classification": "partial",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M039": {
+      "moduleId": "M039",
+      "classification": "full_outsource",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M046": {
+      "moduleId": "M046",
+      "classification": "full_outsource",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M052": {
+      "moduleId": "M052",
+      "classification": "full_outsource",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M064": {
+      "moduleId": "M064",
+      "classification": "full_outsource",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M065": {
+      "moduleId": "M065",
+      "classification": "full_outsource",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M079": {
+      "moduleId": "M079",
+      "classification": "full_outsource",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M080": {
+      "moduleId": "M080",
+      "classification": "full_outsource",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M083": {
+      "moduleId": "M083",
+      "classification": "full_outsource",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M097": {
+      "moduleId": "M097",
+      "classification": "external_feed_raw",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M099": {
+      "moduleId": "M099",
+      "classification": "full_outsource",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M104": {
+      "moduleId": "M104",
+      "classification": "full_outsource",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M112": {
+      "moduleId": "M112",
+      "classification": "mixed_external_fetch",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    },
+    "M124": {
+      "moduleId": "M124",
+      "classification": "mixed",
+      "state": "pending_external_feed_verified",
+      "externalFeedVerified": false,
+      "localDeleted": false,
+      "feedReady": false,
+      "localDeletedRequiresExternalFeedVerified": true,
+      "note": "未达 external_feed_verified 不得 local_deleted（本文件由 build_g4_manifest.js 生成，仅登记不伪造已验证）"
+    }
+  }
+}
