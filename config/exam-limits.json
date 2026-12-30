@@ -1,0 +1,373 @@
+{
+  "version": "v17",
+  "updatedAt": "2026-12-30",
+  "scope": {
+    "watchlist": [
+      "601318",
+      "600909",
+      "000783",
+      "600460",
+      "688289",
+      "603288",
+      "603014"
+    ],
+    "removedCount": 1,
+    "observationPoolPermanentlyExcludedCount": 3,
+    "scopeRule": "仅 7 只自选股；已删除代码与观察池 3 只永久排除，不进入任何考试/调度/容量/配额范围"
+  },
+  "assignmentMode": "platform_group",
+  "windowPolicy": "per_lane",
+  "KRange": [
+    3,
+    7
+  ],
+  "defaultK": 4,
+  "maxSymbolsPerLane": 3,
+  "T": 4,
+  "S_cap": 8,
+  "overhead": 6,
+  "maxT": 7,
+  "panelMaxExtraVotesPerDay": 24,
+  "takerDailyQuota": 102,
+  "takerQuota": 102,
+  "globalQuota": 102,
+  "graderDailyQuota": 110,
+  "graderQuota": 110,
+  "lanes": [
+    {
+      "laneId": "deepseek-A",
+      "platformKey": "deepseek",
+      "assignedSymbols": [
+        "601318",
+        "600909"
+      ],
+      "quota": 26,
+      "maxConcurrent": 1,
+      "windows": [
+        {
+          "windowId": "slot-601318",
+          "platformKey": "deepseek",
+          "loginAccountHash": "account-deepseek-A",
+          "profileDirHash": "profile-deepseek-A",
+          "accountFingerprintHash": "6367fa3dedf0b551077b0205e756dd20ddd53b9e8a91df5f4c615d30843b5e3b"
+        }
+      ]
+    },
+    {
+      "laneId": "qwen-B",
+      "platformKey": "qwen",
+      "assignedSymbols": [
+        "000783",
+        "600460"
+      ],
+      "quota": 26,
+      "maxConcurrent": 1,
+      "windows": [
+        {
+          "windowId": "slot-000783",
+          "platformKey": "qwen",
+          "loginAccountHash": "account-qwen-B",
+          "profileDirHash": "profile-qwen-B",
+          "accountFingerprintHash": "070b5eea83fbde490b617677119ff53b1967cfdf7be0b719253bd3132db6c145"
+        }
+      ]
+    },
+    {
+      "laneId": "glm-C",
+      "platformKey": "glm",
+      "assignedSymbols": [
+        "688289",
+        "603288"
+      ],
+      "quota": 25,
+      "maxConcurrent": 1,
+      "windows": [
+        {
+          "windowId": "slot-688289",
+          "platformKey": "glm",
+          "loginAccountHash": "account-glm-C",
+          "profileDirHash": "profile-glm-C",
+          "accountFingerprintHash": "b0d09a54370ee7d4bdbebf19579126c719fd2462e840696e0a924cf8747df466"
+        }
+      ]
+    },
+    {
+      "laneId": "chatgpt-D",
+      "platformKey": "chatgpt",
+      "assignedSymbols": [
+        "603014"
+      ],
+      "quota": 25,
+      "maxConcurrent": 1,
+      "windows": [
+        {
+          "windowId": "slot-603014",
+          "platformKey": "chatgpt",
+          "loginAccountHash": "account-chatgpt-D",
+          "profileDirHash": "profile-chatgpt-D",
+          "accountFingerprintHash": "785e625a115659618349bd6800bc11ec8d3521244cb37f837e234d12b72a5af6"
+        }
+      ]
+    }
+  ],
+  "k3": {
+    "K": 3,
+    "T": 3,
+    "assignmentMode": "platform_group",
+    "windowPolicy": "per_lane",
+    "lanes": [
+      {
+        "laneId": "deepseek-A",
+        "platformKey": "deepseek",
+        "assignedSymbols": [
+          "601318",
+          "600909",
+          "000783"
+        ],
+        "quota": 34,
+        "maxConcurrent": 1
+      },
+      {
+        "laneId": "qwen-B",
+        "platformKey": "qwen",
+        "assignedSymbols": [
+          "600460",
+          "688289"
+        ],
+        "quota": 34,
+        "maxConcurrent": 1
+      },
+      {
+        "laneId": "chatgpt-D",
+        "platformKey": "chatgpt",
+        "assignedSymbols": [
+          "603288",
+          "603014"
+        ],
+        "quota": 34,
+        "maxConcurrent": 1
+      }
+    ],
+    "auxLane": "chatgpt-D",
+    "stockLoads": {
+      "deepseek-A": 27,
+      "qwen-B": 18,
+      "chatgpt-D": 21
+    },
+    "auxLoads": {
+      "deepseek-A": 0,
+      "qwen-B": 0,
+      "chatgpt-D": 4
+    },
+    "maxQuarterlyPapersPerDay": 3,
+    "maxQuarterlyPapersPerWindowPerDay": 1,
+    "heaviestDay": {
+      "aiPapers": 69,
+      "tasks": 72
+    },
+    "emergencyOnly": true,
+    "productionDefault": false
+  },
+  "auxRoutes": [
+    {
+      "auxRouteId": "M104-daily",
+      "moduleId": "M104",
+      "targetLane": "chatgpt-D",
+      "targetWindow": "slot-603014",
+      "countsT": false,
+      "countsGlobal102": true,
+      "countsQuotaD": true
+    },
+    {
+      "auxRouteId": "M010-0935",
+      "moduleId": "M010",
+      "targetLane": "chatgpt-D",
+      "targetWindow": "slot-603014",
+      "countsT": false,
+      "countsGlobal102": true,
+      "countsQuotaD": true
+    },
+    {
+      "auxRouteId": "M010-1530",
+      "moduleId": "M010",
+      "targetLane": "chatgpt-D",
+      "targetWindow": "slot-603014",
+      "countsT": false,
+      "countsGlobal102": true,
+      "countsQuotaD": true
+    },
+    {
+      "auxRouteId": "M079-weekly",
+      "moduleId": "M079",
+      "targetLane": "chatgpt-D",
+      "targetWindow": "slot-603014",
+      "countsT": false,
+      "countsGlobal102": false,
+      "countsQuotaD": true
+    },
+    {
+      "auxRouteId": "M080-weekly",
+      "moduleId": "M080",
+      "targetLane": "chatgpt-D",
+      "targetWindow": "slot-603014",
+      "countsT": false,
+      "countsGlobal102": false,
+      "countsQuotaD": true
+    },
+    {
+      "auxRouteId": "M015-weekly",
+      "moduleId": "M015",
+      "targetLane": "chatgpt-D",
+      "targetWindow": "slot-603014",
+      "countsT": false,
+      "countsGlobal102": false,
+      "countsQuotaD": true
+    },
+    {
+      "auxRouteId": "M112-on-demand",
+      "moduleId": "M112",
+      "targetLane": "chatgpt-D",
+      "targetWindow": "slot-603014",
+      "countsT": false,
+      "countsGlobal102": true,
+      "countsQuotaD": true,
+      "requiresExplicitSymbol": true
+    },
+    {
+      "auxRouteId": "M014-feed",
+      "moduleId": "M014",
+      "targetLane": "workbench-feed-ingest",
+      "targetWindow": null,
+      "countsT": false,
+      "countsGlobal102": false,
+      "countsQuotaD": false,
+      "owner": "workbench-feed-ingest"
+    },
+    {
+      "auxRouteId": "M016-feed",
+      "moduleId": "M016",
+      "targetLane": "workbench-feed-ingest",
+      "targetWindow": null,
+      "countsT": false,
+      "countsGlobal102": false,
+      "countsQuotaD": false,
+      "owner": "workbench-feed-ingest"
+    },
+    {
+      "auxRouteId": "M097-event-feed",
+      "moduleId": "M097",
+      "targetLane": "workbench-feed-ingest",
+      "targetWindow": null,
+      "countsT": false,
+      "countsGlobal102": false,
+      "countsQuotaD": false,
+      "owner": "workbench-feed-ingest"
+    }
+  ],
+  "graders": {
+    "doubao": {
+      "graderId": "doubao",
+      "maxConcurrent": 4,
+      "quota": 50,
+      "dailyQuota": 50,
+      "enabled": true,
+      "substituteEnabled": true,
+      "panelEnabled": true
+    },
+    "WorkBuddy": {
+      "graderId": "WorkBuddy",
+      "maxConcurrent": 2,
+      "quota": 20,
+      "dailyQuota": 20,
+      "enabled": true,
+      "substituteEnabled": true,
+      "panelEnabled": true
+    },
+    "Trae": {
+      "graderId": "Trae",
+      "maxConcurrent": 2,
+      "quota": 20,
+      "dailyQuota": 20,
+      "enabled": true,
+      "substituteEnabled": true,
+      "panelEnabled": true
+    },
+    "dsh": {
+      "graderId": "dsh",
+      "maxConcurrent": 2,
+      "quota": 20,
+      "dailyQuota": 20,
+      "enabled": false,
+      "dailyOverflowEnabled": false,
+      "substituteEnabled": true,
+      "panelEnabled": true
+    }
+  },
+  "costPriority": "quota_first",
+  "paidPoolMode": "balanced_paid_pool",
+  "paidOverflowBaselines": {
+    "normal16": {
+      "WorkBuddy": 8,
+      "Trae": 8
+    },
+    "heaviest20": {
+      "WorkBuddy": 10,
+      "Trae": 10
+    },
+    "dshExplicitEnabled": {
+      "normal16": {
+        "WorkBuddy": 6,
+        "Trae": 5,
+        "dsh": 5
+      },
+      "heaviest20": {
+        "WorkBuddy": 7,
+        "Trae": 7,
+        "dsh": 6
+      }
+    }
+  },
+  "g04CostBoundary": {
+    "status": "pending_user_confirmation",
+    "maxNormalPaid": 16,
+    "maxHeaviestPaid": 20,
+    "approvalRequiredBeforeLiveBilling": true,
+    "note": "收费溢出费用上限与单价来源未获用户拍板前不得实跑计费"
+  },
+  "panel": {
+    "maxExtraVotesPerDay": 24,
+    "order": [
+      "WorkBuddy",
+      "Trae",
+      "dsh",
+      "豆包"
+    ],
+    "doubaoRequiresRemainingQuota": true,
+    "timeBoundMinutes": 720,
+    "excludeFromPrimaryE2E": true
+  },
+  "overflow": {
+    "allowOverflow": false,
+    "maxCarryOverDays": 1
+  },
+  "carryOverPolicy": {
+    "normal": "待续跑",
+    "maxCarryOverDays": 1,
+    "expireState": "未交卷",
+    "expireCode": "CARRYOVER_EXPIRED",
+    "priorityHardDeadline": "09:00"
+  },
+  "preopen": {
+    "target": "09:20",
+    "flag": "preopenBackfillMissed",
+    "states": [
+      false,
+      true,
+      "n/a"
+    ],
+    "onlyEvaluateAt": "D+1 09:20"
+  },
+  "scheduleFile": "exam/schedule.json",
+  "limitsFile": "exam/limits.json",
+  "answerContractsFile": "exam/answer-contracts.json"
+}

@@ -58,6 +58,10 @@ echo.
 REM 用一个独立的延迟进程打开浏览器（不阻塞服务器主进程）
 start "" /min cmd /c "ping -n 4 127.0.0.1 >nul & start http://localhost:3005"
 
+REM Task 149: outsource switch (default off / M008 local card on; controlled by apply_outsource_switch.js only)
+set "EXAM_OUTSOURCE=on"
+set "EXAM_M008_LOCAL_CARD=on"
+REM Task 155 v17: 全量试卷模式；本地生成入口已停用（不再配置 M099 本地生成开关）
 REM 前台运行 node：node 本身是常驻服务进程，会一直保持此窗口（绝不闪退）。
 REM 关闭此窗口即停止服务器。
 "%NODE_EXE%" server.js

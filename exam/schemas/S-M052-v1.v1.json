@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaId": "S-M052-v1",
+  "schemaVersion": "v1",
+  "moduleId": "M052",
+  "promptId": "P-M052-v1",
+  "answerContractId": "AC-M052",
+  "answerContractVersion": "v1",
+  "rubricVersion": "rv-v17-1",
+  "inputType": "ai_answer",
+  "classification": "full",
+  "requiredSchema": {
+    "expenseAnalysis": "string",
+    "evidence": "array",
+    "period": "string",
+    "sources": "array"
+  },
+  "localDeterministicFields": [
+    "sellingExpense",
+    "adminExpense",
+    "rdExpense",
+    "financeExpense"
+  ],
+  "forbiddenFields": [
+    "sellingExpense",
+    "adminExpense",
+    "rdExpense",
+    "financeExpense",
+    "本地财务图表原始数值",
+    "未列字段",
+    "参考答案字段"
+  ],
+  "allowAdditionalProperties": false,
+  "g8Rules": [],
+  "promptFamily": "ai_answer_family",
+  "jsonSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "expenseAnalysis",
+      "evidence",
+      "period",
+      "sources"
+    ],
+    "properties": {
+      "expenseAnalysis": {
+        "type": "string",
+        "minLength": 1
+      },
+      "evidence": {
+        "type": "array"
+      },
+      "period": {
+        "type": "string",
+        "minLength": 1
+      },
+      "sources": {
+        "type": "array"
+      }
+    }
+  }
+}

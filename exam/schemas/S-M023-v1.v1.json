@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaId": "S-M023-v1",
+  "schemaVersion": "v1",
+  "moduleId": "M023",
+  "promptId": "P-M023-v1",
+  "answerContractId": "AC-M023",
+  "answerContractVersion": "v1",
+  "rubricVersion": "rv-v17-1",
+  "inputType": "ai_answer",
+  "classification": "full",
+  "requiredSchema": {
+    "technicalSummary": "string",
+    "levels": "array",
+    "evidence": "array",
+    "asOf": "string"
+  },
+  "localDeterministicFields": [
+    "ma5",
+    "ma10",
+    "ma20",
+    "volumeRatio",
+    "macd"
+  ],
+  "forbiddenFields": [
+    "ma5",
+    "ma10",
+    "ma20",
+    "volumeRatio",
+    "macd",
+    "本地技术指标字段",
+    "均线数值字段",
+    "未列字段",
+    "参考答案字段"
+  ],
+  "allowAdditionalProperties": false,
+  "g8Rules": [
+    "levels 属分析判断可为数值；ma5/ma10/ma20/volumeRatio/macd 等本地指标不得重答"
+  ],
+  "promptFamily": "ai_answer_family",
+  "jsonSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "technicalSummary",
+      "levels",
+      "evidence",
+      "asOf"
+    ],
+    "properties": {
+      "technicalSummary": {
+        "type": "string",
+        "minLength": 1
+      },
+      "levels": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "evidence": {
+        "type": "array"
+      },
+      "asOf": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

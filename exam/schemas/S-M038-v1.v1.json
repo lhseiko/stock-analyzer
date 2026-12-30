@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaId": "S-M038-v1",
+  "schemaVersion": "v1",
+  "moduleId": "M038",
+  "promptId": "P-M038-v1",
+  "answerContractId": "AC-M038",
+  "answerContractVersion": "v1",
+  "rubricVersion": "rv-v17-1",
+  "inputType": "ai_answer",
+  "classification": "partial",
+  "requiredSchema": {
+    "earningsSummary": "string",
+    "keyMetrics": "array",
+    "period": "string",
+    "sources": "array"
+  },
+  "localDeterministicFields": [
+    "revenue",
+    "netProfit",
+    "eps",
+    "roe",
+    "reportPeriod"
+  ],
+  "forbiddenFields": [
+    "revenue",
+    "netProfit",
+    "eps",
+    "roe",
+    "reportPeriod",
+    "本地财报表数值",
+    "预测字段",
+    "keyMetrics 内数值",
+    "未列字段",
+    "参考答案字段"
+  ],
+  "allowAdditionalProperties": false,
+  "g8Rules": [
+    "keyMetrics 每项仅允许 {metricRef, interpretation} 两个字符串字段；数值禁填；metricRef 只能引用本地指标"
+  ],
+  "promptFamily": "ai_answer_family",
+  "jsonSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "earningsSummary",
+      "keyMetrics",
+      "period",
+      "sources"
+    ],
+    "properties": {
+      "earningsSummary": {
+        "type": "string",
+        "minLength": 1
+      },
+      "keyMetrics": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "metricRef",
+            "interpretation"
+          ],
+          "properties": {
+            "metricRef": {
+              "type": "string",
+              "minLength": 1
+            },
+            "interpretation": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "period": {
+        "type": "string",
+        "minLength": 1
+      },
+      "sources": {
+        "type": "array"
+      }
+    }
+  }
+}

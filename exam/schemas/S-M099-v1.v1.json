@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaId": "S-M099-v1",
+  "schemaVersion": "v1",
+  "moduleId": "M099",
+  "promptId": "P-M099-v1",
+  "answerContractId": "AC-M099",
+  "answerContractVersion": "v1",
+  "rubricVersion": "rv-v17-1",
+  "inputType": "ai_answer",
+  "classification": "full",
+  "requiredSchema": {
+    "whatHappened": "string",
+    "why": "string",
+    "whatNext": "string",
+    "sources": "array",
+    "asOf": "string"
+  },
+  "localDeterministicFields": [
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume",
+    "amount",
+    "turnoverRate",
+    "pctChange"
+  ],
+  "forbiddenFields": [
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume",
+    "amount",
+    "turnoverRate",
+    "pctChange",
+    "本地行情数值",
+    "价格成交数值",
+    "旧本地复盘",
+    "未列字段",
+    "参考答案字段"
+  ],
+  "allowAdditionalProperties": false,
+  "g8Rules": [],
+  "promptFamily": "ai_answer_family",
+  "jsonSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "whatHappened",
+      "why",
+      "whatNext",
+      "sources",
+      "asOf"
+    ],
+    "properties": {
+      "whatHappened": {
+        "type": "string",
+        "minLength": 1
+      },
+      "why": {
+        "type": "string",
+        "minLength": 1
+      },
+      "whatNext": {
+        "type": "string",
+        "minLength": 1
+      },
+      "sources": {
+        "type": "array"
+      },
+      "asOf": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}
