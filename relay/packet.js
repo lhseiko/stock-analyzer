@@ -207,6 +207,7 @@ function buildPacket(opts) {
   if (Array.isArray(statusOptions) && statusOptions.length) {
     lines.push('STATUS: ' + statusOptions[0]);
     for (const alt of statusOptions.slice(1)) lines.push('（若结论不是上一行，把上一行整体改为：STATUS: ' + alt + '）');
+    lines.push('状态说明：顶部 STATUS: 是回复标记块的流程状态；正文标准文件头的「状态：」是报告文件状态，验收报告固定写「状态：有效」。两者不得混写；「已归档 / 无」「待执行 / 施工方(...)」不得写进正文「状态：」行。');
   } else {
     lines.push('STATUS: ' + expectedStatus);
   }

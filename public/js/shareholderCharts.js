@@ -29,24 +29,24 @@ const ShareholderCharts = {
 
     const summary = this._buildSummary(d);
     const holderCard = d.holderCountTrendAvailable
-      ? `<div class="chart-card large"><h3>👥 股东户数走势${d.priceTrendAvailable ? '<label class="sh-toggle"><input type="checkbox" id="shHolderPriceToggle" checked> 叠加股价走势</label>' : ''}</h3><div id="shHolderTrend" class="chart"></div></div>`
-      : `<div class="chart-card large"><h3>👥 股东户数走势</h3><div class="sh-empty">暂无股东户数数据（F10 未披露或接口暂不可用）</div></div>`;
+      ? `<div class="chart-card large" id="shHolderCountCard" data-module-id="M098"><h3>👥 股东户数走势${d.priceTrendAvailable ? '<label class="sh-toggle"><input type="checkbox" id="shHolderPriceToggle" checked> 叠加股价走势</label>' : ''}</h3><div id="shHolderTrend" class="chart"></div></div>`
+      : `<div class="chart-card large" id="shHolderCountCard" data-module-id="M098"><h3>👥 股东户数走势</h3><div class="sh-empty">暂无股东户数数据（F10 未披露或接口暂不可用）</div></div>`;
 
     const instHoldCard = d.institutionHoldingsAvailable
-      ? `<div class="chart-card large"><h3>🏦 机构持仓变化<span class="sh-sub">（按报告期：机构家数 / 占流通股比）</span></h3><div id="shInstHoldTrend" class="chart"></div><div id="shInstHoldNote"></div></div>`
-      : `<div class="chart-card large"><h3>🏦 机构持仓变化</h3><div class="sh-empty">暂无机构持仓数据（F10 未披露或接口暂不可用）</div></div>`;
+      ? `<div class="chart-card large" id="shInstHoldCard" data-module-id="M114"><h3>🏦 机构持仓变化<span class="sh-sub">（按报告期：机构家数 / 占流通股比）</span></h3><div id="shInstHoldTrend" class="chart"></div><div id="shInstHoldNote"></div></div>`
+      : `<div class="chart-card large" id="shInstHoldCard" data-module-id="M114"><h3>🏦 机构持仓变化</h3><div class="sh-empty">暂无机构持仓数据（F10 未披露或接口暂不可用）</div></div>`;
 
     const fundCard = d.fundHoldingsAvailable
-      ? `<div class="chart-card large"><h3>📊 基金持股<span class="sh-sub">（最新报告期前 10 大持仓基金）</span></h3><div id="shFundHold" class="sh-holders"></div></div>`
-      : `<div class="chart-card large"><h3>📊 基金持股</h3><div class="sh-empty">暂无基金持股数据（F10 未披露或接口暂不可用）</div></div>`;
+      ? `<div class="chart-card large" id="shFundHoldCard" data-module-id="M115"><h3>📊 基金持股<span class="sh-sub">（最新报告期前 10 大持仓基金）</span></h3><div id="shFundHold" class="sh-holders"></div></div>`
+      : `<div class="chart-card large" id="shFundHoldCard" data-module-id="M115"><h3>📊 基金持股</h3><div class="sh-empty">暂无基金持股数据（F10 未披露或接口暂不可用）</div></div>`;
 
     const topShareholdersRatioCard = d.topShareholdersAvailable
-      ? `<div class="chart-card large"><h3>📊 前十大股东持股比例<span class="sh-sub">（最新报告期：${d.topShareholders[0]?.endDate || '—'}）</span></h3><div id="shTopHoldersPie" class="chart"></div><div id="shTopHoldersPieNote"></div></div>`
-      : `<div class="chart-card large"><h3>📊 前十大股东持股比例</h3><div class="sh-empty">暂无十大股东数据（F10 未披露或接口暂不可用）</div></div>`;
+      ? `<div class="chart-card large" id="shTopRatioCard" data-module-id="M116"><h3>📊 前十大股东持股比例<span class="sh-sub">（最新报告期：${d.topShareholders[0]?.endDate || '—'}）</span></h3><div id="shTopHoldersPie" class="chart"></div><div id="shTopHoldersPieNote"></div></div>`
+      : `<div class="chart-card large" id="shTopRatioCard" data-module-id="M116"><h3>📊 前十大股东持股比例</h3><div class="sh-empty">暂无十大股东数据（F10 未披露或接口暂不可用）</div></div>`;
 
     const holdersCard = d.topShareholdersAvailable
-      ? `<div class="chart-card large"><h3>📋 十大股东明细<span class="sh-sub">（最新报告期：${d.topShareholders[0]?.endDate || '—'}）</span></h3><div id="shTopHolders" class="sh-holders"></div></div>`
-      : `<div class="chart-card large"><h3>📋 十大股东明细</h3><div class="sh-empty">暂无十大股东数据（F10 未披露或接口暂不可用）</div></div>`;
+      ? `<div class="chart-card large" id="shTopHoldersCard" data-module-id="M117"><h3>📋 十大股东明细<span class="sh-sub">（最新报告期：${d.topShareholders[0]?.endDate || '—'}）</span></h3><div id="shTopHolders" class="sh-holders"></div></div>`
+      : `<div class="chart-card large" id="shTopHoldersCard" data-module-id="M117"><h3>📋 十大股东明细</h3><div class="sh-empty">暂无十大股东数据（F10 未披露或接口暂不可用）</div></div>`;
 
     container.innerHTML = `
       ${summary}

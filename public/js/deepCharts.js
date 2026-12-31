@@ -1615,6 +1615,12 @@ const DeepCharts = {
   _triggerAi(type, symbol, stockName, force) {
     if (!symbol) return;
     if (type === 'earnings') { this._loadEarningsFeed(symbol, stockName); return; }
+    const skipMod = type === 'research' ? 'M064' : (type === 'announcements' ? 'M065' : null);
+    if (skipMod && window.ExamFieldRenderers && window.ExamFieldRenderers.shouldSkipLocal(skipMod)) {
+      const el0 = type === 'research' ? document.getElementById('deepResearchReports') : document.getElementById('deepAnnouncements');
+      if (el0) el0.innerHTML = '<div class="ai-empty">外部试卷模式：显示已校验外部答案（无有效答案时保留已有内容/空态），不新调本地模型</div>';
+      return;
+    }
     const elKey = type + '_' + symbol;
     this._aiInflight = this._aiInflight || {};
     if (this._aiInflight[elKey]) return; // 已在请求，避免重复
@@ -2008,22 +2014,14 @@ const DeepCharts = {
     const flags = (ai.stale ? ' · 提示词已更新' : '')
       + (ai.expired ? ' · ⚠️ 旧结论（生成于 ' + expiredAsOf + '，不会自动重新生成）' : '');
     el.innerHTML = `<div class="mx-summary">${paras}</div>
-      <div class="ai-holder-foot"><span class="ai-holder-date">${dateStr}${ai.model ? ' · ' + this.escapeHtml(ai.model) : ''}${flags}</span>
-      <button class="ai-trigger-btn" id="deepSummaryBtn" type="button">重新生成</button></div>`;
-    this._bindDeepSummaryBtn();
+      <div class="ai-holder-foot"><span class="ai-holder-date">${dateStr}${ai.model ? ' · ' + this.escapeHtml(ai.model) : ''}${flags}</span></div>`;
   },
 
   _renderDeepSummaryEmpty(note) {
     const el = document.getElementById('deepSummary');
     if (!el) return;
-    el.innerHTML = `<div class="data-empty">${note ? this.escapeHtml(note) + '<br><br>' : ''}汇总本页所有卡片（业绩、估值、财报、股东、研报公告等）生成一段总览。打开页面不消耗额度，点击按钮才生成。<br><br>
-      <button class="ai-trigger-btn" id="deepSummaryBtn" type="button">✨ 生成全卡片总结</button></div>`;
-    this._bindDeepSummaryBtn();
-  },
-
-  _bindDeepSummaryBtn() {
-    const btn = document.getElementById('deepSummaryBtn');
-    if (btn) btn.onclick = () => this._triggerDeepSummary(this._symbol, this._stockName);
+    // [第 144 条] 本地生成已下线：始终为只读，无「生成/重新生成」按钮，不发起本地 POST。
+    el.innerHTML = `<div class="data-empty">${note ? this.escapeHtml(note) + '<br><br>' : ''}暂无本地旧缓存（只读，非外部答案）。</div>`;
   },
 
   renderDeepSummary(ai, symbol, stockName) {
@@ -2044,45 +2042,6 @@ const DeepCharts = {
         } else { this._renderDeepSummaryEmpty(''); }
       })
       .catch(() => { if (this._symbol === symbol) this._renderDeepSummaryEmpty(''); });
-  },
-
-  _triggerDeepSummary(symbol, stockName) {
-    if (!symbol) return;
-    const key = 'deepSummary_' + symbol;
-    this._aiInflight = this._aiInflight || {};
-    if (this._aiInflight[key]) return;
-    const el = document.getElementById('deepSummary');
-    if (!el) return;
-    const digest = this._buildSummaryDigest(this._lastSections);
-    if (!Object.keys(digest).length) {
-      this._renderDeepSummaryEmpty('各卡片数据尚未就绪，请等深度分析加载完成后再生成。');
-      return;
-    }
-    this._aiInflight[key] = true;
-    el.innerHTML = this._aiLoadingPlaceholder('全卡片总结');
-    fetch('/api/ai/deep-summary', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ symbol, stockName: stockName || '', digest, force: true }),
-    })
-      .then(r => r.json())
-      .then(data => {
-        this._aiInflight[key] = false;
-        if (this._symbol !== symbol) return;
-        if (data && data.success && data.summary) {
-          this._aiCache = this._aiCache || {};
-          this._aiCache[key] = data;
-          this._renderDeepSummaryContent(data);
-        } else if (data && data.error === 'NO_KEY') {
-          el.innerHTML = this._aiNoKeyPlaceholder();
-        } else {
-          this._renderDeepSummaryEmpty('生成失败：' + ((data && (data.message || data.error)) || '未知错误'));
-        }
-      })
-      .catch(e => {
-        this._aiInflight[key] = false;
-        if (this._symbol === symbol) this._renderDeepSummaryEmpty('生成失败：' + e.message);
-      });
   },
 
   renderAll(sections, symbol, stockName) {
@@ -2182,6 +2141,8 @@ const DeepCharts = {
 
     // ---- 重大变化 AI 归因（追加到对应图表卡片）----
     safe('changeAnalysis', () => this.attachChangeNotes(sections.changeAnalysis));
+    // 第 141 条 P2：按当前股票/交易日 lookup 外部整卡文本块（只读，不覆盖本地图表）
+    safe('examP2', () => { if (window.ExamFieldRenderers) window.ExamFieldRenderers.refresh({ symbol: this._symbol }); });
   },
 
   // ---- 保险公司分析渲染 ----

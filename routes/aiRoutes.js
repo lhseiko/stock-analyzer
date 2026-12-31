@@ -34,6 +34,13 @@ const { serveReadonlyCache, generatedAtOf } = require('../lib/ai/freshness');
 const { ANCHOR_PROBE_MS } = require('../lib/ai/cache');
 
 const router = express.Router();
+// 第149条：统一本地 AI 门禁返回（不调用任何模型）
+function localAiBlockedJson(moduleId, res) {
+  const b = require('../lib/examGate').localAiBlockResult(moduleId);
+  if (!b) return false;
+  res.status(409).json(b);
+  return true;
+}
 
 // 首页大盘/板块 AI 解读（滚动字幕）
 // [第73条·白名单豁免] 本接口已有「按当前交易日 asOfTradingDate 比对 + 4h TTL」门控（lib/ai/market.js:34-48），
@@ -49,6 +56,7 @@ router.get('/api/ai/market-overview', async (req, res) => {
 
 router.post('/api/ai/market-overview', async (req, res) => {
   try {
+    if (localAiBlockedJson('M010', res)) return;
     const { data, force } = req.body || {};
     const result = await analyzeMarketOverview({ data, force: !!force });
     // 20261024m：无论本次是「新生成」还是「命中缓存」，只要 success 就 upsert 到「大盘记录」。
@@ -127,15 +135,17 @@ router.post('/api/ai/augment', async (req, res) => {
 });
 
 // AI 联网分析个股亮点 / 雷点（结构化，可自动写入个股笔记）
-router.post('/api/ai/aspects', async (req, res) => {
-  try {
-    const { symbol, stockName, industry, force } = req.body || {};
-    if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL', message: '缺少股票代码' });
-    const data = await analyzeAspects({ symbol, stockName, industry, force: !!force });
-    res.json(data);
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
+// v17：M008/M124 的本地亮点/雷点生成已删除，任何 purpose 均不再调用本地模型；仅保留只读缓存 GET
+function m008PurposeBlocked() {
+  return 'PAPER_ONLY_V17_LOCAL_AI_REMOVED';
+}
+
+router.post('/api/ai/aspects', (req, res) => {
+  // 第 155 条 v17：本地生成函数与调用点已删除，接口固定拒绝，不触发任何模型调用
+  return res.status(410).json({
+    success: false, error: 'LOCAL_AI_GENERATION_REMOVED',
+    message: '第 155 条 v17：M008/M124 本地 AI 生成已删除；请走外部试卷答案回填或显示空态。',
+  });
 });
 
 // 只读缓存接口：打开个股页时自动拉取已存的 AI 补全 / 亮点雷点（不联网、不限 TTL）
@@ -147,6 +157,7 @@ router.get('/api/ai/augment/:symbol', (req, res) => {
 });
 
 router.get('/api/ai/aspects/:symbol', (req, res) => {
+  if (String(req.query.purpose || '') === 'm008') { const why = m008PurposeBlocked(); if (why) return res.status(403).json({ success: false, error: 'M008_LOCAL_OFF', message: 'M008 本地亮点/雷点已停用：' + why }); }
   const symbol = String(req.params.symbol || '').trim();
   if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL' });
   // [第73条] 过时效闸：90 天上限（Q1★，同 ai.augment 族）
@@ -168,6 +179,7 @@ router.post('/api/ai/company-deep', async (req, res) => {
 // 估值大模型（提示词驱动，读取 prompts/valuation-system.md）：AI 联网估值
 router.post('/api/ai/valuation', async (req, res) => {
   try {
+    if (localAiBlockedJson('M037', res)) return;
     const { symbol, stockName, industry, force, companyName } = req.body || {};
     if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL', message: '缺少股票代码' });
     const data = await analyzeValuation({ symbol, stockName, industry, force: !!force, companyName });
@@ -297,6 +309,7 @@ const PRODUCT_IMG_DIR = path.join(__dirname, '..', 'data', 'ai_cache', 'img');
 // 研报 · AI 联网总结（近一年券商研报观点与评级）
 router.post('/api/ai/research', async (req, res) => {
   try {
+    if (localAiBlockedJson('M064', res)) return;
     const { symbol, stockName, industry, force } = req.body || {};
     if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL', message: '缺少股票代码' });
     const data = await analyzeResearchReports({ symbol, stockName, industry, force: !!force });
@@ -314,6 +327,7 @@ router.get('/api/ai/research/:symbol', (req, res) => {
 // 公告 · AI 联网总结（近一年增持/减持/回购/高管/立案/诉讼）
 router.post('/api/ai/announcements', async (req, res) => {
   try {
+    if (localAiBlockedJson('M065', res)) return;
     const { symbol, stockName, industry, force } = req.body || {};
     if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL', message: '缺少股票代码' });
     const data = await analyzeAnnouncements({ symbol, stockName, industry, force: !!force });
@@ -372,19 +386,17 @@ router.get('/api/ai/earnings/:symbol', (req, res) => {
   });
 });
 
-// 全卡片总结（任务卡 #028）：POST 按需生成（消耗一次额度），GET 只读缓存（打开页面不耗额度）
-const { analyzeDeepSummary } = require('../lib/ai/deepSummary');
-const { readDeepSummaryCache } = require('../lib/ai/cache');
-router.post('/api/ai/deep-summary', async (req, res) => {
-  try {
-    const { symbol, stockName, digest, force } = req.body || {};
-    if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL', message: '缺少股票代码' });
-    const data = await analyzeDeepSummary({ symbol, stockName, digest, force: !!force });
-    res.json(data);
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
+// [第 144 条 P3 清理节点 B] 三张整页总结卡的本地生成 POST 与三套本地分析模块已删除；
+// 仅保留三张 GET 只读缓存端点（policyKey/serveReadonlyCache/空态不变）。
+const {
+  readDeepSummaryCache,
+  readCapitalCardSummaryCache,
+  readTechCardSummaryCache,
+  CAPITAL_CARD_SUMMARY_VERSION,
+  TECH_CARD_SUMMARY_VERSION,
+} = require('../lib/ai/p3SummaryCache');
+
+// 全卡片总结（M036）：GET 只读缓存（打开页面不耗额度）
 router.get('/api/ai/deep-summary/:symbol', (req, res) => {
   const symbol = String(req.params.symbol || '').trim();
   if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL' });
@@ -400,19 +412,7 @@ router.get('/api/ai/deep-summary/:symbol', (req, res) => {
   });
 });
 
-// [20261214c 第66条] 资金量能页「本卡总结」：两阶段（逐卡解读 → 整页整合）。
-// 只有用户打开资金量能页且无新鲜缓存时才 POST 生成；GET 只读缓存，不耗额度。
-const { analyzeCapitalCardSummary, CAPITAL_CARD_SUMMARY_VERSION, _readCache: readCapitalCardSummaryCache } = require('../lib/ai/capitalCardSummary');
-router.post('/api/ai/capital-card-summary', async (req, res) => {
-  try {
-    const { symbol, stockName, cards, context, force } = req.body || {};
-    if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL', message: '缺少股票代码' });
-    const data = await analyzeCapitalCardSummary({ symbol, stockName, cards, context, force: !!force });
-    res.json(data);
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
+// [第 144 条] 资金量能页「本卡总结」（M083）：本地 POST 已删除，仅保留 GET 只读缓存。
 // [第73条] 本接口是事故现场（601318 旧总结冒充当日结论）：当日驱动类，跨自然日即过期 + 输入指纹叠加。
 //   ?cardsHash= 是「按当前输入精确索取」语义：传了且与缓存不符 → 无内容（hash-mismatch）；
 //   不传（常规打开）→ 有内容但标 input-changed，前端只加黄条，绝不自动重生成。
@@ -432,23 +432,7 @@ router.get('/api/ai/capital-card-summary/:symbol', (req, res) => {
   });
 });
 
-// [20261217a 第93条] 技术面页「技术面总结」：两阶段（12 卡逐卡解读 → 一段整页总结）。
-// POST 仅在用户点「生成/重新生成」时调用；GET 只读缓存，不耗额度。provider 硬闸在 analyze 内（仅 qwen / 阿里百炼）。
-const {
-  analyzeTechCardSummary,
-  TECH_CARD_SUMMARY_VERSION,
-  _readCache: readTechCardSummaryCache,
-} = require('../lib/ai/techCardSummary');
-router.post('/api/ai/tech-card-summary', async (req, res) => {
-  try {
-    const { symbol, stockName, cards, context, force } = req.body || {};
-    if (!symbol) return res.status(400).json({ success: false, error: 'NO_SYMBOL', message: '缺少股票代码' });
-    const data = await analyzeTechCardSummary({ symbol, stockName, cards, context, force: !!force });
-    res.json(data);
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
+// [第 144 条] 技术面页「技术面总结」（M023）：本地 POST 已删除，仅保留 GET 只读缓存。
 // [第73条] 只读缓存三态：不带 hash（一期常规打开）→ 新鲜/跨自然日过期保留旧内容；
 //   ?cardsHash= 保留「按当前输入精确索取」strict 能力（二期前端启用，一期不传）。
 router.get('/api/ai/tech-card-summary/:symbol', (req, res) => {
@@ -523,6 +507,7 @@ router.post('/api/miaoxiang/apikey', async (req, res) => {
 // 行业板块指数：AI 联网结构化获取（按行业代码缓存，跨个股共享）
 router.post('/api/ai/industry-index', async (req, res) => {
   try {
+    if (localAiBlockedJson('M079', res)) return;
     const { symbol, industry, induName, induCode } = req.body || {};
     if (!symbol && !industry && !induCode) {
       return res.status(400).json({ success: false, error: 'NO_INPUT', message: '缺少行业信息' });

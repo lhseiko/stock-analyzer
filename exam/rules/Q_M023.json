@@ -1,0 +1,63 @@
+{
+  "questionId": "Q_M023",
+  "moduleIds": [
+    "M023"
+  ],
+  "title": "技术面整页总结",
+  "mode": "card_ext",
+  "subjectKind": "stock",
+  "targetKind": "stock",
+  "targetSlug": {
+    "kind": "stock",
+    "pattern": "^\\d{6}$"
+  },
+  "collectDate": {
+    "kind": "market",
+    "format": "YYYY-MM-DD"
+  },
+  "fields": [
+    {
+      "name": "summary",
+      "type": "string",
+      "kind": "opinion",
+      "required": true,
+      "minLen": 1,
+      "maxLen": 800
+    }
+  ],
+  "feedModule": "M023",
+  "forbiddenFields": [
+    "overall",
+    "cards",
+    "verdict",
+    "score",
+    "confidence",
+    "accuracy",
+    "rows",
+    "rank",
+    "tag",
+    "extra",
+    "dataOrigin",
+    "state",
+    "fieldApprovals"
+  ],
+  "unknownFieldsPolicy": "ignore",
+  "validation": {
+    "enabled": true,
+    "forbidUnknownFields": false,
+    "maxUnsourcedOpinionRatio": 0.2
+  },
+  "shortCircuit": [
+    "tech_card_summary"
+  ],
+  "display": [
+    "externalBlock",
+    "#m023ExtRead"
+  ],
+  "cleanup": {
+    "deletePrompt": false
+  },
+  "ttl": {
+    "kind": "opinion"
+  }
+}

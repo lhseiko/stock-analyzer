@@ -370,20 +370,28 @@ function validateAcceptance(opts) {
     if (result.errors.length) return result;
   }
 
-  const reportFile = findAcceptanceFile(caseDir, o.agent, o.reportFile);
-  if (!reportFile) {
-    const statusPath = path.join(caseDir, 'STATUS.md');
-    const statusText = o.statusText !== undefined ? o.statusText : (fs.existsSync(statusPath) ? fs.readFileSync(statusPath, 'utf8') : '');
-    const w = checkWaiver(caseDir, statusText, o.decisionText, rounds);
-    if (w.ok && o.allowWaiver !== false) {
-      result.ok = true; result.waived = true; result.waiverAnchor = w.anchor;
+  let reportFile;
+  let rawReportText;
+  if (o.reportText !== undefined) {
+    reportFile = o.reportLabel || '<stdin>';
+    rawReportText = String(o.reportText == null ? '' : o.reportText);
+    result.reportFile = reportFile;
+  } else {
+    reportFile = findAcceptanceFile(caseDir, o.agent, o.reportFile);
+    if (!reportFile) {
+      const statusPath = path.join(caseDir, 'STATUS.md');
+      const statusText = o.statusText !== undefined ? o.statusText : (fs.existsSync(statusPath) ? fs.readFileSync(statusPath, 'utf8') : '');
+      const w = checkWaiver(caseDir, statusText, o.decisionText, rounds);
+      if (w.ok && o.allowWaiver !== false) {
+        result.ok = true; result.waived = true; result.waiverAnchor = w.anchor;
+        return result;
+      }
+      result.errors.push('缺 14-验收-<agent>.md（历史 04-验收 仅兼容回放）' + (w.ok ? '；虽有豁免但当前未允许' : `；${w.error}`));
       return result;
     }
-    result.errors.push('缺 14-验收-<agent>.md（历史 04-验收 仅兼容回放）' + (w.ok ? '；虽有豁免但当前未允许' : `；${w.error}`));
-    return result;
+    result.reportFile = reportFile;
+    rawReportText = fs.readFileSync(reportFile, 'utf8');
   }
-  result.reportFile = reportFile;
-  const rawReportText = fs.readFileSync(reportFile, 'utf8');
   const reportText = legacyCompat ? rawReportText : latestAcceptanceSection(rawReportText);
   if (!legacyCompat) {
     const herr = validateStrictHeader(reportText);
@@ -396,7 +404,7 @@ function validateAcceptance(opts) {
 }
 
 function parseArgs(argv) {
-  const out = { caseNo: null, root: path.join(__dirname, '..'), file: null, agent: null, allowWaiver: false, json: false, legacyCompat: false };
+  const out = { caseNo: null, root: path.join(__dirname, '..'), file: null, agent: null, allowWaiver: false, json: false, legacyCompat: false, stdin: false, text: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--case') out.caseNo = argv[++i];
@@ -405,6 +413,9 @@ function parseArgs(argv) {
     else if (a.startsWith('--root=')) out.root = a.slice(7);
     else if (a === '--file') out.file = argv[++i];
     else if (a.startsWith('--file=')) out.file = a.slice(7);
+    else if (a === '--stdin') out.stdin = true;
+    else if (a === '--text') out.text = argv[++i];
+    else if (a.startsWith('--text=')) out.text = a.slice(7);
     else if (a === '--agent') out.agent = argv[++i];
     else if (a.startsWith('--agent=')) out.agent = a.slice(8);
     else if (a === '--allow-waiver') out.allowWaiver = true;
@@ -429,13 +440,27 @@ function printHuman(res, caseNo) {
 function main() {
   const args = parseArgs(process.argv.slice(2));
   if (!args.caseNo) {
-    console.error('用法：node scripts/check_acceptance_verbatim.js --case <条号> [--root <项目根>] [--file <14-验收>] [--allow-waiver] [--legacy-compat] [--json]');
+    console.error('用法：node scripts/check_acceptance_verbatim.js --case <条号> [--root <项目根>] [--file <14-验收> | --stdin | --text <文本>] [--allow-waiver] [--legacy-compat] [--json]');
     process.exit(2);
   }
-  const res = validateAcceptance({
+  let opts = {
     caseNo: Number(args.caseNo), root: args.root, reportFile: args.file, agent: args.agent,
     allowWaiver: args.allowWaiver, legacyCompat: args.legacyCompat,
-  });
+  };
+  if (args.stdin || args.text !== null) {
+    const text = args.stdin ? fs.readFileSync(0, 'utf8') : String(args.text == null ? '' : args.text);
+    if (!String(text || '').trim()) {
+      const res = {
+        ok: false, waived: false, errors: [args.stdin ? '--stdin 未收到候选报告文本（标准输入为空）' : '--text 候选报告文本为空'],
+        missingRounds: [], missingSentences: [], badJudgments: [], badEvidence: [], reportFile: '<stdin>', rounds: 0, legacyCompat: false,
+      };
+      if (args.json) console.log(JSON.stringify(res, null, 2));
+      else printHuman(res, args.caseNo);
+      process.exit(1);
+    }
+    opts = Object.assign(opts, { reportText: text, reportLabel: '<stdin>' });
+  }
+  const res = validateAcceptance(opts);
   if (args.json) console.log(JSON.stringify(res, null, 2));
   else printHuman(res, args.caseNo);
   process.exit(res.ok ? 0 : 1);

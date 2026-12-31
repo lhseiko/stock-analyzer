@@ -109,6 +109,23 @@ function resolveNeedDate(dateStr = null) {
   return asOfTradingDate(dateStr || localDate());
 }
 
+// 第134条：写前校验同花顺末根是否为未定稿快照。
+// 返回 null = fail-open（不裁决，按原路径写入）；true = 判冲突需拦截；false = 与实时行情一致。
+function isStaleSnapshot(bar, quote) {
+  if (!bar || !quote) return null;
+  if (quote.dateFallback === true) return null;
+  if (!bar.date || !quote.date) return null;
+  if (String(bar.date) !== String(quote.date)) return null;
+  const barClose = Number(bar.close);
+  const barVolume = Number(bar.volume);
+  const price = Number(quote.price);
+  const quoteVolume = Number(quote.volume);
+  if (!(barClose > 0) || !(barVolume > 0) || !(price > 0) || !(quoteVolume > 0)) return null;
+  const priceDiff = Math.abs(barClose - price) / Math.max(Math.abs(barClose), Math.abs(price), 1e-9);
+  const volumeDiff = Math.abs(barVolume - quoteVolume) / Math.max(Math.abs(barVolume), Math.abs(quoteVolume), 1e-9);
+  return priceDiff > 0.005 || volumeDiff > 0.01;
+}
+
 async function runIncremental(symbols, needDate = null) {
   const daily = require(path.join(ROOT, 'lib', 'dailyBars'));
   const out = [];
@@ -127,6 +144,58 @@ async function runIncremental(symbols, needDate = null) {
         continue;
       }
       const tail = bars.slice(-3);
+      if (source === 'ths') {
+        const sd = require(path.join(ROOT, 'lib', 'stockData'));
+        let quote = null;
+        let info = null;
+        if (typeof sd.fetchTencentQuote === 'function') {
+          try {
+            info = sd.detectMarket(sym);
+            quote = await sd.fetchTencentQuote(info.tencentCode);
+          } catch (e) {
+            console.warn(`[r39_daily_bars] ${sym} 腾讯实时行情校验失败，按原路径写入:`, e && e.message ? e.message : e);
+            quote = null;
+          }
+        }
+        if (isStaleSnapshot(tail[tail.length - 1], quote) === true) {
+          const bar = tail[tail.length - 1];
+          const targetDate = needDate || bar.date;
+          console.warn(`[r39_daily_bars] 拦截同花顺未定稿末根 ${sym} ${bar.date} close=${bar.close} volume=${bar.volume} vs 腾讯实时 price=${quote.price} volume=${quote.volume}；改取腾讯历史`);
+          let tencentBars = null;
+          let tencentErr = null;
+          try {
+            if (!info) info = sd.detectMarket(sym);
+            if (typeof sd.fetchTencentHistory === 'function') {
+              tencentBars = await sd.fetchTencentHistory(info.tencentCode, 320);
+            }
+          } catch (e) {
+            tencentErr = e && e.message ? e.message : String(e);
+            console.warn(`[r39_daily_bars] ${sym} 腾讯历史补写失败:`, tencentErr);
+          }
+          const tbLast = Array.isArray(tencentBars) && tencentBars.length ? tencentBars[tencentBars.length - 1].date : null;
+          if (Array.isArray(tencentBars) && tencentBars.length && String(tbLast) >= String(targetDate)) {
+            const tTail = tencentBars.slice(-3);
+            const r2 = daily.upsertBars(sym, tTail, { source: 'tencent' });
+            out.push({
+              symbol: sym,
+              ok: r2.written > 0,
+              source: 'tencent',
+              written: r2.written,
+              lastDate: tbLast,
+              intercepted: 'ths_stale_snapshot',
+              ...(r2.written > 0 ? {} : { reason: `拦截同花顺未定稿末根后腾讯历史写入 0 根（needDate=${targetDate}）` }),
+            });
+            continue;
+          }
+          out.push({
+            symbol: sym,
+            ok: false,
+            reason: `拦截同花顺未定稿末根（${bar.date} close=${bar.close} volume=${bar.volume} 与腾讯实时价/量冲突），腾讯历史未返回当日终值（needDate=${targetDate}, tencent末根=${tbLast || '无'}${tencentErr ? `, tencentErr=${tencentErr}` : ''}），未写入该 ths 快照`,
+            intercepted: 'ths_stale_snapshot',
+          });
+          continue;
+        }
+      }
       const r = daily.upsertBars(sym, tail, { source });
       out.push({ symbol: sym, ok: true, source, written: r.written, lastDate: tail[tail.length - 1].date });
     } catch (e) {
@@ -237,4 +306,4 @@ if (require.main === module) {
 }
 
 // [第61条] 导出给 scripts/test_r39_daily_bars_incremental.js 做夹具断言（不改任何运行时行为）。
-module.exports = { main, fetchBarsFor, runIncremental, resolveNeedDate };
+module.exports = { main, fetchBarsFor, runIncremental, resolveNeedDate, isStaleSnapshot };

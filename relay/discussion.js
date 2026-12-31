@@ -166,6 +166,14 @@ function projectStatus(projectRoot, itemDir, ticket, opts) {
   }
   if (firstProjection || statusMismatch) {
     audit.writeAtomic(statusFile, statusText(ticket, proj));
+    // 第 148 条：STATUS 写回成功后 fail-soft 刷新统一任务状态清单（失败只告警）
+    try {
+      const ts = require('./task-status');
+      const rr = ts.refreshTaskStatus(projectRoot, { reason: 'discussion.projectStatus' });
+      if (rr && rr.ok === false) console.warn('[task-status] 刷新失败（不影响 STATUS 写回）：' + rr.error);
+    } catch (e) {
+      console.warn('[task-status] 刷新异常（不影响 STATUS 写回）：' + (e && e.message ? e.message : String(e)));
+    }
     if (statusMismatch && o.audit && typeof o.audit.log === 'function') {
       o.audit.log('discussion_status_mismatch', {
         ticket_id: ticket.ticket_id, task_no: ticket.task_no, target: 'STATUS',

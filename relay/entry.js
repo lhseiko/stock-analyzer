@@ -17,6 +17,7 @@ const ar = require('./agent-roster');
 const rr = require('./review-roster');
 const ch = require('./cosign-handoff');
 const recov = require('./reject-recovery');
+const tg = require('./test-gate');
 
 // 第127条：入口吞错点自动登记（仅真实项目根或显式测试接缝；失败绝不影响原返回/退出码）
 function recordEntryBug(projectRoot, event, e) {
@@ -268,6 +269,27 @@ function itemFilesRel(dirName) {
   return out;
 }
 
+// 第136条 S5：取本条 outbox/reports/rejected/ 最新一份 14 验收拒收候选（相对项目根），没有返回 null
+function latestRejectedAcceptanceRel(projectRoot, task, agent) {
+  const dirName = task && task.dirName ? task.dirName : path.basename(task && task.itemDir ? task.itemDir : '');
+  if (!dirName) return null;
+  const rejDir = path.join(projectRoot, 'dialogue', dirName, 'outbox', 'reports', 'rejected');
+  if (!exists(rejDir)) return null;
+  let names = [];
+  try { names = fs.readdirSync(rejDir).filter((f) => /-14-验收-.+\.md$/.test(f)); } catch (_) { return null; }
+  if (!names.length) return null;
+  const exact = agent ? names.filter((f) => f.endsWith('-14-验收-' + agent + '.md')) : [];
+  const pool = exact.length ? exact : names;
+  let best = null; let bestM = -1;
+  for (const f of pool) {
+    let m = 0;
+    try { m = fs.statSync(path.join(rejDir, f)).mtimeMs; } catch (_) {}
+    if (m > bestM || (m === bestM && (!best || f > best))) { bestM = m; best = f; }
+  }
+  if (!best) return null;
+  return 'dialogue/' + dirName + '/outbox/reports/rejected/' + best;
+}
+
 // D1：复制卡只列项目里真实存在的文件；评审卡在待评审阶段必须带评审对象 02-提案.md（若存在）
 function cardReadFiles(projectRoot, task, row, phase) {
   const base = 'dialogue/' + task.dirName;
@@ -277,6 +299,8 @@ function cardReadFiles(projectRoot, task, row, phase) {
     else candidates.push(base + '/02-提案.md');
   } else if (row.reason === '验收') {
     candidates.push(base + '/13-任务卡.md', base + '/progress.md', base + '/07-最终方案.md', base + '/code-review-final.md');
+    const rejected = latestRejectedAcceptanceRel(projectRoot, task, null);
+    if (rejected) candidates.push(rejected);
   } else if (row.reason === '返工' || row.reason === '汇总' || row.reason === '施工') {
     candidates.push(base + '/13-任务卡.md');
   }
@@ -361,7 +385,7 @@ function buildActionContext({ task, row, agent, status, now, originalFile, wakeF
       files: itemFilesRel(task.dirName).concat([base + '/02-提案.md', base + '/13-任务卡.md', base + '/03-评审-' + agent + '.md']).filter((f) => exists(path.join(projectRoot, f))),
       triggerFiles: common.triggerFiles.concat([path.join(itemDir, '02-提案.md')].filter(exists)),
       remainingReviewers: others, isLastReviewer: isLast, lastIsProposer: isLast && agent === ar.firstWithRole(_roster, 'proposer'),
-      format: '请按 ai-consensus 协议完成评审：第一阶段只读 STATUS.md/00-原话.md 与源码/测试，先写 §零独立结论；之后才读 01-约束.md/02-提案.md/13-任务卡.md 做对照并写 §一与结论；若先读 01/02 再动笔须标「已污染：先读了提案方定性，本稿仅作复核」且不计有效评审。结果写入 03-评审-' + agent + '.md（含标准文件头、状态、原话核对与评审结论）。评审对象绑定（硬）：03 最新评审段必须写一行「评审对象：02 vN / sha256=<当前 02-提案.md 的 sha256 前 8–64 位>」；只认与当前 02 版本+hash 匹配且最新段状态：有效，旧轮 append-only 不计入；存在 02 却缺该标记按 review_target_missing 不计入到齐，须按当前 02 重评。'
+      format: '请按 ai-consensus 协议完成评审：第一阶段只读 STATUS.md/00-原话.md 与源码/测试，先写 §零独立结论；之后才读 01-约束.md/02-提案.md/13-任务卡.md 做对照并写 §一与结论；若先读 01/02 再动笔须标「已污染：先读了提案方定性，本稿仅作复核」且不计有效评审。结果写入 03-评审-' + agent + '.md（含标准文件头、状态、原话核对与评审结论）。评审对象绑定（硬）：03 最新评审段必须写一行「评审对象：02 vN / sha256=<当前 02-提案.md 的 sha256 前 8–64 位>」；只认与当前 02 版本+hash 匹配且最新段状态：有效，旧轮 append-only 不计入；存在 02 却缺该标记按 review_target_missing 不计入到齐，须按当前 02 重评。' + '提交前按 SKILL「03 评审文件固定模板（第 139 条，硬）」写最新轮段（`## 第 N 轮评审（<名字>）`，且本轮段内必须有 `状态：有效`、`评审对象：02 vN / sha256=…`、顶格 `## 原话核对`），并运行 `node scripts/check_review_format.js --case <NN> --agent <名字>`，不通过不提交；回执回复正文同样需包含本轮完整三项（relay 会把回复追加为最新轮段）。'
     });
   }
   if (row.reason === '汇总' && status.phase === '待汇总') {
@@ -402,11 +426,37 @@ function buildActionContext({ task, row, agent, status, now, originalFile, wakeF
   }
   if (row.reason === '验收' && status.phase === '待验收') {
     const constructionAgent = parseConstructionAgent(status);
+    const rejectedRel = latestRejectedAcceptanceRel(projectRoot, task, agent);
+    const acceptanceFormat = [
+      '请按 13-任务卡验收项并回看 00-原话.md 每一轮每一条要求句逐项核验，写验收报告 14-验收-' + agent + '.md。不得只对 07 交差。',
+      '一、文件与标题：报告文件为 14-验收-' + agent + '.md；不得自写验收标题（不要自己写「## 第 N 次验收」标题），由 relay 自动追加本轮的「## 第 N 次验收/复验」标题，本轮正文从标准文件头开始；若因特殊原因自写标题，标题必须在标准文件头之前。',
+      '二、报告头模板（正文最前，标准文件头）：',
+      '角色：验收方',
+      '作者：<agent>',
+      '时间：YYYY-MM-DD HH:MM',
+      '状态：有效',
+      '结论：通过 / 不通过',
+      '流程状态：<通过写「验收通过（已归档 / 无）」；不通过写「验收不通过（待执行 / 施工方(' + constructionAgent + ')）」>',
+      '三、状态写法（硬规则）：正文「状态：」行只允许写「有效」，且本轮最新验收段内唯一；不得在正文写「作废」「硬闸拒绝」；「已归档 / 无」与「待执行 / 施工方(' + constructionAgent + ')」是流程状态，只能写在顶部标记块或「流程状态」/STATUS.md，不能写进正文「状态：」行；通过时顶部流程状态用「STATUS: 已归档 / 无」，不通过时用「STATUS: 待执行 / 施工方(' + constructionAgent + ')」，「施工方(...)」前不得多加「等」字。',
+      '四、逐轮逐句（按 00-原话.md 每轮原文，报告须出现「第 N 轮」）：按 。！？!?；; 与换行，再按顶层 ，,（括号、引号内不拆）拆成子句；原句逐字复制、标点不改，尤其保留 ASCII 半角句点（如「就推进.」不能写成「就推进」）；每条子句独占一个列表项或表格行；同一块内必须同时有原句、判定词（已覆盖/未覆盖/理解有偏差）和非空证据，判定词须在原句之后；「已覆盖」也必须附非空证据，「证据：」为空或只写「无/略」不算；不得把多条子句并成一块只给一个判定，不得跨子句借用判定或证据。',
+      '第 136 条原话正例：',
+      '## 第 1 轮',
+      '- 反复出现格式问题无法验收 → 已覆盖；证据：<文件>:<行号> 或命令输出',
+      '- 这个有没有记录下来 → 已覆盖；证据：<文件>:<行号> 或命令输出',
+      '## 第 2 轮',
+      '- 完成135后 → 已覆盖；证据：<文件>:<行号> 或命令输出',
+      '- 就推进. → 已覆盖；证据：<文件>:<行号> 或命令输出',
+      '## 第 3 轮',
+      '- 按方案执行 → 已覆盖；证据：<文件>:<行号> 或命令输出',
+      '五、提交前自检（只读 stdin，不写临时草稿文件）：node scripts/check_acceptance_verbatim.js --case <NN> --stdin；把报告正文（含标准文件头）从标准输入传入，必须 exit 0 再交。',
+      '六、若本次派发包的 files 含 outbox/reports/rejected/ 上次拒收候选，先读该候选中的「## 硬闸拒绝」错误清单，逐条修正后再交。',
+      '七、不得自行改业务文件；验收方不得改真实 STATUS.md/WAKE，由 relay 按顶部流程状态写回。'
+    ].join('\n');
     return Object.assign(common, {
       actionType: 'acceptance_submit', role: '验收方', constructionAgent, expectedFile: '14-验收-' + agent + '.md',
-      files: itemFilesRel(task.dirName).concat([base + '/13-任务卡.md', base + '/progress.md', base + '/07-最终方案.md', base + '/code-review-final.md']).filter((f) => exists(path.join(projectRoot, f))),
+      files: itemFilesRel(task.dirName).concat([base + '/13-任务卡.md', base + '/progress.md', base + '/07-最终方案.md', base + '/code-review-final.md']).concat(rejectedRel ? [rejectedRel] : []).filter((f) => exists(path.join(projectRoot, f))),
       triggerFiles: common.triggerFiles.concat([path.join(itemDir, 'progress.md'), path.join(itemDir, 'code-review-final.md')].filter(exists)),
-      format: '请按 13-任务卡验收项并回看 00-原话.md 每一轮的每一条要求句逐项核验，写验收报告 14-验收-' + agent + '.md（每轮每条要求句须有判定：已覆盖/未覆盖/理解有偏差；偏差须附证据；不得只对 07 交差）。通过时 STATUS 写 已归档 / 无，不通过时 STATUS 写 待执行 / 施工方(' + constructionAgent + ')。不得自行改业务文件。'
+      format: acceptanceFormat
     });
   }
   throw new Error('unsupported_row_or_phase:' + row.reason + '/' + status.phase);
@@ -467,6 +517,7 @@ async function runTask(opts) {
   const skipNotified = new Set();
   let calls = 0;
   let steps = 0;
+  let testGateRuns = 0;
   let cooldownWaits = 0;
   let asyncInfo = null;
   let asyncDispatched = false;
@@ -498,6 +549,29 @@ async function runTask(opts) {
       const status = sc.readStatus(statusFile);
       const now = nowFn();
       if (CARD_STOP_PHASES.includes(status.phase)) { terminalReason = 'terminal_or_user_phase:' + status.phase; break; }
+      // 第146条：施工与验收之间的自动测试关（待测试 -> gate -> 待验收/待执行）
+      if (status.phase === '待测试') {
+        if (o.dryRun) { terminalReason = 'test_gate_dry_run'; break; }
+        if (testGateRuns >= 1) { terminalReason = 'test_gate_status_write_failed_or_still_waiting_test'; break; }
+        testGateRuns++;
+        const gateRes = await tg.runTaskGate({ projectRoot, task, status, nowMs: now.getTime() });
+        auditObj.log('test_gate_run', { task_no: task.itemNo, ok: !!gateRes.ok, run_id: gateRes.runId, status: gateRes.latest && gateRes.latest.status, failure: gateRes.failure_summary || null, status_after: gateRes.status_after || null });
+        results.push({ type: 'test_gate', ok: !!gateRes.ok, run_id: gateRes.runId, failure_summary: gateRes.failure_summary || null });
+        if (!gateRes.ok) ch.appendAsk(itemDir, '自动测试关未通过，已返工给施工方（详见 outbox/test-gate/latest.md）：' + String(gateRes.failure_summary || 'unknown').slice(0, 300));
+        continue;
+      }
+      if (status.phase === '待验收') {
+        const ev = tg.verifyTestGateEvidence({ projectRoot, taskNo: task.itemNo, status, itemDir });
+        if (!ev.ok) {
+          const seenKey = audit.sha256('test_gate_evidence|' + ev.error + '|' + (status.basis || ''));
+          const seen = ch.markSeen(outboxDir, seenKey, { type: 'test_gate_evidence', error: ev.error });
+          auditObj.log('test_gate_evidence_block', { task_no: task.itemNo, ok: false, error: ev.error, legacy: !!ev.legacy, dedup: !seen.isNew });
+          if (seen.isNew) ch.appendAsk(itemDir, '待验收证据校验未通过，已拒绝派发验收（不自动回置待测试/不自动重跑）：' + ev.error + '\n请施工方补齐后显式将 STATUS 置回「待测试 / 等自动测试关」再跑 entry。');
+          terminalReason = 'test_gate_evidence_invalid:' + ev.error;
+          break;
+        }
+        auditObj.log('test_gate_evidence_ok', { task_no: task.itemNo, legacy: !!ev.legacy, digest: ev.digest || null });
+      }
       let handoffInfo = null;
       if (status.phase === '待会签') {
         handoffInfo = ch.ensureCosignWakes({ projectRoot, task, status, source: 'entry_scan', auditObj, now: now.getTime(), dryRun: !!o.dryRun });
@@ -751,7 +825,8 @@ async function runTask(opts) {
         }
       }
     }
-    const okOut = calls > 0 || asyncDispatched || results.length === 0 || results.every((r) => r.dry_run);
+    const gateBlocked = /^test_gate_(evidence_invalid|status_write_failed)/.test(String(terminalReason || ''));
+    const okOut = !gateBlocked && (calls > 0 || asyncDispatched || results.length === 0 || results.every((r) => r.ok || r.dry_run));
     const hardBlocked = /^(STOP|stopped:.*STOP|cooldown60s|terminal_or_user_phase)/.test(String(terminalReason || ''));
     const pending = !!terminalReason && /(async_|consume_events|retry_wait|cooldown|pending|ai_lock|no_actionable|cosign_handoff_failed)/.test(String(terminalReason));
     const exitCode = hardBlocked ? 20 : (pending ? 10 : (okOut ? 0 : 1));
@@ -974,6 +1049,14 @@ async function main(argv) {
     }
   }
   const projectRoot = a.project ? path.resolve(a.project) : path.join(__dirname, '..');
+  // 第 148 条：每轮 main 初始化完成、任何出卡/派发/人工读取前确保任务状态清单新鲜（缺失/不一致才重建，失败仅告警不阻断）
+  try {
+    const ts = require('./task-status');
+    const er = ts.ensureTaskStatusFresh(projectRoot, { reason: 'entry.main' });
+    if (er && er.ok === false) console.warn('[task-status] 启动清单兜底失败（不阻断）：' + (er.error || 'unknown'));
+  } catch (e) {
+    console.warn('[task-status] 启动清单兜底异常（不阻断）：' + (e && e.message ? e.message : String(e)));
+  }
   // M10：--report 必须在最前分流，绝不落入 runTask
   // M4（133 返工）：严格按 --report validateReportArgs → regenerate-08 的顺序，避免 regenerate-08 抢跑
   if (a.report) {

@@ -185,6 +185,7 @@ const HomeHotTopics = (() => {
       const resp = await fetch('/api/home-hot-topics' + (force ? '?refresh=1' : ''));
       const data = await resp.json();
       render(data);
+      if (window.ExamFieldRenderers) window.ExamFieldRenderers.refreshField('M015', '', '').catch(() => {});
     } catch (e) {
       if (body) body.innerHTML = `<div class="ai-empty">周榜加载失败：${escapeHtml(e.message)}</div>`;
     } finally {

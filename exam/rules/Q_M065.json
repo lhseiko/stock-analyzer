@@ -1,0 +1,60 @@
+{
+  "questionId": "Q_M065",
+  "moduleIds": [
+    "M065"
+  ],
+  "title": "公告总结",
+  "mode": "card_ext",
+  "subjectKind": "stock",
+  "targetKind": "stock",
+  "targetSlug": {
+    "kind": "stock",
+    "pattern": "^\\d{6}$"
+  },
+  "collectDate": {
+    "kind": "market",
+    "format": "YYYY-MM-DD"
+  },
+  "fields": [
+    {
+      "name": "announcementSummary",
+      "type": "string",
+      "kind": "opinion",
+      "required": true,
+      "minLen": 1,
+      "maxLen": 800
+    }
+  ],
+  "feedModule": "M065",
+  "forbiddenFields": [
+    "verdict",
+    "score",
+    "confidence",
+    "accuracy",
+    "rows",
+    "rank",
+    "tag",
+    "extra",
+    "dataOrigin",
+    "state"
+  ],
+  "unknownFieldsPolicy": "ignore",
+  "validation": {
+    "enabled": true,
+    "forbidUnknownFields": false,
+    "maxUnsourcedOpinionRatio": 0.2
+  },
+  "shortCircuit": [
+    "announcement_summary"
+  ],
+  "display": [
+    "externalBlock",
+    "近一年重要公告"
+  ],
+  "cleanup": {
+    "deletePrompt": false
+  },
+  "ttl": {
+    "kind": "market"
+  }
+}

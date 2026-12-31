@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaId": "S-M112-v1",
+  "schemaVersion": "v1",
+  "moduleId": "M112",
+  "promptId": "FEED-M112-v1",
+  "answerContractId": "AC-M112",
+  "answerContractVersion": "v1",
+  "rubricVersion": "rv-v17-1",
+  "inputType": "feed_raw",
+  "classification": "mixed_external_fetch",
+  "requiredSchema": {
+    "cells": "array"
+  },
+  "localDeterministicFields": [
+    "score",
+    "grade",
+    "weight",
+    "rank"
+  ],
+  "forbiddenFields": [
+    "score",
+    "grade",
+    "weight",
+    "rank",
+    "本地计分内核字段",
+    "未列字段",
+    "参考答案字段"
+  ],
+  "allowAdditionalProperties": false,
+  "g8Rules": [
+    "G2 本地计分内核 score/grade/weight/rank 红线永不接受外部改写"
+  ],
+  "promptFamily": "feed_raw_family",
+  "jsonSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "cells"
+    ],
+    "properties": {
+      "cells": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cellId",
+            "rawText",
+            "source",
+            "asOf"
+          ],
+          "properties": {
+            "cellId": {
+              "type": "string"
+            },
+            "rawText": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            },
+            "asOf": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "itemSchema": {
+    "itemFields": [
+      "cellId",
+      "rawText",
+      "source",
+      "asOf"
+    ]
+  },
+  "isAiAnswer": false
+}

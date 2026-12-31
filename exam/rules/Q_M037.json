@@ -1,0 +1,61 @@
+{
+  "questionId": "Q_M037",
+  "moduleIds": [
+    "M037"
+  ],
+  "title": "估值分析",
+  "mode": "card_ext",
+  "subjectKind": "stock",
+  "targetKind": "stock",
+  "targetSlug": {
+    "kind": "stock",
+    "pattern": "^\\d{6}$"
+  },
+  "collectDate": {
+    "kind": "market",
+    "format": "YYYY-MM-DD"
+  },
+  "fields": [
+    {
+      "name": "valuation",
+      "type": "string",
+      "kind": "opinion",
+      "required": true,
+      "minLen": 1,
+      "maxLen": 800
+    }
+  ],
+  "feedModule": "M037",
+  "forbiddenFields": [
+    "verdict",
+    "score",
+    "confidence",
+    "accuracy",
+    "rows",
+    "rank",
+    "tag",
+    "extra",
+    "dataOrigin",
+    "state"
+  ],
+  "unknownFieldsPolicy": "ignore",
+  "validation": {
+    "enabled": true,
+    "forbidUnknownFields": false,
+    "maxUnsourcedOpinionRatio": 0.2
+  },
+  "shortCircuit": [
+    "valuation",
+    "/api/ai/valuation"
+  ],
+  "display": [
+    "externalBlock",
+    ".valuation-merged"
+  ],
+  "cleanup": {
+    "deletePrompt": false
+  },
+  "ttl": {
+    "kind": "market"
+  }
+}

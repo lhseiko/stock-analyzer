@@ -1,0 +1,2151 @@
+{
+  "_meta": {
+    "name": "exam tasks",
+    "key": "examId",
+    "takerKeyFormat": "<examId> (deepseek) | <examId>|qwen (qwen)"
+  },
+  "tasks": {
+    "M099-000783-20261221-94ba4ff1": {
+      "examId": "M099-000783-20261221-94ba4ff1",
+      "module": "M099",
+      "targetSlug": "000783",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-21 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-25 22:21:37",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        },
+        {
+          "ts": "2026-12-25 22:22:46",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-25 22:22:46",
+      "paperSha256": "94ba4ff1a05793b81ec75cdfcedf5dab30e89e8f9e583401356b9bc13882a271",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/2541696e-847a-4418-94d3-4f16c7d6e5f0",
+        "round": 1
+      }
+    },
+    "M099-000783-20261222-3c199302": {
+      "examId": "M099-000783-20261222-3c199302",
+      "module": "M099",
+      "targetSlug": "000783",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-22 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-25 22:21:37",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        },
+        {
+          "ts": "2026-12-25 22:22:46",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-25 22:22:46",
+      "paperSha256": "3c199302e1ad0cee4551dd9206e8ddfd83827a19f8d3032e7b3ed21cb3c0acd9",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/2541696e-847a-4418-94d3-4f16c7d6e5f0",
+        "round": 1
+      }
+    },
+    "M099-000783-20261223-28ea5037": {
+      "examId": "M099-000783-20261223-28ea5037",
+      "module": "M099",
+      "targetSlug": "000783",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-23 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-25 22:21:37",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        },
+        {
+          "ts": "2026-12-25 22:22:46",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-25 22:22:46",
+      "paperSha256": "28ea50377d8b84e9c4f6b02b8691a2fdb829241ddf51f9a15453afd1b8d794fd",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/2541696e-847a-4418-94d3-4f16c7d6e5f0",
+        "round": 1
+      }
+    },
+    "M099-000902-20261221-fc9bd837": {
+      "examId": "M099-000902-20261221-fc9bd837",
+      "module": "M099",
+      "targetSlug": "000902",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-21 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-25 22:21:37",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        },
+        {
+          "ts": "2026-12-25 22:22:46",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-25 22:22:46",
+      "paperSha256": "fc9bd83721d5c0c89532d6ff4527be8d9a41016e7b2fc97d715bcd9a173bdf3f",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/2541696e-847a-4418-94d3-4f16c7d6e5f0",
+        "round": 1
+      }
+    },
+    "M099-000902-20261222-02eb1757": {
+      "examId": "M099-000902-20261222-02eb1757",
+      "module": "M099",
+      "targetSlug": "000902",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-22 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-25 22:21:37",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        },
+        {
+          "ts": "2026-12-25 22:22:46",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-25 22:22:46",
+      "paperSha256": "02eb175772c6f456e188382a22c00a83d1fb831367e30b3c958f15a242e4ccb4",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/2541696e-847a-4418-94d3-4f16c7d6e5f0",
+        "round": 1
+      }
+    },
+    "M099-000902-20261223-e0da5b16": {
+      "examId": "M099-000902-20261223-e0da5b16",
+      "module": "M099",
+      "targetSlug": "000902",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-23 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-25 22:21:37",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        },
+        {
+          "ts": "2026-12-25 22:22:46",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-25 22:22:46",
+      "paperSha256": "e0da5b164ff3cdb80a4a9c7a144d94bad3d3059127ef679f4006c0277caf20bd",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/2541696e-847a-4418-94d3-4f16c7d6e5f0",
+        "round": 1
+      }
+    },
+    "M099-600460-20261221-53a85c48": {
+      "examId": "M099-600460-20261221-53a85c48",
+      "module": "M099",
+      "targetSlug": "600460",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-21 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-25 22:21:37",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        },
+        {
+          "ts": "2026-12-25 22:22:46",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-25 22:22:46",
+      "paperSha256": "53a85c4845ddadfbdb53145d35ffbeb6e08cb0d799484f0c94c1df6776d6073e",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/2541696e-847a-4418-94d3-4f16c7d6e5f0",
+        "round": 1
+      }
+    },
+    "M099-600460-20261222-5c836e06": {
+      "examId": "M099-600460-20261222-5c836e06",
+      "module": "M099",
+      "targetSlug": "600460",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-22 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-25 22:21:37",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        },
+        {
+          "ts": "2026-12-25 22:22:46",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-25 22:22:46",
+      "paperSha256": "5c836e06b104175523cc8e25966257f4bbf123cf81ff56bb87f0caf09afa51f3",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/2541696e-847a-4418-94d3-4f16c7d6e5f0",
+        "round": 1
+      }
+    },
+    "M099-600460-20261223-976d61b4": {
+      "examId": "M099-600460-20261223-976d61b4",
+      "module": "M099",
+      "targetSlug": "600460",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-23 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-25 22:21:37",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        },
+        {
+          "ts": "2026-12-25 22:22:47",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-25 22:22:47",
+      "paperSha256": "976d61b4a795a3f043b388753629de6409b2f84975ee74d7d1b155e8a0b1b47d",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/2541696e-847a-4418-94d3-4f16c7d6e5f0",
+        "round": 1
+      }
+    },
+    "M099-600909-20261221-b7c26522": {
+      "examId": "M099-600909-20261221-b7c26522",
+      "module": "M099",
+      "targetSlug": "600909",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-21 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-25 22:21:37",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        },
+        {
+          "ts": "2026-12-25 22:22:47",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-25 22:22:47",
+      "paperSha256": "b7c26522473778bb3b6769fb2037f0e4d7dc8c9b832b9c8487d7bccfdcf3fdd4",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/2541696e-847a-4418-94d3-4f16c7d6e5f0",
+        "round": 1
+      }
+    },
+    "M099-600909-20261222-c9df2b57": {
+      "examId": "M099-600909-20261222-c9df2b57",
+      "module": "M099",
+      "targetSlug": "600909",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-22 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-25 22:21:37",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        },
+        {
+          "ts": "2026-12-25 22:22:47",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-25 22:22:47",
+      "paperSha256": "c9df2b5715076ed5bd67c8e755bdf400f36cdee9342ba9495d89c5f16165d255",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/2541696e-847a-4418-94d3-4f16c7d6e5f0",
+        "round": 1
+      }
+    },
+    "M099-600909-20261223-5c39b2f8": {
+      "examId": "M099-600909-20261223-5c39b2f8",
+      "module": "M099",
+      "targetSlug": "600909",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-23 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-25 22:21:37",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        },
+        {
+          "ts": "2026-12-25 22:22:47",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-25 22:22:47",
+      "paperSha256": "5c39b2f85514c4ee69180e7b77d96e6f7b47fcb5c32734321dc2bcb5e2c60b78",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/2541696e-847a-4418-94d3-4f16c7d6e5f0",
+        "round": 1
+      }
+    },
+    "M099-601318-20261221-9d4c957e": {
+      "examId": "M099-601318-20261221-9d4c957e",
+      "module": "M099",
+      "targetSlug": "601318",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-21 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-26 01:08:26",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed（第二批）；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-26 01:08:26",
+      "paperSha256": "9d4c957eee1cab665cd2a4cd4a1a715b7377cae28c6ad4e150a949093e4c9ea8",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/fae50266-e863-4be0-8893-6bfe4722c6a4",
+        "round": 1
+      }
+    },
+    "M099-601318-20261222-b23abf0f": {
+      "examId": "M099-601318-20261222-b23abf0f",
+      "module": "M099",
+      "targetSlug": "601318",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-22 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-26 01:08:26",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed（第二批）；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-26 01:08:26",
+      "paperSha256": "b23abf0fe7243d9108d44223ce5687a7936f91ad514b96c2d101897a749214cf",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/fae50266-e863-4be0-8893-6bfe4722c6a4",
+        "round": 1
+      }
+    },
+    "M099-601318-20261223-cfd3f633": {
+      "examId": "M099-601318-20261223-cfd3f633",
+      "module": "M099",
+      "targetSlug": "601318",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-23 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-26 01:08:26",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed（第二批）；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-26 01:08:26",
+      "paperSha256": "cfd3f633a03ef0aabbea423c0f4d036df9306dca11914ca10db296312015cda8",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/fae50266-e863-4be0-8893-6bfe4722c6a4",
+        "round": 1
+      }
+    },
+    "M099-603014-20261221-3bc56e51": {
+      "examId": "M099-603014-20261221-3bc56e51",
+      "module": "M099",
+      "targetSlug": "603014",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-21 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-26 01:08:26",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed（第二批）；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-26 01:08:26",
+      "paperSha256": "3bc56e51ecfced875706ea087d31c627d7ec161a17ded6a013fc8aade1e1ae28",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/fae50266-e863-4be0-8893-6bfe4722c6a4",
+        "round": 1
+      }
+    },
+    "M099-603014-20261222-4b9fbf6c": {
+      "examId": "M099-603014-20261222-4b9fbf6c",
+      "module": "M099",
+      "targetSlug": "603014",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-22 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-26 01:08:26",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed（第二批）；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-26 01:08:26",
+      "paperSha256": "4b9fbf6ca853ef83b680780ad82a559829a608dfc9a09a7580b9f573e5ec5b62",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/fae50266-e863-4be0-8893-6bfe4722c6a4",
+        "round": 1
+      }
+    },
+    "M099-603014-20261223-4b2a3407": {
+      "examId": "M099-603014-20261223-4b2a3407",
+      "module": "M099",
+      "targetSlug": "603014",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-23 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-26 01:08:26",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed（第二批）；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-26 01:08:26",
+      "paperSha256": "4b2a3407246cf72f99c165c4262d3db890402fe600672d5f0a9a1f83c7441f80",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/fae50266-e863-4be0-8893-6bfe4722c6a4",
+        "round": 1
+      }
+    },
+    "M099-603288-20261221-cd099cb5": {
+      "examId": "M099-603288-20261221-cd099cb5",
+      "module": "M099",
+      "targetSlug": "603288",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-21 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-26 01:08:26",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed（第二批）；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-26 01:08:26",
+      "paperSha256": "cd099cb5f27f3d56df49410568b533a86ebd930a8db831cba8ad21171a5358b5",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/fae50266-e863-4be0-8893-6bfe4722c6a4",
+        "round": 1
+      }
+    },
+    "M099-603288-20261222-2fc02003": {
+      "examId": "M099-603288-20261222-2fc02003",
+      "module": "M099",
+      "targetSlug": "603288",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-22 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-26 01:08:26",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed（第二批）；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-26 01:08:26",
+      "paperSha256": "2fc02003701bb4810323ea5ffdfaf689b136e57da2b01ad7dc6cde759af63023",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/fae50266-e863-4be0-8893-6bfe4722c6a4",
+        "round": 1
+      }
+    },
+    "M099-603288-20261223-69576945": {
+      "examId": "M099-603288-20261223-69576945",
+      "module": "M099",
+      "targetSlug": "603288",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-23 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-26 01:08:26",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed（第二批）；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-26 01:08:26",
+      "paperSha256": "69576945b00f63e1f691b8c7443b2b2a005e43cbbfef7294c51eb1b9edf4208c",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/fae50266-e863-4be0-8893-6bfe4722c6a4",
+        "round": 1
+      }
+    },
+    "M099-688289-20261221-f650c349": {
+      "examId": "M099-688289-20261221-f650c349",
+      "module": "M099",
+      "targetSlug": "688289",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-21 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-26 01:08:26",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed（第二批）；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-26 01:08:26",
+      "paperSha256": "f650c349910a80d2f9e87205b53b24b4e08ecb85b5a4a0e2f10158f151e6f61e",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/fae50266-e863-4be0-8893-6bfe4722c6a4",
+        "round": 1
+      }
+    },
+    "M099-688289-20261222-5e4df1fb": {
+      "examId": "M099-688289-20261222-5e4df1fb",
+      "module": "M099",
+      "targetSlug": "688289",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-22 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-26 01:08:26",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed（第二批）；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-26 01:08:26",
+      "paperSha256": "5e4df1fb55be2ad4b5b7cb0190d40fb155f75791040bd767e0d9cc361fc8841c",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/fae50266-e863-4be0-8893-6bfe4722c6a4",
+        "round": 1
+      }
+    },
+    "M099-688289-20261223-1da3ae2f": {
+      "examId": "M099-688289-20261223-1da3ae2f",
+      "module": "M099",
+      "targetSlug": "688289",
+      "createdAt": "2026-12-25 21:00:28",
+      "history": [
+        {
+          "ts": "2026-12-25 21:00:28",
+          "from": null,
+          "to": "已出卷",
+          "note": "已出卷 · 交易日 2026-12-23 · 上传清单入 exam/ledger/upload-queue.jsonl"
+        },
+        {
+          "ts": "2026-12-25 21:52:32",
+          "from": "已出卷",
+          "to": "校验中",
+          "note": "S2 收卷完成，S3 机器校验"
+        },
+        {
+          "ts": "2026-12-26 01:08:26",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "S4 qwen-a 单阅通过（单阅未双核）+ S6 写 feed（第二批）；补二阅计划已登记"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-26 01:08:26",
+      "paperSha256": "1da3ae2f6eeae2b8dbfd819b3f8f76ff5088f431300af51407566d9ccc58c78d",
+      "platform": {
+        "id": "deepseek",
+        "session": "https://chat.deepseek.com/a/chat/s/fae50266-e863-4be0-8893-6bfe4722c6a4",
+        "round": 1
+      }
+    },
+    "M099-000783-20261221-94ba4ff1|qwen": {
+      "examId": "M099-000783-20261221-94ba4ff1",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "000783",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 00:50:07",
+      "paperSha256": "94ba4ff1a05793b81ec75cdfcedf5dab30e89e8f9e583401356b9bc13882a271",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/eb154246e25d40a88020e6061d339be3",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-000783-20261221-94ba4ff1-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/eb154246e25d40a88020e6061d339be3",
+        "turn": 1
+      }
+    },
+    "M099-000783-20261222-3c199302|qwen": {
+      "examId": "M099-000783-20261222-3c199302",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "000783",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 00:50:07",
+      "paperSha256": "3c199302e1ad0cee4551dd9206e8ddfd83827a19f8d3032e7b3ed21cb3c0acd9",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/6f12e4176c9b4f37b5d0f3973c529852",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-000783-20261222-3c199302-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/6f12e4176c9b4f37b5d0f3973c529852",
+        "turn": 2
+      }
+    },
+    "M099-000783-20261223-28ea5037|qwen": {
+      "examId": "M099-000783-20261223-28ea5037",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "000783",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 00:50:07",
+      "paperSha256": "28ea50377d8b84e9c4f6b02b8691a2fdb829241ddf51f9a15453afd1b8d794fd",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/f48e0cc704b14a8b909dc6ba58d114f2",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-000783-20261223-28ea5037-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/f48e0cc704b14a8b909dc6ba58d114f2",
+        "turn": 3
+      }
+    },
+    "M099-000902-20261221-fc9bd837|qwen": {
+      "examId": "M099-000902-20261221-fc9bd837",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "000902",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 00:50:07",
+      "paperSha256": "fc9bd83721d5c0c89532d6ff4527be8d9a41016e7b2fc97d715bcd9a173bdf3f",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/db81437cd1664561a6c46e0bc2e330c1",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-000902-20261221-fc9bd837-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/db81437cd1664561a6c46e0bc2e330c1",
+        "turn": 4
+      }
+    },
+    "M099-000902-20261222-02eb1757|qwen": {
+      "examId": "M099-000902-20261222-02eb1757",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "000902",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        },
+        {
+          "ts": "2026-12-27 01:39:38",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "P1 Qwen 重答复核"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 01:39:38",
+      "paperSha256": "02eb175772c6f456e188382a22c00a83d1fb831367e30b3c958f15a242e4ccb4",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/0cae9f2d19dd4d219f181b317a1f714d",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-000902-20261222-02eb1757-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/011dea1df8774191a19a9ea3b36ee664",
+        "turn": 5
+      }
+    },
+    "M099-000902-20261223-e0da5b16|qwen": {
+      "examId": "M099-000902-20261223-e0da5b16",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "000902",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        },
+        {
+          "ts": "2026-12-27 01:39:38",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "P1 Qwen 重答复核"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 01:39:38",
+      "paperSha256": "e0da5b164ff3cdb80a4a9c7a144d94bad3d3059127ef679f4006c0277caf20bd",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/613c42b605774cd4963314944906b3c3",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-000902-20261223-e0da5b16-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/176ada2c8c9b4bc09f63af9e110998bb",
+        "turn": 6
+      }
+    },
+    "M099-600460-20261221-53a85c48|qwen": {
+      "examId": "M099-600460-20261221-53a85c48",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "600460",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        },
+        {
+          "ts": "2026-12-27 01:39:38",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "P1 Qwen 重答复核"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 01:39:38",
+      "paperSha256": "53a85c4845ddadfbdb53145d35ffbeb6e08cb0d799484f0c94c1df6776d6073e",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/7db76389743c4711b6485d80d62a0640",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-600460-20261221-53a85c48-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/4a5856009bed423d894141f75275df7a",
+        "turn": 7
+      }
+    },
+    "M099-600460-20261222-5c836e06|qwen": {
+      "examId": "M099-600460-20261222-5c836e06",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "600460",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 00:50:07",
+      "paperSha256": "5c836e06b104175523cc8e25966257f4bbf123cf81ff56bb87f0caf09afa51f3",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/d5f0afdd079742ac8e5b140001d34383",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-600460-20261222-5c836e06-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/d5f0afdd079742ac8e5b140001d34383",
+        "turn": 8
+      }
+    },
+    "M099-600460-20261223-976d61b4|qwen": {
+      "examId": "M099-600460-20261223-976d61b4",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "600460",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        },
+        {
+          "ts": "2026-12-27 01:39:38",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "P1 Qwen 重答复核"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 01:39:38",
+      "paperSha256": "976d61b4a795a3f043b388753629de6409b2f84975ee74d7d1b155e8a0b1b47d",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/3792c310ba754dd99452d05d69b5e78a",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-600460-20261223-976d61b4-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/60b2c337113b4e129b011c4a28d6aa6d",
+        "turn": 9
+      }
+    },
+    "M099-600909-20261221-b7c26522|qwen": {
+      "examId": "M099-600909-20261221-b7c26522",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "600909",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        },
+        {
+          "ts": "2026-12-27 01:39:38",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "P1 Qwen 重答复核"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 01:39:38",
+      "paperSha256": "b7c26522473778bb3b6769fb2037f0e4d7dc8c9b832b9c8487d7bccfdcf3fdd4",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/464290a0eab04987ad53bafe61449a50",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-600909-20261221-b7c26522-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/9fe9340f469f4e3faba2a40662f88437",
+        "turn": 10
+      }
+    },
+    "M099-600909-20261222-c9df2b57|qwen": {
+      "examId": "M099-600909-20261222-c9df2b57",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "600909",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 00:50:07",
+      "paperSha256": "c9df2b5715076ed5bd67c8e755bdf400f36cdee9342ba9495d89c5f16165d255",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/025567c0b4284c578883b2f386880c23",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-600909-20261222-c9df2b57-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/025567c0b4284c578883b2f386880c23",
+        "turn": 11
+      }
+    },
+    "M099-600909-20261223-5c39b2f8|qwen": {
+      "examId": "M099-600909-20261223-5c39b2f8",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "600909",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 00:50:07",
+      "paperSha256": "5c39b2f85514c4ee69180e7b77d96e6f7b47fcb5c32734321dc2bcb5e2c60b78",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/6e09c435aa4f426d99358d3caa13879e",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-600909-20261223-5c39b2f8-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/6e09c435aa4f426d99358d3caa13879e",
+        "turn": 12
+      }
+    },
+    "M099-601318-20261221-9d4c957e|qwen": {
+      "examId": "M099-601318-20261221-9d4c957e",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "601318",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        },
+        {
+          "ts": "2026-12-27 01:39:38",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "P1 Qwen 重答复核"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 01:39:38",
+      "paperSha256": "9d4c957eee1cab665cd2a4cd4a1a715b7377cae28c6ad4e150a949093e4c9ea8",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/0597a917c7c74a0583779f7d06dcc970",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-601318-20261221-9d4c957e-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/080853139c20453dac7db3ed52333e14",
+        "turn": 13
+      }
+    },
+    "M099-601318-20261222-b23abf0f|qwen": {
+      "examId": "M099-601318-20261222-b23abf0f",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "601318",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 00:50:07",
+      "paperSha256": "b23abf0fe7243d9108d44223ce5687a7936f91ad514b96c2d101897a749214cf",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/de1d50c904aa44f3b6d946082c12d55f",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-601318-20261222-b23abf0f-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/de1d50c904aa44f3b6d946082c12d55f",
+        "turn": 14
+      }
+    },
+    "M099-601318-20261223-cfd3f633|qwen": {
+      "examId": "M099-601318-20261223-cfd3f633",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "601318",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        },
+        {
+          "ts": "2026-12-27 01:39:38",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "P1 Qwen 重答复核"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 01:39:38",
+      "paperSha256": "cfd3f633a03ef0aabbea423c0f4d036df9306dca11914ca10db296312015cda8",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/defc0abf9bb74115a50073adce6f040c",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-601318-20261223-cfd3f633-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/d9437771120b404aa17d17de97aeba44",
+        "turn": 15
+      }
+    },
+    "M099-603014-20261221-3bc56e51|qwen": {
+      "examId": "M099-603014-20261221-3bc56e51",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "603014",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 00:50:07",
+      "paperSha256": "3bc56e51ecfced875706ea087d31c627d7ec161a17ded6a013fc8aade1e1ae28",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/389bf870dba24989b3315312a401f29c",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-603014-20261221-3bc56e51-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/389bf870dba24989b3315312a401f29c",
+        "turn": 16
+      }
+    },
+    "M099-603014-20261222-4b9fbf6c|qwen": {
+      "examId": "M099-603014-20261222-4b9fbf6c",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "603014",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 00:50:07",
+      "paperSha256": "4b9fbf6ca853ef83b680780ad82a559829a608dfc9a09a7580b9f573e5ec5b62",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/ec5eddede9344e739f76db577e5adbc6",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-603014-20261222-4b9fbf6c-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/ec5eddede9344e739f76db577e5adbc6",
+        "turn": 17
+      }
+    },
+    "M099-603014-20261223-4b2a3407|qwen": {
+      "examId": "M099-603014-20261223-4b2a3407",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "603014",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 00:50:07",
+      "paperSha256": "4b2a3407246cf72f99c165c4262d3db890402fe600672d5f0a9a1f83c7441f80",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/72ef7b01828745cfa14397367743fa98",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-603014-20261223-4b2a3407-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/72ef7b01828745cfa14397367743fa98",
+        "turn": 18
+      }
+    },
+    "M099-603288-20261221-cd099cb5|qwen": {
+      "examId": "M099-603288-20261221-cd099cb5",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "603288",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        },
+        {
+          "ts": "2026-12-27 01:39:38",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "P1 Qwen 重答复核"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 01:39:38",
+      "paperSha256": "cd099cb5f27f3d56df49410568b533a86ebd930a8db831cba8ad21171a5358b5",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/b641c9fb700a4024b40099ae50afd1cb",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-603288-20261221-cd099cb5-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/8d0a6ceabcdd4e49ad10a829e8bfc31e",
+        "turn": 19
+      }
+    },
+    "M099-603288-20261222-2fc02003|qwen": {
+      "examId": "M099-603288-20261222-2fc02003",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "603288",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 00:50:07",
+      "paperSha256": "2fc02003701bb4810323ea5ffdfaf689b136e57da2b01ad7dc6cde759af63023",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/1974739e6dfe4a368ddf9f699a63d8e7",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-603288-20261222-2fc02003-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/1974739e6dfe4a368ddf9f699a63d8e7",
+        "turn": 20
+      }
+    },
+    "M099-603288-20261223-69576945|qwen": {
+      "examId": "M099-603288-20261223-69576945",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "603288",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        },
+        {
+          "ts": "2026-12-27 01:39:38",
+          "from": "已回填",
+          "to": "已回填",
+          "note": "P1 Qwen 重答复核"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 01:39:38",
+      "paperSha256": "69576945b00f63e1f691b8c7443b2b2a005e43cbbfef7294c51eb1b9edf4208c",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/ee5289815ad846579e108c587e28a72e",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-603288-20261223-69576945-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/ab8b296a4cc84561a8f2613ed513b3ef",
+        "turn": 21
+      }
+    },
+    "M099-688289-20261221-f650c349|qwen": {
+      "examId": "M099-688289-20261221-f650c349",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "688289",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 00:50:07",
+      "paperSha256": "f650c349910a80d2f9e87205b53b24b4e08ecb85b5a4a0e2f10158f151e6f61e",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/8a05beb77fbc4eda8a841f4150e03548",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-688289-20261221-f650c349-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/8a05beb77fbc4eda8a841f4150e03548",
+        "turn": 22
+      }
+    },
+    "M099-688289-20261222-5e4df1fb|qwen": {
+      "examId": "M099-688289-20261222-5e4df1fb",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "688289",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 00:50:07",
+      "paperSha256": "5e4df1fb55be2ad4b5b7cb0190d40fb155f75791040bd767e0d9cc361fc8841c",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/73ee22aa7cbe46d6a2e8d4433e3c45fc",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-688289-20261222-5e4df1fb-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/73ee22aa7cbe46d6a2e8d4433e3c45fc",
+        "turn": 23
+      }
+    },
+    "M099-688289-20261223-1da3ae2f|qwen": {
+      "examId": "M099-688289-20261223-1da3ae2f",
+      "takerPlatform": "qwen",
+      "module": "M099",
+      "targetSlug": "688289",
+      "createdAt": "2026-12-27 00:50:07",
+      "history": [
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": null,
+          "to": "已出卷",
+          "note": "P1 Qwen 考生已出卷"
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "已出卷",
+          "to": "作答中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "作答中",
+          "to": "校验中",
+          "note": null
+        },
+        {
+          "ts": "2026-12-27 00:50:07",
+          "from": "校验中",
+          "to": "已回填",
+          "note": "P1 Qwen 考生机器 pass + 待双阅合并"
+        }
+      ],
+      "rejectHistory": [],
+      "attempts": 0,
+      "status": "已回填",
+      "updatedAt": "2026-12-27 00:50:07",
+      "paperSha256": "1da3ae2f6eeae2b8dbfd819b3f8f76ff5088f431300af51407566d9ccc58c78d",
+      "platform": {
+        "id": "qwen",
+        "session": "https://www.qianwen.com/chat/688db97d34cb47cc8c9d5ed417e0717c",
+        "round": 1
+      },
+      "staging": {
+        "raw": "raw/M099-688289-20261223-1da3ae2f-r1-qwen.md",
+        "session": "https://www.qianwen.com/chat/688db97d34cb47cc8c9d5ed417e0717c",
+        "turn": 24
+      }
+    }
+  }
+}

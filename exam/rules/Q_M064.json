@@ -1,0 +1,60 @@
+{
+  "questionId": "Q_M064",
+  "moduleIds": [
+    "M064"
+  ],
+  "title": "研报总结",
+  "mode": "card_ext",
+  "subjectKind": "stock",
+  "targetKind": "stock",
+  "targetSlug": {
+    "kind": "stock",
+    "pattern": "^\\d{6}$"
+  },
+  "collectDate": {
+    "kind": "market",
+    "format": "YYYY-MM-DD"
+  },
+  "fields": [
+    {
+      "name": "researchSummary",
+      "type": "string",
+      "kind": "opinion",
+      "required": true,
+      "minLen": 1,
+      "maxLen": 800
+    }
+  ],
+  "feedModule": "M064",
+  "forbiddenFields": [
+    "verdict",
+    "score",
+    "confidence",
+    "accuracy",
+    "rows",
+    "rank",
+    "tag",
+    "extra",
+    "dataOrigin",
+    "state"
+  ],
+  "unknownFieldsPolicy": "ignore",
+  "validation": {
+    "enabled": true,
+    "forbidUnknownFields": false,
+    "maxUnsourcedOpinionRatio": 0.2
+  },
+  "shortCircuit": [
+    "research_summary"
+  ],
+  "display": [
+    "externalBlock",
+    "研报观点与估值"
+  ],
+  "cleanup": {
+    "deletePrompt": false
+  },
+  "ttl": {
+    "kind": "market"
+  }
+}

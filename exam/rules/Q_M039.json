@@ -1,0 +1,78 @@
+{
+  "questionId": "Q_M039",
+  "moduleIds": [
+    "M039",
+    "M046",
+    "M052"
+  ],
+  "title": "财务变化归因（三卡同题）",
+  "mode": "card_ext",
+  "subjectKind": "stock",
+  "targetKind": "stock",
+  "targetSlug": {
+    "kind": "stock",
+    "pattern": "^\\d{6}$"
+  },
+  "collectDate": {
+    "kind": "market",
+    "format": "YYYY-MM-DD"
+  },
+  "fields": [
+    {
+      "name": "cardM039",
+      "type": "string",
+      "kind": "opinion",
+      "required": true,
+      "minLen": 1,
+      "maxLen": 300
+    },
+    {
+      "name": "cardM046",
+      "type": "string",
+      "kind": "opinion",
+      "required": true,
+      "minLen": 1,
+      "maxLen": 300
+    },
+    {
+      "name": "cardM052",
+      "type": "string",
+      "kind": "opinion",
+      "required": true,
+      "minLen": 1,
+      "maxLen": 300
+    }
+  ],
+  "feedModule": "M039",
+  "forbiddenFields": [
+    "verdict",
+    "score",
+    "confidence",
+    "accuracy",
+    "rows",
+    "rank",
+    "tag",
+    "extra",
+    "dataOrigin",
+    "state"
+  ],
+  "unknownFieldsPolicy": "ignore",
+  "validation": {
+    "enabled": true,
+    "forbidUnknownFields": false,
+    "maxUnsourcedOpinionRatio": 0.2
+  },
+  "shortCircuit": [
+    "changeAnalysis"
+  ],
+  "display": [
+    "externalBlock",
+    ".change-analysis-notes"
+  ],
+  "cleanup": {
+    "deletePrompt": false
+  },
+  "ttl": {
+    "kind": "market"
+  }
+}

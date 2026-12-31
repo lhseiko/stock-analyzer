@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaId": "S-M036-v1",
+  "schemaVersion": "v1",
+  "moduleId": "M036",
+  "promptId": "P-M036-v1",
+  "answerContractId": "AC-M036",
+  "answerContractVersion": "v1",
+  "rubricVersion": "rv-v17-1",
+  "inputType": "ai_answer",
+  "classification": "full",
+  "requiredSchema": {
+    "allCardSummary": "string",
+    "inputRefs": "array4",
+    "sources": "array"
+  },
+  "localDeterministicFields": [
+    "currentPrice",
+    "_conclusions"
+  ],
+  "forbiddenFields": [
+    "currentPrice",
+    "_conclusions",
+    "其他外部卡",
+    "旧卡旧答案",
+    "未回填或过期前置",
+    "本地模型补写",
+    "未列字段",
+    "参考答案字段"
+  ],
+  "allowAdditionalProperties": false,
+  "g8Rules": [
+    "inputRefs 必须恰好 4 项且仅含 M038/M037/M064/M065"
+  ],
+  "promptFamily": "ai_answer_family",
+  "jsonSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "allCardSummary",
+      "inputRefs",
+      "sources"
+    ],
+    "properties": {
+      "allCardSummary": {
+        "type": "string",
+        "minLength": 1
+      },
+      "inputRefs": {
+        "type": "array",
+        "minItems": 4,
+        "maxItems": 4,
+        "items": {
+          "type": "object"
+        }
+      },
+      "sources": {
+        "type": "array"
+      }
+    }
+  }
+}

@@ -371,6 +371,14 @@ function updateStatusFile(statusFile, exp, time, opts) {
   writeAtomic(statusFile, r.text);
   const back = sc.readStatus(statusFile);
   if (back.phase !== exp.phase || back.waiting !== exp.waiting) return { ok: false, error: 'status_readback_mismatch' };
+  // 第 148 条：STATUS 写回成功后 fail-soft 刷新统一任务状态清单（失败只告警，不回滚 STATUS）
+  try {
+    const ts = require('./task-status');
+    const rr = ts.refreshTaskStatus(ts.projectRootFromStatusFile(statusFile), { reason: 'router.updateStatusFile' });
+    if (rr && rr.ok === false) console.warn('[task-status] 刷新失败（不影响 STATUS 写回）：' + rr.error);
+  } catch (e) {
+    console.warn('[task-status] 刷新异常（不影响 STATUS 写回）：' + (e && e.message ? e.message : String(e)));
+  }
   return { ok: true, phase: back.phase, waiting: back.waiting, hash: sha256(fs.readFileSync(statusFile)), written_hash: sha256(Buffer.from(r.text, 'utf8')) };
 }
 
@@ -512,7 +520,9 @@ async function handleCliRow(ctx) {
         const projRoot = ctx.cwd || ctx.projectRoot || path.join(__dirname, '..');
         const roster = ar.loadRoster(projRoot, { noSnapshot: true });
         const fixedSummarizer = ctx.fixedSummarizer || ar.firstWithRole(roster, 'summarizer');
-        const rSm = S.resolveSummarizer({ statusText: stText, card11Text: fs.existsSync(c11) ? fs.readFileSync(c11, 'utf8') : '', config: { fixedSummarizer }, participants: ctx.participants || [], lastReviewer: ctx.agent, projectRoot: projRoot });
+        const allowedSummarizers = ar.membersWithRole(roster, 'summarizer');
+        const forbiddenSummarizers = ar.membersWithRole(roster, 'proposer').concat(ar.membersWithRole(roster, 'builder'));
+        const rSm = S.resolveSummarizer({ statusText: stText, card11Text: fs.existsSync(c11) ? fs.readFileSync(c11, 'utf8') : '', config: { fixedSummarizer }, participants: ctx.participants || [], lastReviewer: ctx.agent, projectRoot: projRoot, allowedSummarizers, forbiddenSummarizers });
         if (!rSm.ok) { auditObj.log('summarizer_conflict', { error: rSm.error, reason: rSm.reason }); writeFailure('summarizer_conflict', null, { error_class: 'relay_control' }); return { ok: false, error: 'summarizer_conflict' }; }
         summarizer = rSm.name;
       } catch (_) {}
@@ -544,7 +554,7 @@ async function handleCliRow(ctx) {
     return { ok: false, error: 'packet_invalid:' + packet.error };
   }
   packetSha = packet.sha256;
-  const spec = pk.buildSpawnSpec(ctx.agent, packet.text, ctx.spawnOverrides, { projectRoot: ctx.cwd || ctx.projectRoot || path.join(__dirname, '..') });
+  const spec = pk.buildSpawnSpec(ctx.agent, packet.text, ctx.spawnOverrides, { projectRoot: ctx.projectRoot || ctx.cwd || path.join(__dirname, '..') });
   if (!spec.ok) {
     writeFailure(spec.error, null, { error_class: 'spawn' });
     return { ok: false, error: spec.error };
@@ -766,12 +776,21 @@ async function handleCliRow(ctx) {
   }
   const w = ctx.customWriter
     ? ctx.customWriter({ parsed, ctx, spec, auditObj, endAt, finalText })
-    : (ctx.appendReview && typeof ctx.expectedFile === 'string' && /^03-评审-/.test(ctx.expectedFile)
-      ? wr.appendReviewFile({ file: path.join(itemDir, parsed.file), body: parsed.body, cliName: spec.cliName, stdout: finalText.text, audit: auditObj, time: nowIso(endAt) })
-      : wr.writeResultFile({
-        baseDir: itemDir, fileName: parsed.file, expectedFile, body: parsed.body,
-        cliName: spec.cliName, stdout: finalText.text, audit: auditObj, time: nowIso(endAt)
-      }));
+    : (actionType === 'acceptance_submit' && /^14-验收-[^/]+\.md$/.test(expectedFile)
+      ? wr.appendAcceptanceFile({
+        baseDir: itemDir, fileName: parsed.file, expectedFile, body: parsed.body, cliName: spec.cliName, stdout: finalText.text,
+        audit: auditObj, time: nowIso(endAt),
+        report: {
+          wake_id: ctx.wake_id || ctx.wakeId || 'sync', task_no: itemNo, expected_file: expectedFile,
+          agent: ctx.agent, body_sha256: sha256(parsed.body), round: 1
+        }
+      })
+      : (ctx.appendReview && typeof ctx.expectedFile === 'string' && /^03-评审-/.test(ctx.expectedFile)
+        ? wr.appendReviewFile({ file: path.join(itemDir, parsed.file), body: parsed.body, cliName: spec.cliName, stdout: finalText.text, audit: auditObj, time: nowIso(endAt) })
+        : wr.writeResultFile({
+          baseDir: itemDir, fileName: parsed.file, expectedFile, body: parsed.body,
+          cliName: spec.cliName, stdout: finalText.text, audit: auditObj, time: nowIso(endAt)
+        })));
   if (!w.ok) {
     const err = (w.error && w.error.startsWith('cosign:') ? w.error : 'write:' + w.error);
     const out = await failWith(err, res);

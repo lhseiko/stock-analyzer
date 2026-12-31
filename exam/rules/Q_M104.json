@@ -1,0 +1,60 @@
+{
+  "questionId": "Q_M104",
+  "moduleIds": [
+    "M104"
+  ],
+  "title": "大盘每日复盘",
+  "mode": "card_ext",
+  "subjectKind": "market",
+  "targetKind": "market",
+  "targetSlug": {
+    "kind": "market",
+    "pattern": "^MKT-ALL$"
+  },
+  "collectDate": {
+    "kind": "market",
+    "format": "YYYY-MM-DD"
+  },
+  "fields": [
+    {
+      "name": "dailyReview",
+      "type": "string",
+      "kind": "opinion",
+      "required": true,
+      "minLen": 1,
+      "maxLen": 800
+    }
+  ],
+  "feedModule": "M104",
+  "forbiddenFields": [
+    "verdict",
+    "score",
+    "confidence",
+    "accuracy",
+    "rows",
+    "rank",
+    "tag",
+    "extra",
+    "dataOrigin",
+    "state"
+  ],
+  "unknownFieldsPolicy": "ignore",
+  "validation": {
+    "enabled": true,
+    "forbidUnknownFields": false,
+    "maxUnsourcedOpinionRatio": 0.2
+  },
+  "shortCircuit": [
+    "daily_review"
+  ],
+  "display": [
+    "externalBlock",
+    "#m104ExtRead"
+  ],
+  "cleanup": {
+    "deletePrompt": false
+  },
+  "ttl": {
+    "kind": "market"
+  }
+}

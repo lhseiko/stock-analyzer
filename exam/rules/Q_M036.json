@@ -1,0 +1,63 @@
+{
+  "questionId": "Q_M036",
+  "moduleIds": [
+    "M036"
+  ],
+  "title": "个股全卡片总结",
+  "mode": "card_ext",
+  "subjectKind": "stock",
+  "targetKind": "stock",
+  "targetSlug": {
+    "kind": "stock",
+    "pattern": "^\\d{6}$"
+  },
+  "collectDate": {
+    "kind": "market",
+    "format": "YYYY-MM-DD"
+  },
+  "fields": [
+    {
+      "name": "summary",
+      "type": "string",
+      "kind": "opinion",
+      "required": true,
+      "minLen": 1,
+      "maxLen": 1600
+    }
+  ],
+  "feedModule": "M036",
+  "forbiddenFields": [
+    "overall",
+    "cards",
+    "verdict",
+    "score",
+    "confidence",
+    "accuracy",
+    "rows",
+    "rank",
+    "tag",
+    "extra",
+    "dataOrigin",
+    "state",
+    "fieldApprovals"
+  ],
+  "unknownFieldsPolicy": "ignore",
+  "validation": {
+    "enabled": true,
+    "forbidUnknownFields": false,
+    "maxUnsourcedOpinionRatio": 0.2
+  },
+  "shortCircuit": [
+    "deep_summary"
+  ],
+  "display": [
+    "externalBlock",
+    "#m036ExtRead"
+  ],
+  "cleanup": {
+    "deletePrompt": false
+  },
+  "ttl": {
+    "kind": "opinion"
+  }
+}

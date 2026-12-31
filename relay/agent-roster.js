@@ -35,8 +35,8 @@ function normalizeAgent(a) {
 const BUILTIN_AGENTS = [
   { name: '豆包', roles: ['proposer', 'builder'], cli: null, timeoutMs: 120000, permissions: {} },
   { name: 'WorkBuddy', roles: ['reviewer'], cli: null, timeoutMs: 120000, permissions: {} },
-  { name: 'Trae', roles: ['reviewer', 'acceptor'], cli: 'traecli', timeoutMs: 360000, permissions: {} },
-  { name: 'dsh', roles: ['reviewer', 'summarizer', 'budget_approver'], cli: 'dsh', timeoutMs: 360000, permissions: {} }
+  { name: 'Trae', roles: ['reviewer', 'acceptor'], cli: null, timeoutMs: 360000, permissions: {} },
+  { name: 'dsh', roles: ['reviewer', 'summarizer', 'budget_approver'], cli: null, timeoutMs: 360000, permissions: {} }
 ];
 
 function migratedAgents(doc) {
@@ -44,8 +44,8 @@ function migratedAgents(doc) {
   const legacy = {
     '豆包': { roles: ['proposer', 'builder'], cli: null, timeoutMs: 120000 },
     'WorkBuddy': { roles: ['reviewer'], cli: null, timeoutMs: 120000 },
-    'Trae': { roles: ['reviewer', 'acceptor'], cli: 'traecli', timeoutMs: 360000 },
-    'dsh': { roles: ['reviewer', 'summarizer', 'budget_approver'], cli: 'dsh', timeoutMs: 360000 }
+    'Trae': { roles: ['reviewer', 'acceptor'], cli: null, timeoutMs: 360000 },
+    'dsh': { roles: ['reviewer', 'summarizer', 'budget_approver'], cli: null, timeoutMs: 360000 }
   };
   return src.map((a) => {
     if (!a || !a.name) return a;
@@ -117,7 +117,7 @@ function loadRoster(root, opts) {
     if (exists(sp)) {
       try {
         const snap = JSON.parse(fs.readFileSync(sp, 'utf8'));
-        const agents = (snap.agents || []).map(normalizeAgent).filter(Boolean);
+        const agents = (snap.agents || []).map(normalizeAgent).filter(Boolean).map((a) => Object.assign({}, a, { cli: null }));
         if (!o.noAlert) alertRoster(root, error, 'source=last_good_snapshot');
         return { ok: false, degraded: true, error, source: 'last_good_snapshot', agents, byName: indexAgents(agents), root, dialogueDir: dialogueOf(root) };
       } catch (_) {}

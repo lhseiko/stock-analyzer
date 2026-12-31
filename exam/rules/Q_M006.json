@@ -1,0 +1,61 @@
+{
+  "questionId": "Q_M006",
+  "moduleIds": [
+    "M006"
+  ],
+  "title": "短期行情文字解读（字段级）",
+  "mode": "field_ext_read",
+  "subjectKind": "stock",
+  "targetKind": "stock",
+  "targetSlug": {
+    "kind": "stock",
+    "pattern": "^\\d{6}$"
+  },
+  "collectDate": {
+    "kind": "market",
+    "format": "YYYY-MM-DD"
+  },
+  "fields": [
+    {
+      "name": "extRead",
+      "type": "string",
+      "kind": "opinion",
+      "required": true,
+      "minLen": 1,
+      "maxLen": 800
+    }
+  ],
+  "feedModule": "M006",
+  "forbiddenFields": [
+    "verdict",
+    "score",
+    "confidence",
+    "accuracy",
+    "rows",
+    "rank",
+    "tag",
+    "cardM039",
+    "cardM046",
+    "cardM052"
+  ],
+  "unknownFieldsPolicy": "ignore",
+  "validation": {
+    "enabled": true,
+    "forbidUnknownFields": true,
+    "maxUnsourcedOpinionRatio": 0.2,
+    "fieldReadOnly": true
+  },
+  "shortCircuit": [
+    "sameDayJudgment"
+  ],
+  "display": [
+    "fieldOnly",
+    "#samedayExtRead"
+  ],
+  "cleanup": {
+    "deletePrompt": false
+  },
+  "ttl": {
+    "kind": "market"
+  }
+}

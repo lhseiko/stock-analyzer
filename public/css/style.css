@@ -7259,3 +7259,27 @@ body { display: flex; flex-direction: column; }
   .ha-main { padding:14px 12px 30px; }
   .ha-select { min-width:120px; }
 }
+
+/* [第 135 条 P0] 试卷化徽标与外部解读块（三态：外 / 本 / 不标；不标的卡片不渲染任何徽标） */
+.exam-badge{display:inline-block;margin-left:8px;padding:0 6px;border-radius:4px;font-size:11px;line-height:18px;vertical-align:middle;font-weight:600;letter-spacing:1px;}
+.exam-badge-local{background:#e8f0fe;color:#1a56db;border:1px solid #c6d6f5;}
+.exam-badge-ext{background:#fff3e0;color:#b45309;border:1px solid #f5d5a8;}
+.exam-ext-read,.exam-feed-block{margin:8px 0 4px;padding:8px 10px;border-left:3px solid #f5a524;background:rgba(245,165,36,.06);font-size:13px;line-height:1.6;white-space:pre-line;}
+.exam-ext-read-title{font-weight:600;margin-bottom:4px;color:#b45309;}
+.sr-module-title{margin:6px 0 4px;font-size:15px;}
+
+/* 第 141 条 试卷化 P2：外部整卡文本块（只读，复用 exam-ext-read 口径） */
+.exam-p2-ext{margin:8px 0 4px;padding:8px 10px;border-left:3px solid #f5a524;background:rgba(245,165,36,.06);font-size:13px;line-height:1.6;}
+.exam-p2-ext-title{font-weight:600;margin-bottom:4px;color:#b45309;}
+.exam-p2-ext-item{margin:6px 0;}
+.exam-p2-ext-label{font-weight:600;font-size:12px;color:#8a5a12;margin-bottom:2px;}
+.exam-p2-ext-text{white-space:pre-line;}
+/* 第 143 条 P3：三张整页总结卡的四态本地隐藏/只读锁（属性挂在稳定卡容器上，扛局部重绘） */
+.exam-p2-ext[hidden], .exam-p3-local-note[hidden] { display:none !important; }
+.exam-p3-local-note{margin:6px 0 4px;padding:4px 8px;border-left:3px solid #94a3b8;background:rgba(148,163,184,.12);color:#475569;font-size:12px;line-height:1.5;}
+#capSummaryCard[data-exam-ext-active="M083"] .ve-summary-head,
+#capSummaryCard[data-exam-ext-active="M083"] .ve-summary-text,
+#capSummaryCard[data-exam-ext-active="M083"] #capSummaryFreshNote,
+#techSummaryCard[data-exam-ext-active="M023"] #techSummaryBody,
+#deepSummaryCard[data-exam-ext-active="M036"] #deepSummary { display:none !important; }
+.m104-ext-read{margin:0 0 12px;}

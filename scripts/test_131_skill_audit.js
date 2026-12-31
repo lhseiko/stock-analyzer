@@ -2,7 +2,7 @@
 // 第131条「技能外审优化」W3/W4/W5/W6 单元测试：
 //  W5 03 评审按 02 版本+hash 绑定（旧 hash 不计入 / 当前 hash 计入 / 追加新轮旧轮不误计）
 //  W6 按需会签：需签 3 人全集、缺任一 allSigned=false；免签仅无实质放行，有实质不得绕过
-//  W4 05-汇总 为叙述性汇总，不写 summary-chain 段头；check_verbatim 引用清单含 05/01/08/12
+//  W4 旧 05-汇总 只读兼容（146 起合并进 07，不再新建）；check_verbatim 引用清单含 05/01/08/12 兼容历史
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -82,6 +82,28 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
   assert.deepStrictEqual(rr.listReviewers(oldDir).sort(), ['WorkBuddy']);
 }
 
+// ---------- W5 补：02 版本行允许 Markdown 列表前缀（第 143 条 B3） ----------
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'r143-b3-'));
+  const text = '# 02-提案：第 143 条\n\n- 版本：v2（2026-12-27）\n\n### 2.3 首轮评审吸收（v1 → v2）\n';
+  const round = (n, tag, h, state) => ['## 第 ' + n + ' 轮追加（Trae）', '', '状态：' + state, '评审对象：02 v2 / sha256=' + h, '', '## 原话核对', '一致（' + tag + '）', ''].join('\n');
+  fs.writeFileSync(path.join(dir, '02-提案.md'), text, 'utf8');
+  const hash = sha(Buffer.from(text, 'utf8'));
+  const target = rr.parse02Target(dir);
+  assert.strictEqual(target.version, 2, '列表前缀的版本行应解析为 v2，不得被正文历史标题 v1 抢先匹配');
+  assert.strictEqual(target.hash, hash);
+
+  fs.writeFileSync(path.join(dir, '03-评审-Trae.md'), '# 03\n\n' + round(1, 'v2-list-header', hash, '有效'), 'utf8');
+  const r = rr.inspectReviewFile(dir, 'Trae');
+  assert.strictEqual(r.valid, true, JSON.stringify(r));
+  assert.strictEqual(r.review_target.version, 2);
+  assert.strictEqual(r.review_target.matched, true);
+
+  // 既有裸版本行格式保持不变。
+  fs.writeFileSync(path.join(dir, '02-提案.md'), '# 02-提案\n版本：v6\n', 'utf8');
+  assert.strictEqual(rr.parse02Target(dir).version, 6);
+}
+
 // ---------- W6 ----------
 {
   const three = ['WorkBuddy', 'Trae', 'dsh'];
@@ -143,12 +165,12 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
     assert.ok(!/^\s*(?:<!--\s*)?relay-summary-segment-begin/m.test(t), '05-汇总.md 不应写 summary-chain 段头');
   }
   const sk = fs.readFileSync(path.join(root, 'docs', 'ai-consensus', 'SKILL.md'), 'utf8');
-  for (const w of ['待会签', '按需会签', '反跳过硬闸', 'G1 触发即锁定', 'G5 落盘回执', '05-汇总.md` 由汇总方（dsh）写，是**叙述性汇总**', '外审收口门禁', '本包基于 02 vN', '评审对象：02 vN / sha256=', '协商台 AI 受反跳过硬闸 G1–G5 约束', '原话→提案（仅此阶段可外审回环）→多方评审→汇总→按需会签→拍板→施工→验收', '**legacy 兼容边界**：仅当任务没有 `02-提案.md`（旧任务）时才按旧格式兼容判定', '存在 `02-提案.md`，03 最新评审段缺 `评审对象：` 标记一律 `review_target_missing`', '存在 `02-提案.md` 即 `review_target_missing`、不计入到齐']) {
+  for (const w of ['待会签', '按需会签', '反跳过硬闸', 'G1 触发即锁定', 'G5 落盘回执', '05-汇总.md` 已合并进 `07-最终方案.md`', '外审收口门禁', '本包基于 02 vN', '评审对象：02 vN / sha256=', '协商台 AI 受反跳过硬闸 G1–G5 约束', '原话→提案（仅此阶段可外审回环）→多方评审→汇总→按需会签→拍板→施工→自动测试关→验收', '**legacy 兼容边界**：仅当任务没有 `02-提案.md`（旧任务）时才按旧格式兼容判定', '存在 `02-提案.md`，03 最新评审段缺 `评审对象：` 标记一律 `review_target_missing`', '存在 `02-提案.md` 即 `review_target_missing`、不计入到齐']) {
     assert.ok(sk.includes(w), 'SKILL 真源缺锚点：' + w);
   }
   assert.ok(!/12 由汇总方写|12 与 `07` 仍按汇总方职责|汇总方收到外审意见/.test(sk), 'SKILL 真源仍残留 12 归汇总方旧口径');
   const proto = fs.readFileSync(path.join(root, 'dialogue', 'PROTOCOL.md'), 'utf8');
-  for (const w of ['待会签', '按需会签', '外审联络方：豆包', '12 归豆包执笔、dsh 在 07 核对', '叙述性汇总', 'G4 越级停止', '评审对象：02 vN / sha256=', '存在 `02-提案.md` 时缺标记即 `review_target_missing` 不计入到齐', '存在 02 时缺标记即 `review_target_missing` 不计入']) {
+  for (const w of ['待会签', '按需会签', '外审联络方：豆包', '12 归豆包执笔、dsh 在 07 核对', '唯一汇总载体', '自动测试关', 'G4 越级停止', '评审对象：02 vN / sha256=', '存在 `02-提案.md` 时缺标记即 `review_target_missing` 不计入到齐', '存在 02 时缺标记即 `review_target_missing` 不计入']) {
     assert.ok(proto.includes(w), 'PROTOCOL 缺锚点：' + w);
   }
   const entrySrc = fs.readFileSync(path.join(root, 'relay', 'entry.js'), 'utf8');

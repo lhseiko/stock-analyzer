@@ -74,7 +74,7 @@ const API_PATHS = [
   console.log(`\n=== API 冒烟测试（端口 ${PORT}，仅 127.0.0.1）===`);
   const child = spawn(NODE, [SERVER], {
     cwd: ROOT,
-    env: { ...process.env, PORT: String(PORT), SA_NO_BG_AI: '1', SA_NO_AUTO_OPEN: '1' },
+    env: { ...process.env, PORT: String(PORT), SA_NO_BG_AI: '1', SA_NO_AUTO_OPEN: '1', SA_NO_MUSE_HELPER: '1', SA_NO_SERVER_MARKERS: '1', SA_NO_SECRETARY_DAEMON: '1' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let serverLog = '';

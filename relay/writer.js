@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { sha256, writeAtomic, nowIso } = require('./audit');
 
-const ALLOWED_STATUS_PHASE = ['待评审', '待汇总', '待会签', '待拍板', '待执行', '待验收', '已归档', '暂停'];
+const ALLOWED_STATUS_PHASE = ['待评审', '待汇总', '待会签', '待拍板', '待执行', '待测试', '待验收', '已归档', '暂停'];
 // 调度器不得自行设定的终态/用户节点（除非预期就是它，且预期来自转移表）
 const SENSITIVE_STATUS = ['已归档', '待拍板'];
 
@@ -157,6 +157,70 @@ function checkTargetWritable(full, expectedBodySha) {
 
 function provenanceLine({ cliName, time, stdoutSha, bodySha }) {
   return `<!-- relay-provenance: cli=${cliName}; time=${time}; stdout_sha256=${stdoutSha}; body_sha256=${bodySha} -->\n`;
+}
+
+// ---------- 第136条 S4：验收 14 统一追加段构造（同步 router / 异步 scheduler 共用） ----------
+function relayResultMarker(report) {
+  return `<!-- relay-result: wake_id=${report.wake_id}; round=${report.round}; body_sha256=${report.body_sha256}; task_no=${report.task_no}; file=${report.expected_file || report.file} -->`;
+}
+
+function nextAcceptanceRound(existingText, fallbackRound) {
+  const text = String(existingText || '');
+  const rounds = [...text.matchAll(/^\s*##\s*第\s*(\d+)\s*次验收/gm)].map((m) => Number(m[1]));
+  const fromText = (rounds.length ? Math.max(...rounds) : 0) + 1;
+  const fb = Number(fallbackRound) || 1;
+  return Math.max(fromText, fb);
+}
+
+function acceptanceSection(report, body, opts) {
+  const o = opts || {};
+  const time = o.time || nowIso();
+  return `## 第 ${report.round} 次验收/复验\n\n${relayResultMarker(report)}\n- wake_id：${report.wake_id}\n- round：r${report.round}\n- body_sha256：${report.body_sha256}\n- 记录时间：${time}\n\n${String(body == null ? '' : body).replace(/\s+$/, '')}\n`;
+}
+
+function appendAcceptanceFile({ baseDir, fileName, expectedFile, file, body, cliName, stdout, time, audit, report }) {
+  // 第136条返工 B1：验收追加写盘必须过与 writeResultFile 相同的期望文件名与路径防逃校验
+  let full;
+  if (baseDir !== undefined || fileName !== undefined) {
+    const v = validateFileName(baseDir, fileName, expectedFile);
+    if (!v.ok) return { ok: false, error: v.error, got: v.got, expected: v.expected };
+    full = v.full;
+  } else {
+    if (typeof file !== 'string' || !file) return { ok: false, error: 'empty_file' };
+    const parts = file.split(/[\\/]/);
+    if (path.isAbsolute(file) || parts.includes('..')) return { ok: false, error: 'path_escape' };
+    if (expectedFile && path.basename(file) !== expectedFile) return { ok: false, error: 'unexpected_file', got: path.basename(file), expected: expectedFile };
+    full = path.resolve(file);
+  }
+  const bodyBuf = Buffer.isBuffer(body) ? body : Buffer.from(String(body == null ? '' : body), 'utf8');
+  const bodyText = bodyBuf.toString('utf8');
+  const oldBuf = fs.existsSync(full) ? fs.readFileSync(full) : Buffer.alloc(0);
+  const oldText = oldBuf.toString('utf8');
+  const bodySha = sha256(bodyBuf);
+  const rep = Object.assign({}, report || {});
+  rep.wake_id = rep.wake_id || 'sync';
+  rep.task_no = String(rep.task_no || '');
+  rep.expected_file = rep.expected_file || expectedFile || path.basename(full);
+  rep.body_sha256 = bodySha;
+  const markerKey = `wake_id=${rep.wake_id};`;
+  const alreadyWritten = oldText.split(/\r?\n/).some((ln) => ln.includes('relay-result:')
+    && ln.includes(markerKey) && ln.includes(`body_sha256=${bodySha}`) && ln.includes(`file=${rep.expected_file}`));
+  if (alreadyWritten) {
+    return { ok: true, already: true, path: full, bodySha, round: Number(rep.round) || 1 };
+  }
+  const round = nextAcceptanceRound(oldText, rep.round);
+  const effReport = Object.assign({}, rep, { round });
+  const stdoutSha = sha256(stdout || '');
+  const stamp = time || nowIso();
+  if (oldText.includes(relayResultMarker(effReport))) {
+    return { ok: true, already: true, path: full, bodySha, round };
+  }
+  const header = oldBuf.length ? '' : provenanceLine({ cliName: cliName || 'unknown', time: stamp, stdoutSha, bodySha });
+  const sep = oldBuf.length ? (oldText.endsWith('\n') ? '\n' : '\n\n') : '';
+  const next = oldText + sep + header + acceptanceSection(effReport, bodyText, { time: stamp });
+  writeAtomic(full, next);
+  if (audit) audit.log('acceptance_append_write', { path: path.basename(full), round, old_sha256: oldBuf.length ? sha256(oldBuf) : null, new_sha256: sha256(fs.readFileSync(full)), cli: cliName || null });
+  return { ok: true, path: full, bodySha, stdoutSha, round, appended: oldBuf.length > 0, oldSha: oldBuf.length ? sha256(oldBuf) : null };
 }
 
 // 正文以 UTF-8 原样落盘（保留字节），只在正文前加单独一行来源元数据
@@ -434,6 +498,7 @@ module.exports = {
   parseFileBlocks, parseCliOutput, extractFinalText, checkExpectedStatus, validateFileName,
   checkTargetWritable, provenanceLine, writeResultFile, validateCosignText,
   cosignBindingHash, cosignOnlyChanged, appendReviewFile, validateIdentityGate,
+  relayResultMarker, nextAcceptanceRound, acceptanceSection, appendAcceptanceFile,
   writeCosignLine, check07Unchanged, evaluateCosigns, evaluateCosignGate, snapshotFiles,
   restoreWakeTargetRow, restoreStatusPhase, applyStatusTransition, detectConcurrentChange, judgeNoCliCompletion,
   isAllowedStatusPhase, ALLOWED_STATUS_PHASE,

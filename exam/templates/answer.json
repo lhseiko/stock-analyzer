@@ -1,0 +1,16 @@
+{
+  "_comment": "答案模板（exam/answers/<module>/<examId>.json）。只许填空，不许改写键；fields 的键名/类型以卷子 exam-schema 为准；每个事实字段至少 1 条 sources（field 对应字段名）。平台与会话信息用于上传清单与避嫌。",
+  "examId": "<examId>",
+  "module": "M099",
+  "targetSlug": "601318",
+  "collectDate": "YYYY-MM-DD",
+  "platform": { "id": "deepseek", "session": "<会话地址>", "round": 1 },
+  "fields": {
+    "conclusion": "<纯文本，≤300 字，禁 HTML>",
+    "points": ["<要点 1>", "<要点 2>", "<要点 3>"],
+    "risks": ["<风险 1>", "<风险 2>"]
+  },
+  "sources": [
+    { "field": "<字段名或 * >", "url": "https://<允许清单域名>/...", "date": "YYYY-MM-DD", "note": "可选" }
+  ]
+}

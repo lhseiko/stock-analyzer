@@ -1,0 +1,156 @@
+{
+  "schemaVersion": "157-exam-runner-config-v1",
+  "service": "exam-runner-157",
+  "enabled": true,
+  "live": true,
+  "scopeNarrowing": "第157条：取消固定09:00–09:35开工门槛，工作台启动后自动检查并续跑未完成定时任务",
+  "dispatchOwner": "runner",
+  "paperContextBoundary": "db_file_only",
+  "firstOperatingDate": "2026-12-31",
+  "startWindow": null,
+  "sameDayRemaining": true,
+  "undispatchedNormalPolicy": "defer_offline_boot_until_done",
+  "manualRunAuthorized": true,
+  "fileBridgeEnabled": false,
+  "feedSourcesEnabled": false,
+  "opsTriggerEnabled": false,
+  "externalModels": ["deepseek", "qwen", "glm", "chatgpt"],
+  "billing": {
+    "basis": "actual_usage",
+    "paidOverflowTeacher": "WorkBuddy",
+    "dailyMax": 20,
+    "authorized": true,
+    "designBaselineNotMeasured": true
+  },
+  "graderMailbox": {
+    "authorized": false,
+    "operatorIdPolicy": "",
+    "responseSlaMinutes": {},
+    "backlogPolicy": "",
+    "maxBacklog": 0
+  },
+  "internalReview": {
+    "enabled": true,
+    "mode": "workbench_direct_review",
+    "graderMailboxRequired": false,
+    "authorizedByUser": true
+  },
+  "quotas": {
+    "doubaoDaily": 50,
+    "workbuddyDaily": 20,
+    "traeDailyOverflow": 0,
+    "dshDailyOverflow": 0,
+    "panelOrder": ["WorkBuddy", "Trae", "dsh", "豆包"]
+  },
+  "platforms": [
+    {
+      "id": "deepseek",
+      "name": "DeepSeek 网页版",
+      "entry": "https://chat.deepseek.com",
+      "takerSuffix": "",
+      "enabled": true,
+      "free": true,
+      "selectors": {
+        "input": "textarea",
+        "send": "div.ds-button--primary.ds-button--filled.ds-button--circle",
+        "reply": ".ds-markdown.ds-assistant-message-main-content",
+        "login": "textarea",
+        "captcha": ".ds-shumei-captcha-container"
+      }
+    },
+    {
+      "id": "glm",
+      "name": "智谱清言",
+      "entry": "https://chatglm.cn",
+      "takerSuffix": "-glm",
+      "enabled": false,
+      "free": true,
+      "selectors": {
+        "input": "textarea",
+        "send": "button.send-button",
+        "reply": ".markdown-body",
+        "login": ".sidebar-profile-trigger",
+        "captcha": "iframe[src*=captcha]",
+        "onboardingSkip": ".onboarding-tour__skip",
+        "historyButton": ".sidebar-rail-history",
+        "historyRow": ".sidebar-recent__row"
+      }
+    },
+    {
+      "id": "chatgpt",
+      "name": "ChatGPT 网页版",
+      "entry": "https://chatgpt.com",
+      "takerSuffix": "-chatgpt",
+      "enabled": false,
+      "free": true,
+      "selectors": {
+        "input": "#prompt-textarea",
+        "send": "button[data-testid=send-button]",
+        "reply": ".markdown",
+        "login": "[data-testid=profile-button]",
+        "captcha": "iframe[src*=challenges]"
+      }
+    }
+  ],
+  "browser": {
+    "lifecycleOwner": "runner",
+    "engine": "edge",
+    "executablePathEnv": "SA_EDGE_EXECUTABLE",
+    "executablePath": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "headless": true,
+    "profilesDir": "exam/run/browser-profiles",
+    "debugHost": "127.0.0.1",
+    "debugPortRange": [0, 0],
+    "minMajorVersion": 100,
+    "disallowAiBrowsers": true,
+    "aiBrowserProcessPatterns": ["doubao", "muse", "豆包"]
+  },
+  "inputSnapshotTtl": {
+    "M037": { "ruleKey": "market", "mode": "sameDay", "ttlKey": "market" },
+    "M038": { "ruleKey": "disclosure", "mode": "latestValid", "ttlKey": "opinion", "days": 90 },
+    "M064": { "ruleKey": "market", "mode": "latestValid", "ttlKey": "market" },
+    "M065": { "ruleKey": "announcement", "mode": "latestValid", "ttlKey": "market" }
+  },
+  "scheduler": {
+    "owner": "workbench_process",
+    "mode": "startup_catch_up_and_tick",
+    "startupCheck": true,
+    "tickMs": 60000,
+    "maxTasksPerPass": 50,
+    "maxCatchUpMs": 60000,
+    "onTimeGraceMs": 120000,
+    "startupCatchUp": {
+      "localPassEnabled": true,
+      "collectExistingReplies": true,
+      "allowLiveDispatch": true,
+      "allowNewAttempt": true,
+      "lateBootCatchUp": true,
+      "allowFirstRunLateStart": true,
+      "maxBoundaryReplayTradingDays": 10,
+      "catchUpWindowPolicy": "late_boot_before_cutoff"
+    },
+    "runnerProcess": "child_bounded_pass",
+    "schedulerEventsPath": "exam/run/scheduler-events.jsonl",
+    "schedulerStatePath": "exam/ledger/v17-scheduler-state.json",
+    "windowsTaskScheduler": false
+  },
+  "runner": {
+    "tickMs": 60000,
+    "leaseTtlMs": 300000,
+    "maxAttempts": 1,
+    "replyTimeoutMs": 180000,
+    "pollMs": 1000,
+    "journalDir": "exam/run/journal",
+    "eventsDir": "exam/run/events",
+    "metricsDir": "exam/run/metrics",
+    "billingDir": "exam/run/billing",
+    "papersDir": "exam/run/papers",
+    "stateDir": "exam/run/state"
+  },
+  "schedule": {
+    "dailyBoundary": "09:00",
+    "preopenCheck": "09:20",
+    "softTarget": "24:00",
+    "timezone": "Asia/Hong_Kong"
+  }
+}

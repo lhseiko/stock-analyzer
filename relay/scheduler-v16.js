@@ -70,8 +70,18 @@ function resolveConstructionAgent(statusText, opts) {
 }
 
 // ---------- M7 汇总方解析 ----------
-function resolveSummarizer({ statusText, card11Text, config, participants, lastReviewer, projectRoot }) {
+// 仅解析字段写法（提案方= / 提案方: / 提案方： / 提案方(X) / 提案方（X），允许行首列表符），
+// 名字在空白、括号、分号、逗号、句号、冒号处截断；不从普通正文猜名。
+function collectRoleFieldNames(text) {
+  const out = [];
+  const s = String(text || '');
+  const re = /(提案方|施工方)[^\S\r\n]*(?:[=:：][^\S\r\n]*|[（(][^\S\r\n]*)([^\s（）()；;，,。.：:=、]+)/g;
+  for (const m of s.matchAll(re)) out.push(m[2]);
+  return out;
+}
+function resolveSummarizer({ statusText, card11Text, config, participants, lastReviewer, projectRoot, allowedSummarizers, forbiddenSummarizers }) {
   const names = Array.from(new Set((participants || []).filter(Boolean)));
+  const allowed = new Set((allowedSummarizers || []).filter(Boolean));
   const candidates = [];
   for (const src of [statusText, card11Text]) {
     const s = String(src || '');
@@ -91,7 +101,22 @@ function resolveSummarizer({ statusText, card11Text, config, participants, lastR
     auditLog(projectRoot, 'summarizer_conflict', { reason: 'missing', candidates: names });
     return { ok: false, error: 'summarizer_conflict', reason: 'missing', candidates: names, audit: 'summarizer_conflict' };
   }
-  if (names.length && !names.includes(chosen)) {
+  if (source === 'explicit') {
+    const forbidden = new Set((forbiddenSummarizers || []).filter(Boolean));
+    for (const src of [statusText, card11Text]) {
+      for (const n of collectRoleFieldNames(src)) forbidden.add(n);
+    }
+    if (forbidden.has(chosen)) {
+      auditLog(projectRoot, 'summarizer_conflict', { reason: 'role_mutex_forbidden', chosen, candidates: names });
+      return { ok: false, error: 'summarizer_conflict', reason: 'role_mutex_forbidden', candidates: names, audit: 'summarizer_conflict' };
+    }
+    // 兼容边界：显式名已在 participants 中时仍放行（即使名册未给其 summarizer 角色）。
+    // 但旧实现 participants 为空会跳过成员检查；此处收紧为显式名必须命中 participants 或 allowedSummarizers（T4）。
+    if (!names.includes(chosen) && !allowed.has(chosen)) {
+      auditLog(projectRoot, 'summarizer_conflict', { reason: 'not_member', chosen, candidates: names });
+      return { ok: false, error: 'summarizer_conflict', reason: 'not_member', candidates: names, audit: 'summarizer_conflict' };
+    }
+  } else if (names.length && !names.includes(chosen)) {
     auditLog(projectRoot, 'summarizer_conflict', { reason: 'not_member', chosen, candidates: names });
     return { ok: false, error: 'summarizer_conflict', reason: 'not_member', candidates: names, audit: 'summarizer_conflict' };
   }
@@ -523,9 +548,13 @@ function filePolicy(file) {
   if (['STATUS.md', 'WAKE.md', 'INDEX.md', '00-原话.md'].includes(file)) return 'special';
   return 'unknown';
 }
-function resultMarker(report) { return `<!-- relay-result: wake_id=${report.wake_id}; round=${report.round}; body_sha256=${report.body_sha256}; task_no=${report.task_no}; file=${report.expected_file} -->`; }
+function resultMarker(report) { return require('./writer').relayResultMarker(report); }
 function sectionFor(report, body) {
-  const title = (report.expected_file.startsWith('14-验收-') || report.expected_file.startsWith('04-验收-')) ? `## 第 ${report.round} 次验收/复验` : `## 第 ${report.round} 轮追加（${report.agent || 'agent'}）`;
+  const wr = require('./writer');
+  if (report.expected_file.startsWith('14-验收-') || report.expected_file.startsWith('04-验收-')) {
+    return wr.acceptanceSection(report, body);
+  }
+  const title = `## 第 ${report.round} 轮追加（${report.agent || 'agent'}）`;
   return `${title}\n\n${resultMarker(report)}\n- wake_id：${report.wake_id}\n- round：r${report.round}\n- body_sha256：${report.body_sha256}\n- 记录时间：${nowIso()}\n\n${body.replace(/\s+$/, '')}\n`;
 }
 function applyStagedReport(projectRoot, itemDir, wakeId, round, opts) {
@@ -550,12 +579,25 @@ function applyStagedReport(projectRoot, itemDir, wakeId, round, opts) {
   const oldBuf = existed ? fs.readFileSync(full) : Buffer.alloc(0); const oldHash = existed ? sha256(oldBuf) : null;
   if (o.expectOldHash !== undefined && o.expectOldHash !== oldHash) { auditLog(projectRoot, 'report_resolve_failed', { wake_id: wakeId, round, expected: o.expectOldHash, actual: oldHash }); return { ok: false, error: 'expect_hash_mismatch' }; }
   const marker = resultMarker(report);
-  if (existed && oldBuf.toString('utf8').includes(marker)) { report.applied = true; report.state = 'applied'; saveEnvelope(itemDir, wakeId, env); return { ok: true, idempotent: true, report }; }
+  const isAcceptance = /^14-验收-|^04-验收-/.test(targetRel);
+  const oldTextForIdem = oldBuf.toString('utf8');
+  const alreadyByKey = isAcceptance && oldTextForIdem.split(/\r?\n/).some((ln) => ln.includes('relay-result:')
+    && ln.includes(`wake_id=${report.wake_id};`) && ln.includes(`body_sha256=${report.body_sha256}`) && ln.includes(`file=${targetRel}`));
+  if (existed && (oldTextForIdem.includes(marker) || alreadyByKey)) { report.applied = true; report.state = 'applied'; saveEnvelope(itemDir, wakeId, env); return { ok: true, idempotent: true, report }; }
   let newBuf; let backup = null;
   if (policy === 'append') {
     const header = !existed ? `<!-- relay-provenance: cli=${report.cli_name || 'unknown'}; time=${nowIso()}; stdout_sha256=${report.stdout_sha256}; body_sha256=${report.body_sha256} -->\n` : '';
     const sep = oldBuf.length ? (oldBuf.toString('utf8').endsWith('\n') ? '\n' : '\n\n') : '';
-    newBuf = Buffer.concat([oldBuf, Buffer.from(sep + header + sectionFor(report, body), 'utf8')]);
+    let section;
+    if (isAcceptance) {
+      const wr = require('./writer');
+      const roundNow = wr.nextAcceptanceRound(oldBuf.toString('utf8'), report.round);
+      const effReport = Object.assign({}, report, { round: roundNow });
+      section = wr.acceptanceSection(effReport, body);
+    } else {
+      section = sectionFor(report, body);
+    }
+    newBuf = Buffer.concat([oldBuf, Buffer.from(sep + header + section, 'utf8')]);
   } else if (policy === 'new-only') {
     if (existed && oldHash !== report.body_sha256) { report.state = 'PENDING_CONFLICT'; report.conflict = { reason: 'target_exists_diff_hash' }; saveEnvelope(itemDir, wakeId, env); auditLog(projectRoot, 'report_pending_conflict', { wake_id: wakeId, target: targetRel, reason: 'target_exists_diff_hash' }); return { ok: false, error: 'PENDING_CONFLICT', reason: 'target_exists_diff_hash' }; }
     if (existed) { report.applied = true; report.state = 'applied'; saveEnvelope(itemDir, wakeId, env); return { ok: true, idempotent: true, report }; }

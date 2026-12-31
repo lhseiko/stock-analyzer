@@ -782,7 +782,12 @@ function makeF7Env(tag) {
   const item = path.join(dialogue, '121-f7');
   const outbox = path.join(item, 'outbox');
   fs.mkdirSync(outbox, { recursive: true });
-  fs.writeFileSync(path.join(dialogue, 'agents.json'), JSON.stringify({ agents: [{ name: 'Trae' }] }));
+  fs.writeFileSync(path.join(dialogue, 'agents.json'), JSON.stringify({ agents: [{ name: 'Trae', roles: ['reviewer', 'acceptor'], cli: null }] }));
+  // 146：旧任务走 legacy 白名单（task_no + 11 整文件哈希；不写 STATUS 标记）
+  const board11 = path.join(item, '11-拍板.md');
+  write(board11, '# 11-拍板（测试夹具）\n用户原话：按方案执行\n');
+  fs.mkdirSync(path.join(r, 'relay'), { recursive: true });
+  fs.writeFileSync(path.join(r, 'relay', 'test-gate-legacy.json'), JSON.stringify({ version: 1, tasks: [{ task_no: '121', board_sha256: auditM.sha256(fs.readFileSync(board11)) }] }, null, 2) + '\n', 'utf8');
   const statusText = '任务：121-f7\n\n阶段：待验收\n等谁：验收方(Trae)\n更新时间：2026-12-22 20:30\n';
   const statusFile = path.join(item, 'STATUS.md');
   write(statusFile, statusText);

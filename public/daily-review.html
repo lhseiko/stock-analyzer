@@ -44,6 +44,9 @@
       <span class="dr-toolbar-note" id="drToolbarNote"></span>
     </div>
 
+    <!-- 第 141 条 M104 外部复盘块：位于 #drMain 前，避免被 innerHTML 重绘覆盖 -->
+    <div id="m104ExtRead" class="exam-p2-ext m104-ext-read" hidden></div>
+
     <!-- 主内容 -->
     <main class="dr-main" id="drMain">
       <div class="dr-loading">正在加载当日复盘…</div>
@@ -52,7 +55,10 @@
 
   <!-- Markdown 渲染器本地随包（零 CDN 依赖）：必须在 dailyReview.js 之前加载 -->
   <script src="js/markdown.js?v=20261223b"></script>
-  <script src="js/dailyReview.js?v=20261223b"></script>
+  <script src="js/examBadge.js?v=20261225b"></script>
+  <script src="js/examFieldRenderers.js?v=20261225b"></script>
+  <script src="js/reviewNewsFilter.js?v=20261229a"></script>
+  <script src="js/dailyReview.js?v=20261229a"></script>
   <script>
     // 页面组件入口：DailyReviewPage.init()（点击后自动加载当日复盘）
     document.addEventListener('DOMContentLoaded', function () {

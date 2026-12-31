@@ -159,6 +159,7 @@ function reqJson(port, method, p, body, rawContentType) {
   const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
     cwd: ROOT, env: Object.assign({}, process.env, {
       PORT: String(port), SA_DB_PATH: apiDb, SA_NO_AUTO_OPEN: '1', SA_NO_BG_AI: '1',
+      SA_NO_MUSE_HELPER: '1', SA_NO_SERVER_MARKERS: '1',
       SA_NO_SECRETARY_DAEMON: '1', SA_DISABLE_CHANNEL_PROBE: '1', SA_RUNTIME_BUG_LEDGER: '0'
     }), stdio: ['ignore', 'pipe', 'pipe']
   });

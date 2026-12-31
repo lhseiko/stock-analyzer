@@ -48,3 +48,27 @@ dialogue/
 
 # 施工前备份目录（旧版 SKILL / PROTOCOL 快照，仅本地留档，不入库）
 docs/ai-consensus/.bak-*/
+_backup/
+
+# 临时脚本 / 交换区 / 回滚快照（仅本地留档，不入库）
+.tmp/
+outbox/
+
+# 考试系统运行时数据（试卷、作答、审计、账本、运行日志等，非源码）
+exam/run/
+exam/ledger/
+exam/audit/
+exam/reviews/
+exam/papers/
+exam/raw/
+exam/answers/
+exam/briefs/
+exam/mistakes/
+exam/state-log.jsonl
+
+# 多 AI 桥接运行时日志与锁文件
+relay/muse-bridge/*.log
+relay/muse-bridge/*.lock
+relay/muse-bridge/done/
+relay/muse-bridge/inbox/
+relay/muse-bridge/outbox/

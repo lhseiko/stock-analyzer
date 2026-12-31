@@ -1,0 +1,128 @@
+{
+  "version": 2,
+  "generatedBy": "第143条-试卷化P3",
+  "questions": [
+    {
+      "questionId": "Q_M010",
+      "file": "Q_M010.json",
+      "moduleIds": [
+        "M010"
+      ],
+      "title": "大盘三段解读"
+    },
+    {
+      "questionId": "Q_M104",
+      "file": "Q_M104.json",
+      "moduleIds": [
+        "M104"
+      ],
+      "title": "大盘每日复盘"
+    },
+    {
+      "questionId": "Q_M004",
+      "file": "Q_M004.json",
+      "moduleIds": [
+        "M004"
+      ],
+      "title": "个股近期热点"
+    },
+    {
+      "questionId": "Q_M008",
+      "file": "Q_M008.json",
+      "moduleIds": [
+        "M008"
+      ],
+      "title": "最大亮点/雷点"
+    },
+    {
+      "questionId": "Q_M037",
+      "file": "Q_M037.json",
+      "moduleIds": [
+        "M037"
+      ],
+      "title": "估值分析"
+    },
+    {
+      "questionId": "Q_M039",
+      "file": "Q_M039.json",
+      "moduleIds": [
+        "M039",
+        "M046",
+        "M052"
+      ],
+      "title": "财务变化归因（三卡同题）"
+    },
+    {
+      "questionId": "Q_M064",
+      "file": "Q_M064.json",
+      "moduleIds": [
+        "M064"
+      ],
+      "title": "研报总结"
+    },
+    {
+      "questionId": "Q_M065",
+      "file": "Q_M065.json",
+      "moduleIds": [
+        "M065"
+      ],
+      "title": "公告总结"
+    },
+    {
+      "questionId": "Q_M079",
+      "file": "Q_M079.json",
+      "moduleIds": [
+        "M079"
+      ],
+      "title": "行业指数解读"
+    },
+    {
+      "questionId": "Q_M080",
+      "file": "Q_M080.json",
+      "moduleIds": [
+        "M080"
+      ],
+      "title": "行业景气度"
+    },
+    {
+      "questionId": "Q_M006",
+      "file": "Q_M006.json",
+      "moduleIds": [
+        "M006"
+      ],
+      "title": "短期行情文字解读（字段级）"
+    },
+    {
+      "questionId": "Q_M015",
+      "file": "Q_M015.json",
+      "moduleIds": [
+        "M015"
+      ],
+      "title": "板块舆情周榜文字解读（字段级）"
+    },
+    {
+      "questionId": "Q_M023",
+      "file": "Q_M023.json",
+      "moduleIds": [
+        "M023"
+      ],
+      "title": "技术面整页总结"
+    },
+    {
+      "questionId": "Q_M083",
+      "file": "Q_M083.json",
+      "moduleIds": [
+        "M083"
+      ],
+      "title": "量能整页总结"
+    },
+    {
+      "questionId": "Q_M036",
+      "file": "Q_M036.json",
+      "moduleIds": [
+        "M036"
+      ],
+      "title": "个股全卡片总结"
+    }
+  ]
+}

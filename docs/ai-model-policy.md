@@ -16,7 +16,7 @@
 
 ## 一、为什么要有这份规范
 
-全站有 20 个 AI 调用点，原先由各处手写 `pickModelFor(cfg,'web'/'local')` 决定用哪个模型。写错不会报错，只会在账单上体现。实测发现「个股复盘」「大盘复盘」两处任务早已明确 `webSearch:false`（纯本地数据推理），却仍取 `modelWeb`（联网模型），等于用最贵的模型做本地归纳。
+全站有 19 个 AI 调用点（第 144 条已下线 `deep_summary` 本地生成链），原先由各处手写 `pickModelFor(cfg,'web'/'local')` 决定用哪个模型。写错不会报错，只会在账单上体现。实测发现「个股复盘」「大盘复盘」两处任务早已明确 `webSearch:false`（纯本地数据推理），却仍取 `modelWeb`（联网模型），等于用最贵的模型做本地归纳。
 
 规范要解决的不是"哪个模型更好"，而是：**哪个任务该用哪类模型，必须可判定、可审计、可复原。**
 
@@ -78,15 +78,14 @@
 | 4 | 本地任务的上下文超出 `ctxBudget` 时，只允许升级模型、不允许开搜索 |
 | 5 | 新增 AI 功能必须先登记任务再接线；未登记即视为缺陷 |
 
-## 八、20 个调用点登记表
+## 八、19 个调用点登记表
 
-### 本地推理（8 处，`needsWeb:false`）
+### 本地推理（7 处，`needsWeb:false`）
 
 | 任务 id | 名称 | 代码位置 | ctxBudget | 质量线 |
 |---|---|---|---|---|
 | `stock_review` | 个股每日复盘 | `lib/stockReview.js:1117` | 24000 | 900 字 |
 | `daily_review` | 大盘每日复盘 | `lib/reviewLlm.js:117` | 24000 | 1400 字 |
-| `deep_summary` | 个股全卡片总结 | `lib/ai/deepSummary.js:107` | 12000 | 200 字 |
 | `research_summary` | 研报总结（本地分支） | `lib/ai/research.js:84` | 8000 | 200 字 |
 | `announcement_summary` | 公告总结（本地分支） | `lib/ai/research.js:180` | 8000 | 200 字 |
 | `augment_local` | 资料补全（本地 F10） | `lib/ai/augmentStock.js:228` | 8000 | 200 字 |
@@ -129,9 +128,9 @@
 | `company_deep_web` | 20261126 | A | 客户/供应商/对手/专利外部资料 | 2027-03 |
 | `augment_web` | 20261126 | A | 仅本地 F10 不可用时走此分支 | 2027-03 |
 
-## 十、接线范围（当前：2 处接线，20 处登记）
+## 十、接线范围（当前：2 处接线，19 处登记）
 
-**2026-11-26b 用户裁决**：`decision-model` 路线作废（TypeSafe System One 协议、不生成文本，详见第十一节），两处复盘改为按 local-first 取 `modelLocal`：`lib/stockReview.js`、`lib/reviewLlm.js` 均用 `pickModelFor(cfg, 'local')` 且 `webSearch:false`；`WIRED_TASKS=['stock_review','daily_review']`，其余 6 个本地任务的本地分支本就用 local，`'web'` 只在「本地数据不可用」降级分支出现，无需改动。2026-11-27 全局服务商切火山后，接线口径不变：模型名跟随当前 `cfg.provider`，新生成内容只走当前服务商，旧历史记录不修改。（2026-12-23 第129条更新：现行服务商已统一为阿里百炼 `qwen`，旧「全局切火山」口径已被覆盖；接线跟随 `cfg.provider` 的原则不变。）
+**2026-11-26b 用户裁决**：`decision-model` 路线作废（TypeSafe System One 协议、不生成文本，详见第十一节），两处复盘改为按 local-first 取 `modelLocal`：`lib/stockReview.js`、`lib/reviewLlm.js` 均用 `pickModelFor(cfg, 'local')` 且 `webSearch:false`；`WIRED_TASKS=['stock_review','daily_review']`，其余 5 个本地任务的本地分支本就用 local，`'web'` 只在「本地数据不可用」降级分支出现，无需改动。2026-11-27 全局服务商切火山后，接线口径不变：模型名跟随当前 `cfg.provider`，新生成内容只走当前服务商，旧历史记录不修改。（2026-12-23 第129条更新：现行服务商已统一为阿里百炼 `qwen`，旧「全局切火山」口径已被覆盖；接线跟随 `cfg.provider` 的原则不变。）
 
 历史列出的两项不一致，当前口径如下：
 
@@ -170,3 +169,4 @@
 - **20261127c**：空配置 / 非法 provider 一律兜底 `volc`（历史口径，已由第129条覆盖：现兜底 `qwen`），避免配置损坏时默认指向阿里端点。
 - **20261127d（本轮）**：清理界面与注释中的旧服务商/旧模型文案；明确旧历史记录与缓存不修改、切换后新生成内容只走当前服务商；搜索模型允许由用户自主选择、不再强制等于联网模型。
 - **20261223（第129条）**：用户原话「保持百炼，检查还有没有其他地方绑定了火山，都改成阿里百炼」「glm-5.4属于百炼」；活跃绑定统一为阿里百炼（provider=qwen）；空配置/非法 provider 兜底改 `qwen`；r95、技术面总结、行业景气度硬闸改 qwen；前端默认与文案改为主用阿里百炼；休眠火山通道（`PROVIDERS.volc`、`searchMode='volc'`、`volcApiKey`/`volcModel`、火山 Key 折叠框）保留作可选通道。
+- **20261227（第144条）**：清理节点 B 下线 M023/M083/M036 本地生成链，移除 `deep_summary` 任务登记（20→19，本地 8→7），三张整页总结卡只保留只读缓存。

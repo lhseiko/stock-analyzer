@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 第 10 条 0-3 · G3 AI 链路现状表（只读扫描）
- * 数据源：lib/ai/modelPolicy.js 的 TASKS（20 个登记任务）+ 本次逐任务实读代码的人工核对表。
+ * 数据源：lib/ai/modelPolicy.js 的 TASKS（19 个登记任务，第 144 条已退役 deep_summary）+ 本次逐任务实读代码的人工核对表。
  * 产物：docs/inventory-g3-ai-tasks.md（只读，不调用任何模型）。
  */
 'use strict';
@@ -29,14 +29,7 @@ const DETAIL = {
     timeout: 'TIMEOUT_MS=300s（reviewLlm.js:27）',
     cache: '无缓存版本门控；promptSha1 进元信息',
   },
-  deep_summary: {
-    facts: '个股全卡片 digest（前端/后端汇总后的卡片数据）',
-    fallback: '缓存命中→缓存保护；NO_KEY/EMPTY→结构化失败（无快照，可能空白）',
-    thinking: '未设置（默认）',
-    timeout: '默认 180s',
-    cache: 'DEEP_SUMMARY_VERSION + digestHash + TTL',
-  },
-  research_summary: {
+    research_summary: {
     facts: '本地研报列表文本（local 分支）',
     fallback: '本地不可用→web-fallback（modelWeb）；失败→API_ERROR；半静态缓存可命中',
     thinking: '未设置（默认）',
@@ -179,7 +172,7 @@ lines.push('');
 lines.push('- 生成方式：`node scripts/inventory_g3_ai_tasks.js`（只读，读取 `lib/ai/modelPolicy.js` 的 TASKS 登记表 + 本脚本内人工核对表）');
 lines.push('- 生成时间基准：git 最后提交 `' + generated + '`');
 lines.push('- 扫描范围：`lib/ai/modelPolicy.js` 登记的 **' + ids.length + '** 个 AI 任务；兜底/超时/缓存逐任务实读调用点代码核对（2026-12-03）');
-lines.push('- 覆盖率口径（可复算）：**按 20 个 AI 任务计**——「注入本地事实」= 提示词里带代码采集的结构化事实块；「部分」= 只带标题/参数名；「无」= 纯联网检索。**不以 17/145 的模块比作分母**（模块级分母需第 1 期 RunRecord 上线后才能精确统计）。');
+lines.push('- 覆盖率口径（可复算）：**按 ' + ids.length + ' 个 AI 任务计**——「注入本地事实」= 提示词里带代码采集的结构化事实块；「部分」= 只带标题/参数名；「无」= 纯联网检索。**不以 17/145 的模块比作分母**（模块级分母需第 1 期 RunRecord 上线后才能精确统计）。');
 lines.push('');
 lines.push('## 1 汇总');
 lines.push('');
@@ -193,9 +186,9 @@ lines.push('| 部分（仅标题/参数） | ' + partial.length + ' |');
 lines.push('| 无本地事实（纯检索） | ' + noFacts.length + ' |');
 lines.push('| 注册表自检 auditRegistry | ' + (audit.ok ? '通过' : '失败：' + audit.problems.join('；')) + ' |');
 lines.push('');
-lines.push('> 「额度耗尽=空白」已证伪：本轮读码确认多数任务在失败时返回快照/缓存/明确错误文案，真空白集中在 `deep_summary`（NO_KEY/EMPTY）与 `augment_*`（无快照）等少数路径，第 3-3 期按四态逐个修「真空白」即可。');
+lines.push('> 「额度耗尽=空白」已证伪：本轮读码确认多数任务在失败时返回快照/缓存/明确错误文案，真空白集中在 `augment_*`（无快照）等少数路径，第 3-3 期按四态逐个修「真空白」即可。');
 lines.push('');
-lines.push('## 2 20 任务明细');
+lines.push('## 2 ' + ids.length + ' 任务明细');
 lines.push('');
 lines.push('| # | 任务 id | 人话名 | 落点 | 注入事实 | 联网 | 兜底四态（实读） | 思考开关 | 超时 | 缓存版本 |');
 lines.push('|---|---|---|---|---|---|---|---|---|---|');
@@ -209,10 +202,10 @@ lines.push('## 3 兜底四态归类（按实读，不按旧表）');
 lines.push('');
 lines.push('| 四态 | 任务 | 说明 |');
 lines.push('|---|---|---|');
-lines.push('| 缓存保护 | deep_summary / research_summary / announcement_summary / augment_local / augment_web / hot_price_change / hot_topics / market_overview / market_industry / valuation | 命中缓存或半静态缓存时直接返回 |');
+lines.push('| 缓存保护 | research_summary / announcement_summary / augment_local / augment_web / hot_price_change / hot_topics / market_overview / market_industry / valuation | 命中缓存或半静态缓存时直接返回 |');
 lines.push('| 纯推理降级 / 快照降级 | stock_review / daily_review / hot_price_change / hot_topics / company_deep_web | 失败后给带标注的降级内容或快照，不出空白 |');
-lines.push('| 结构化失败 | deep_summary（NO_KEY/EMPTY）/ augment_local / augment_web / research_summary / announcement_summary / change_attribution / earnings_read / valuation / event_triage / event_heat / event_verify / cpi_food | 返回错误码或 null，由调用方展示错误/保持旧值 |');
-lines.push('| 真空白（待修） | deep_summary（无缓存且无 Key/空输出）/ augment_local（无快照）/ augment_web | 第 3-3 期统一 `fallback()` 出口再逐个消 |');
+lines.push('| 结构化失败 | augment_local / augment_web / research_summary / announcement_summary / change_attribution / earnings_read / valuation / event_triage / event_heat / event_verify / cpi_food | 返回错误码或 null，由调用方展示错误/保持旧值 |');
+lines.push('| 真空白（待修） | augment_local（无快照）/ augment_web | 第 3-3 期统一 `fallback()` 出口再逐个消 |');
 lines.push('');
 lines.push('## 4 复现命令');
 lines.push('');

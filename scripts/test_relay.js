@@ -167,6 +167,16 @@ process.stdin.on('end', () => {
 const FAKE_DIR = tmpdir('fakecli');
 const FAKE_SCRIPT = path.join(FAKE_DIR, 'fake_cli.js');
 fs.writeFileSync(FAKE_SCRIPT, FAKE_SRC, 'utf8');
+// 146：临时 CLI 名册（真实项目群 150 已停用 CLI，旧离线测试用夹具名册保留固定 CLI 规格断言）
+const CLI_ROSTER_DIR = tmpdir('cliroster');
+fs.mkdirSync(path.join(CLI_ROSTER_DIR, 'dialogue'), { recursive: true });
+fs.writeFileSync(path.join(CLI_ROSTER_DIR, 'dialogue', 'agents.json'), JSON.stringify({ agents: [
+  { name: 'WorkBuddy', roles: ['reviewer'], cli: null },
+  { name: '豆包', roles: ['proposer', 'builder'], cli: null },
+  { name: 'Trae', roles: ['reviewer', 'acceptor'], cli: 'traecli' },
+  { name: 'dsh', roles: ['reviewer', 'summarizer', 'budget_approver'], cli: 'dsh' }
+] }, null, 2), 'utf8');
+const CLI_OPTS = { projectRoot: CLI_ROSTER_DIR };
 
 function spawnWithFake(mode, counter) {
   return (cmd, args, opts) => {
@@ -187,6 +197,17 @@ function makeEnv(tag, opts) {
   const outbox = path.join(item, 'outbox');
   fs.mkdirSync(item, { recursive: true });
   fs.mkdirSync(outbox, { recursive: true });
+  // 146：临时项目显式 CLI 名册 + 旧任务 legacy 白名单（两项条件：task_no + 11 整文件哈希）
+  fs.writeFileSync(path.join(dialogue, 'agents.json'), JSON.stringify({ agents: [
+    { name: '豆包', roles: ['proposer', 'builder'], cli: null },
+    { name: 'Trae', roles: ['reviewer', 'acceptor'], cli: 'traecli' },
+    { name: 'WorkBuddy', roles: ['reviewer'], cli: null },
+    { name: 'dsh', roles: ['reviewer', 'summarizer', 'budget_approver'], cli: 'dsh' }
+  ] }, null, 2) + '\n', 'utf8');
+  const board11 = path.join(item, '11-拍板.md');
+  if (!fs.existsSync(board11)) fs.writeFileSync(board11, '# 11-拍板（测试夹具）\n用户原话：按方案执行\n', 'utf8');
+  fs.mkdirSync(path.join(base, 'relay'), { recursive: true });
+  fs.writeFileSync(path.join(base, 'relay', 'test-gate-legacy.json'), JSON.stringify({ version: 1, tasks: [{ task_no: '109', board_sha256: audit.sha256(fs.readFileSync(board11)) }] }, null, 2) + '\n', 'utf8');
   const original = '# 00-原话（测试）\n\n## 第 1 轮 | 2026-12-20 16:26 | 来源窗口：Trae\n\n```text\n另开调度器任务\n```\n\n锚点：首10字=另开调度器任务 / 末10字=另开调度器任务 / 总字数=7\n';
   const originalFile = path.join(item, '00-原话.md');
   fs.writeFileSync(originalFile, original, 'utf8');
@@ -212,7 +233,7 @@ async function runCliCase(mode, extra) {
   const env = makeEnv('case-' + mode, { agent, approvedTotal: ex0.approvedTotal === undefined ? 3 : ex0.approvedTotal });
   const rem = ex0.remainingReviewers || (agent === 'Trae' ? ['WorkBuddy', 'dsh'] : ['Trae', 'WorkBuddy']);
   const ctx = Object.assign({
-    dialogueDir: env.dialogue, itemDir: env.item, outboxDir: env.outbox,
+    dialogueDir: env.dialogue, itemDir: env.item, outboxDir: env.outbox, projectRoot: env.base,
     audit: env.auditObj, budget: env.budget, cfg: {},
     now: new Date('2026-12-20 17:40:00'),
     phase: '待评审', waiting: '评审方(' + [agent].concat(rem).join(',') + ')',
@@ -247,13 +268,13 @@ async function runCliCase(mode, extra) {
     assert.strictEqual(Buffer.compare(parsed.body, bodyOnDisk), 0);
     assert.strictEqual(parsed.file, '03-评审-Trae.md');
     // 固定参数与 shell:false（F6：绝对 .exe 入口）
-    const spec = pk.buildSpawnSpec('Trae', 'x');
+    const spec = pk.buildSpawnSpec('Trae', 'x', null, CLI_OPTS);
     assert.ok(spec.cmd.endsWith('traex.exe'));
     assert.deepStrictEqual(spec.args, ['exec', '--json', '--ephemeral', '-s', 'read-only', '--skip-git-repo-check', '-']);
     assert.strictEqual(spec.shell, false);
-    assert.strictEqual(pk.buildSpawnSpec('Trae', 'x', { argv: ['x'] }).ok, false);
-    assert.strictEqual(pk.buildSpawnSpec('Trae', 'x', { shell: true }).ok, false);
-    assert.strictEqual(pk.buildSpawnSpec('Trae', 'x', { env: { A: '1' } }).ok, false);
+    assert.strictEqual(pk.buildSpawnSpec('Trae', 'x', { argv: ['x'] }, CLI_OPTS).ok, false);
+    assert.strictEqual(pk.buildSpawnSpec('Trae', 'x', { shell: true }, CLI_OPTS).ok, false);
+    assert.strictEqual(pk.buildSpawnSpec('Trae', 'x', { env: { A: '1' } }, CLI_OPTS).ok, false);
     // 预算内存 + 磁盘一致
     assert.strictEqual(env.budget.totalUsed, 1);
     assert.strictEqual(env.budget.windowCalls, 1);
@@ -434,7 +455,7 @@ async function runCliCase(mode, extra) {
   await testAsync('07 超时杀整棵进程树：残留=0（超时参数按比例缩为 800ms）', async () => {
     const kidFile = path.join(FAKE_DIR, 'kid.pid');
     if (fs.existsSync(kidFile)) fs.unlinkSync(kidFile);
-    const spec = pk.buildSpawnSpec('Trae', 'x');
+    const spec = pk.buildSpawnSpec('Trae', 'x', null, CLI_OPTS);
     const res = await ex.runCommand(Object.assign({}, spec), { cwd: FAKE_DIR, timeoutMs: 800, spawn: spawnWithFake('timeout') });
     assert.strictEqual(res.timedOut, true);
     assert.strictEqual(res.residual, 0);
@@ -682,18 +703,18 @@ async function runCliCase(mode, extra) {
 
   // 19. F5/F6：dsh never + 真实可执行入口
   test('19 无 CLI 目标不生成规格；复制卡格式；F5 dsh 参数=never；F6 写死绝对 .exe 入口（存在且 PE 头）', () => {
-    assert.strictEqual(pk.buildSpawnSpec('WorkBuddy', 'x').ok, false);
-    assert.strictEqual(pk.buildSpawnSpec('豆包', 'x').ok, false);
+    assert.strictEqual(pk.buildSpawnSpec('WorkBuddy', 'x', null, CLI_OPTS).ok, false);
+    assert.strictEqual(pk.buildSpawnSpec('豆包', 'x', null, CLI_OPTS).ok, false);
     const dshPath = 'C:\\Users\\16507\\AppData\\Local\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe';
     const dshCli = 'C:\\Users\\16507\\AppData\\Local\\Programs\\DeepSeek Harness\\resources\\app.asar\\dsh\\node_modules\\@deepseek-ai\\dsh-desktop-host\\lib\\cli.js';
-    const dsh = pk.buildSpawnSpec('dsh', 'x');
+    const dsh = pk.buildSpawnSpec('dsh', 'x', null, CLI_OPTS);
     assert.strictEqual(dsh.cmd, dshPath);
     assert.deepStrictEqual(dsh.args, ['--expose-internals', dshCli, '--profile', 'headless', '--permission-mode', 'read-only', '--approval-policy', 'never', '-']);
     assert.deepStrictEqual(dsh.env, { ELECTRON_RUN_AS_NODE: '1' });
     assert.ok(!dsh.args.includes('ask'));
     assert.strictEqual(dsh.shell, false);
     assert.strictEqual(dsh.input, 'x');
-    const trae = pk.buildSpawnSpec('Trae', 'x');
+    const trae = pk.buildSpawnSpec('Trae', 'x', null, CLI_OPTS);
     assert.strictEqual(trae.cmd, 'C:\\Users\\16507\\AppData\\Local\\Programs\\TraeCLI\\bin\\traex.exe');
     assert.strictEqual(trae.env, undefined);
     // 静态验证：入口是存在的绝对 .exe（PE 头 MZ），不是 shell:false 下会 ENOENT/EINVAL 的裸名或 .cmd
@@ -951,7 +972,7 @@ async function runCliCase(mode, extra) {
   // 28. F6 启动选项合流（不启动真实 CLI）：runCommand 把固定 exe/shell:false/固定 env 传给 spawn，任务包只走 stdin
   await testAsync('28 F6 runCommand 启动选项：固定 exe、shell:false、合并固定 env ELECTRON_RUN_AS_NODE=1，任务包只在 stdin 不进 argv/env', async () => {
     const packetText = '机密任务包-不应进argv或env-标记Z9';
-    const spec = pk.buildSpawnSpec('dsh', packetText);
+    const spec = pk.buildSpawnSpec('dsh', packetText, null, CLI_OPTS);
     let captured = null;
     const fakeSpawn = (cmd, args, opts) => {
       captured = { cmd, args, opts };
@@ -993,6 +1014,18 @@ function makeEntryEnv(tag, o) {
   const wakeRow = opt.wakeRow !== undefined ? opt.wakeRow : ('2026-12-20 18:00:00 | ' + (opt.wakeTarget || '评审方(Trae)') + ' | ' + (opt.wakeReason || '评审') + ' | ' + itemLabel + ' | 待接 | ' + phase + ' / ' + updated + ' | 自动入口测试\n');
   fs.writeFileSync(wakeFile, wakeRow, 'utf8');
   fs.writeFileSync(path.join(item, '09-接力包.md'), '# 09-接力包\n', 'utf8');
+  // 146：旧自动入口夹具显式 CLI 名册 + legacy 白名单（11 整文件哈希 + task_no；不改 STATUS 标记）
+  fs.writeFileSync(path.join(root, 'dialogue', 'agents.json'), JSON.stringify({ agents: [
+    { name: 'WorkBuddy', roles: ['reviewer'], cli: null },
+    { name: '豆包', roles: ['proposer', 'builder'], cli: null },
+    { name: 'Trae', roles: ['reviewer', 'acceptor'], cli: 'traecli' },
+    { name: 'dsh', roles: ['reviewer', 'summarizer', 'budget_approver'], cli: 'dsh' }
+  ] }, null, 2) + '\n', 'utf8');
+  const board11 = path.join(item, '11-拍板.md');
+  fs.writeFileSync(board11, '# 11-拍板（测试夹具）\n用户原话：按方案执行\n', 'utf8');
+  const bhash = audit.sha256(fs.readFileSync(board11));
+  fs.mkdirSync(path.join(root, 'relay'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'relay', 'test-gate-legacy.json'), JSON.stringify({ version: 1, tasks: [{ task_no: '108', board_sha256: bhash }, { task_no: '120', board_sha256: bhash }] }, null, 2) + '\n', 'utf8');
   audit.loadBudget(outbox, { approvedTotal: opt.approvedTotal === undefined ? 3 : opt.approvedTotal });
   return { root, dirName, item, outbox, dialogue: path.join(root, 'dialogue'), statusFile, wakeFile };
 }
@@ -1677,7 +1710,14 @@ test('60 第123条：配额/次数统计保留但不阻断（旧自动账本/裸
 });
 
 test('61 115 特殊申请：dsh 合法审批 +1 可用；缺字段/非正整数/豆包自批/旧账拒绝且不改磁盘', () => {
-  const dir = tmpdir('115-special');
+  const sroot = tmpdir('115-special-root');
+  fs.mkdirSync(path.join(sroot, 'dialogue', '115-特批测试'), { recursive: true });
+  fs.writeFileSync(path.join(sroot, 'dialogue', 'agents.json'), JSON.stringify({ agents: [
+    { name: 'Trae', roles: ['reviewer', 'acceptor'], cli: 'traecli' },
+    { name: 'dsh', roles: ['reviewer', 'summarizer', 'budget_approver'], cli: 'dsh' }
+  ] }), 'utf8');
+  const dir = path.join(sroot, 'dialogue', '115-特批测试', 'outbox');
+  fs.mkdirSync(dir, { recursive: true });
   const b = audit.createEmptyBudget(10, null, { budget_id: 'relay-115-special', autoGranted: true, agents: router.CLI_AGENTS, approvedPerAgent: { Trae: 5, dsh: 5 } });
   const t0 = new Date('2026-12-21 11:00:00');
   for (let i = 0; i < 5; i++) audit.recordConsume(b, 'Trae', new Date(t0.getTime() + i * 61000), { durationMs: 100 });
@@ -1728,7 +1768,13 @@ test('61 115 特殊申请：dsh 合法审批 +1 可用；缺字段/非正整数/
   assert.strictEqual(fs.readFileSync(lf, 'utf8'), lraw);
 
   const b3 = audit.createEmptyBudget(10, null, { budget_id: 'relay-115-ov', autoGranted: true, agents: router.CLI_AGENTS, approvedPerAgent: { Trae: 5, dsh: 5 } });
-  const dir3 = tmpdir('115-special-ov');
+  const sroot2 = tmpdir('115-special-ov-root');
+  fs.mkdirSync(path.join(sroot2, 'dialogue', '115-特批测试', 'outbox'), { recursive: true });
+  fs.writeFileSync(path.join(sroot2, 'dialogue', 'agents.json'), JSON.stringify({ agents: [
+    { name: 'Trae', roles: ['reviewer', 'acceptor'], cli: 'traecli' },
+    { name: 'dsh', roles: ['reviewer', 'summarizer', 'budget_approver'], cli: 'dsh' }
+  ] }), 'utf8');
+  const dir3 = path.join(sroot2, 'dialogue', '115-特批测试', 'outbox');
   audit.saveBudget(dir3, b3);
   const ov = Object.assign({}, good, { by: 'Trae', user_override: true, override_note: '用户明确授权 Trae 代批' });
   const rOv = audit.applySpecialApproval(dir3, b3, ov, audit.createAudit(dir3));

@@ -10,6 +10,8 @@ const pk = require('../relay/packet');
 const audit = require('../relay/audit');
 const S = require('../relay/scheduler-v16');
 const watch = require('../relay/watch');
+const entry = require('../relay/entry');
+const aiState = require('../relay/ai-state');
 
 function tmp(tag) { return fs.mkdtempSync(path.join(os.tmpdir(), 'roster-' + tag + '-')); }
 function writeAgents(root, doc) {
@@ -80,6 +82,9 @@ function writeAgents(root, doc) {
   fs.mkdirSync(path.join(miss, 'dialogue'), { recursive: true });
   const rm = ar.loadRoster(miss);
   assert.strictEqual(rm.degraded, true); assert.strictEqual(rm.source, 'builtin_fallback');
+  assert.deepStrictEqual(ar.cliAgents(rm), [], '内置兜底名册不得带 CLI');
+  assert.strictEqual(ar.getAgent(rm, 'Trae').cli, null);
+  assert.strictEqual(ar.getAgent(rm, 'dsh').cli, null);
   assert.ok(fs.readFileSync(path.join(miss, 'dialogue', 'ASK.md'), 'utf8').includes('agents_missing'));
 }
 
@@ -158,14 +163,99 @@ function writeAgents(root, doc) {
   assert.ok(fs.readFileSync(path.join(root, 'dialogue', 'ASK.md'), 'utf8').includes('agents_corrupt'));
 }
 
-// 6) 真实配置已完成迁移且仍含四家
+// 6) 真实配置已完成迁移且仍含四家；新政策：真实配置彻底停用 CLI
 {
-  const real = ar.loadRoster(path.join(__dirname, '..'));
+  const real = ar.loadRoster(path.join(__dirname, '..'), { noSnapshot: true });
   assert.strictEqual(real.ok, true);
-  assert.ok(ar.cliAgents(real).includes('Trae') && ar.cliAgents(real).includes('dsh'));
+  assert.deepStrictEqual(ar.cliAgents(real), [], '真实配置不得再含任何 CLI 目标');
+  assert.strictEqual(ar.getAgent(real, 'Trae').cli, null, 'Trae 必须显式无 CLI');
+  assert.strictEqual(ar.getAgent(real, 'dsh').cli, null, 'dsh 必须显式无 CLI');
   assert.ok(ar.firstWithRole(real, 'summarizer'));
   assert.ok(ar.firstWithRole(real, 'acceptor'));
   assert.ok(ar.firstWithRole(real, 'proposer'));
 }
 
-console.log('PASS test_agent_roster: 全部通过');
+// 7) 旧配置缺 cli：迁移不得回填 Trae/dsh CLI；显式 null 必须保持
+{
+  const root = tmp('legacy-nocli');
+  writeAgents(root, { project: 'p', agents: [{ name: 'Trae' }, { name: 'dsh' }, { name: '豆包', cli: null }] });
+  const m = ar.migrateRosterConfig(root);
+  assert.strictEqual(m.ok, true);
+  assert.strictEqual(m.changed, true);
+  const doc = JSON.parse(fs.readFileSync(path.join(root, 'dialogue', 'agents.json'), 'utf8'));
+  for (const n of ['Trae', 'dsh', '豆包']) {
+    const a = doc.agents.find((x) => x.name === n);
+    assert.strictEqual(a.cli, null, n + ' 迁移后 cli 必须为 null');
+  }
+  const r = ar.loadRoster(root, { noSnapshot: true });
+  assert.strictEqual(r.ok, true);
+  assert.deepStrictEqual(ar.cliAgents(r), []);
+  fs.rmSync(root, { recursive: true, force: true });
+}
+
+// 8) 坏 JSON + 含 CLI 的旧快照：降级返回前必须清空 cli，防 CLI 复活
+{
+  const root = tmp('old-snapshot-cli');
+  writeAgents(root, { project: 'p', agents: [
+    { name: 'Trae', roles: ['reviewer', 'acceptor'], cli: 'traecli' },
+    { name: 'dsh', roles: ['reviewer', 'summarizer'], cli: 'dsh' }
+  ] });
+  const first = ar.loadRoster(root);
+  assert.strictEqual(first.ok, true);
+  const snapPath = ar.snapshotPath(root);
+  const snap = JSON.parse(fs.readFileSync(snapPath, 'utf8'));
+  assert.ok(snap.agents.some((a) => a.cli === 'traecli') && snap.agents.some((a) => a.cli === 'dsh'), '前置：旧快照确实含 CLI');
+  fs.writeFileSync(path.join(root, 'dialogue', 'agents.json'), '{broken json', 'utf8');
+  const r = ar.loadRoster(root);
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.degraded, true);
+  assert.strictEqual(r.source, 'last_good_snapshot');
+  assert.deepStrictEqual(ar.cliAgents(r), [], '降级快照不得恢复 CLI');
+  for (const n of ['Trae', 'dsh']) {
+    assert.strictEqual(ar.getAgent(r, n).cli, null, n + ' 降级后 cli 必须清空');
+    assert.strictEqual(r.byName[n].cli, null);
+  }
+  fs.rmSync(root, { recursive: true, force: true });
+}
+
+// 9) 隔离沙箱：无 CLI 目标走 entry.runTask 只生成五行卡并停；异步探针与同步探针均 0 次
+{
+  (async () => {
+    const root = tmp('entry-no-cli');
+    writeAgents(root, { project: 'p', agents: [
+      { name: 'WorkBuddy', roles: ['reviewer'], cli: null },
+      { name: '豆包', roles: ['proposer', 'builder'], cli: null }
+    ] });
+    fs.mkdirSync(path.join(root, 'dialogue', '.scheduler'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'dialogue', '.scheduler', 'relay-117.json'), JSON.stringify({ master: true, asyncDispatch: true }), 'utf8');
+    const itemDir = path.join(root, 'dialogue', '150-测试');
+    fs.mkdirSync(itemDir, { recursive: true });
+    fs.writeFileSync(path.join(itemDir, 'STATUS.md'), '任务：150-测试\n\n阶段：待评审\n等谁：评审方(WorkBuddy)\n更新时间：2026-12-28 19:00\n', 'utf8');
+    fs.writeFileSync(path.join(itemDir, '00-原话.md'), '# 00-原话\n\n## 第 1 轮 | 2026-12-28 19:00 | 用户\n\n```text\n测试原话\n```\n', 'utf8');
+    fs.writeFileSync(path.join(root, 'dialogue', 'WAKE.md'), '2026-12-28 19:00:00 | 评审方(WorkBuddy) | 评审 | 第 150 条 | 待接 | 待评审 / 2026-12-28 19:00 | 测试\n', 'utf8');
+    const sw = aiState.loadProjectSwitches(root, {});
+    assert.strictEqual(sw.master, true);
+    assert.strictEqual(sw.asyncDispatch, true);
+    let spawnCalls = 0;
+    let spawnWorkerCalls = 0;
+    const r = await entry.runTask({
+      projectRoot: root, item: '150', switches: sw,
+      spawn: () => { spawnCalls++; return { pid: 99999 }; },
+      spawnWorker: () => { spawnWorkerCalls++; return { pid: 99999 }; },
+      now: Date.parse('2026-12-28T19:01:00+08:00')
+    });
+    assert.strictEqual(r.reason, 'card_generated_stop', JSON.stringify({ reason: r.reason, results: r.results, async: r.async }));
+    assert.strictEqual(r.calls, 0);
+    assert.strictEqual(r.results.length, 0);
+    assert.strictEqual(r.cards.length, 1, '无 CLI 目标应出一张五行复制卡');
+    assert.ok(fs.existsSync(r.cards[0].file), '卡片文件应落盘');
+    assert.strictEqual(spawnCalls, 0, '同步 spawn 探针必须为 0');
+    assert.strictEqual(spawnWorkerCalls, 0, '异步 spawnWorker 探针必须为 0');
+    fs.rmSync(root, { recursive: true, force: true });
+  })().then(() => {
+    console.log('PASS test_agent_roster: 全部通过');
+  }).catch((e) => {
+    console.error(e && e.stack ? e.stack : e);
+    process.exit(1);
+  });
+}

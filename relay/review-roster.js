@@ -85,15 +85,18 @@ function parse02Target(itemDir) {
   let buf; let t;
   try { buf = fs.readFileSync(f); t = buf.toString('utf8'); } catch (_) { return null; }
   let v = null;
-  const m = /^\s*版本[：:]\s*v?(\d+)/m.exec(t) || /^#.*?\bv(\d+)\b/m.exec(t);
+  const m = /^\s*(?:[-*+]\s+)?版本[：:]\s*v?(\d+)/m.exec(t) || /^#.*?\bv(\d+)\b/m.exec(t);
   if (m) v = Number(m[1]);
   return { file: f, version: v, hash: sha256Hex(buf) };
 }
+// 第139条 S2：切轮次只认三类二级轮次头（`## 第 N 轮评审…` / `## 第 N 轮追加…` / `## 第 N 轮（…）`），
+// 正文/原话核对标题里出现「第 N 轮」不再误切；只认阿拉伯数字 N，不认「第 N 次」；`##` 后须有空白。
+const RE_ROUND_HEAD = /^##\s+第\s*\d+\s*轮\s*(?:(?:评审|追加)(?=\s|$|[（(：:·—\-])|[（(])/;
 function splitReviewRounds(s) {
   const lines = String(s || '').split(/\r?\n/);
   const blocks = []; let cur = { heading: '(head)', lines: [] };
   for (const ln of lines) {
-    if (/^##\s/.test(ln) && /第\s*\d+\s*(?:轮|次)/.test(ln)) { blocks.push(cur); cur = { heading: ln.trim(), lines: [] }; }
+    if (RE_ROUND_HEAD.test(ln)) { blocks.push(cur); cur = { heading: ln.trim(), lines: [] }; }
     else cur.lines.push(ln);
   }
   blocks.push(cur);
@@ -103,9 +106,12 @@ const RE_REVIEW_TARGET = /评审对象[：:]\s*02\b[^\n]*?v(\d+)[^\n]*?sha256\s*
 
 function inspectReviewFile(itemDir, name) {
   const file = path.join(itemDir, '03-评审-' + name + '.md');
-  if (!exists(file)) return { ok: false, valid: false, legacy: false, exists: false, error: 'review_file_missing', file };
+  if (!exists(file)) return { ok: false, valid: false, legacy: false, exists: false, error: 'review_file_missing', errors: ['review_file_missing'], file };
   let s = '';
-  try { s = fs.readFileSync(file, 'utf8'); } catch (e) { return { ok: false, valid: false, exists: true, error: 'read_failed:' + e.message, file }; }
+  try { s = fs.readFileSync(file, 'utf8'); } catch (e) {
+    const em = 'read_failed:' + e.message;
+    return { ok: false, valid: false, exists: true, error: em, errors: [em], file };
+  }
   const target = parse02Target(itemDir);
   const blocks = splitReviewRounds(s);
   const latest = blocks.length ? blocks[blocks.length - 1] : { heading: '(head)', lines: s.split(/\r?\n/) };
@@ -115,29 +121,44 @@ function inspectReviewFile(itemDir, name) {
   const statusValid = bare || listed;
   const hasOriginal = /^##+\s*原话核对/m.test(lt);
   const bodyNonEmpty = s.replace(/<!--[\s\S]*?-->/g, '').trim().length > 0 && lt.trim().length > 0;
+  // 第139条 S2：errors 一次报全，固定顺序 status → original → body（有 02 时 target 排最前）；
+  // error 仍等于 errors[0] || null，保持旧调用方与既有断言兼容。
+  const missingTail = [];
+  if (!statusValid) missingTail.push('status_not_valid');
+  if (!hasOriginal) missingTail.push('original_check_missing');
+  if (!bodyNonEmpty) missingTail.push('body_empty');
   const base = { exists: true, statusValid, hasOriginal, bodyNonEmpty, file, round_heading: latest.heading, target: target ? { version: target.version, hash: target.hash } : null };
   const legacyVerdict = () => {
-    const valid = statusValid && hasOriginal && bodyNonEmpty;
-    let error = null;
-    if (!valid) error = !statusValid ? 'status_not_valid' : (!hasOriginal ? 'original_check_missing' : 'body_empty');
-    return Object.assign({ ok: valid, valid, legacy: true, statusValid, hasOriginal, bodyNonEmpty, error }, base);
+    const errors = missingTail.slice();
+    const valid = errors.length === 0;
+    return Object.assign({ ok: valid, valid, legacy: true, statusValid, hasOriginal, bodyNonEmpty, error: errors[0] || null, errors }, base);
   };
   if (!target) return Object.assign(legacyVerdict(), { legacy_hint: '无02-提案.md：按旧任务格式兼容判定（不适用于新任务）' });
   const mk = RE_REVIEW_TARGET.exec(lt);
-  if (!mk) {
-    return Object.assign({ ok: false, valid: false, legacy: false, statusValid, hasOriginal, bodyNonEmpty, error: 'review_target_missing', hint: '存在02-提案.md，但最新评审段缺「评审对象：02 vN / sha256=…」；新任务不再走 legacy 放行，须按当前 02 重评后方可计入到齐' }, base);
-  }
-  const gotV = Number(mk[1]); const gotH = String(mk[2]).toLowerCase();
   const wantV = target.version; const wantH = String(target.hash || '').toLowerCase();
-  const verOk = wantV != null && gotV === wantV;
-  const hashOk = wantH.startsWith(gotH);
-  if (!verOk || !hashOk) {
-    return Object.assign({ ok: false, valid: false, legacy: false, statusValid, hasOriginal, bodyNonEmpty, error: 'review_target_mismatch', review_target: { version: gotV, hash: gotH }, current02: { version: wantV, hash: wantH } }, base);
+  const current02 = { version: wantV, hash: wantH };
+  const wantLine = '本轮应写：评审对象：02 v' + wantV + ' / sha256=' + wantH + '。';
+  let targetErr = null; let gotV = null; let gotH = null;
+  if (!mk) targetErr = 'review_target_missing';
+  else {
+    gotV = Number(mk[1]); gotH = String(mk[2]).toLowerCase();
+    const verOk = wantV != null && gotV === wantV;
+    const hashOk = wantH.startsWith(gotH);
+    if (!verOk || !hashOk) targetErr = 'review_target_mismatch';
   }
-  const valid = statusValid && hasOriginal && bodyNonEmpty;
-  let error = null;
-  if (!valid) error = !statusValid ? 'status_not_valid' : (!hasOriginal ? 'original_check_missing' : 'body_empty');
-  return Object.assign({ ok: valid, valid, legacy: listed && !bare, statusValid, hasOriginal, bodyNonEmpty, error, review_target: { version: gotV, hash: gotH, matched: true } }, base);
+  if (!mk) {
+    const errors = ['review_target_missing'].concat(missingTail);
+    return Object.assign({ ok: false, valid: false, legacy: false, statusValid, hasOriginal, bodyNonEmpty, error: errors[0], errors, current02, hint: '存在02-提案.md，但最新评审段缺「评审对象：02 vN / sha256=…」；新任务不再走 legacy 放行，须按当前 02 重评后方可计入到齐。' + wantLine }, base);
+  }
+  if (targetErr === 'review_target_mismatch') {
+    const errors = ['review_target_mismatch'].concat(missingTail);
+    return Object.assign({ ok: false, valid: false, legacy: false, statusValid, hasOriginal, bodyNonEmpty, error: errors[0], errors, review_target: { version: gotV, hash: gotH }, current02, hint: '评审对象与当前 02 不匹配（写的 v' + gotV + ' / sha256=' + gotH + '；当前 02 是 v' + wantV + ' / sha256=' + wantH + '），须按当前 02 重评。' + wantLine }, base);
+  }
+  const errors = missingTail.slice();
+  const valid = errors.length === 0;
+  const out = { ok: valid, valid, legacy: listed && !bare, statusValid, hasOriginal, bodyNonEmpty, error: errors[0] || null, errors, review_target: { version: gotV, hash: gotH, matched: true }, current02 };
+  if (!valid) out.hint = '最新轮段缺项：' + errors.join('、') + '；' + wantLine;
+  return Object.assign(out, base);
 }
 
 function validReviewFile(itemDir, name) { return inspectReviewFile(itemDir, name).valid; }

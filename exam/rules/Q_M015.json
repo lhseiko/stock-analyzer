@@ -1,0 +1,61 @@
+{
+  "questionId": "Q_M015",
+  "moduleIds": [
+    "M015"
+  ],
+  "title": "板块舆情周榜文字解读（字段级）",
+  "mode": "field_ext_read",
+  "subjectKind": "sector",
+  "targetKind": "week",
+  "targetSlug": {
+    "kind": "week",
+    "pattern": "^WEEK-\\d{4}-W\\d{2}$"
+  },
+  "collectDate": {
+    "kind": "market",
+    "format": "YYYY-MM-DD"
+  },
+  "fields": [
+    {
+      "name": "extRead",
+      "type": "string",
+      "kind": "opinion",
+      "required": true,
+      "minLen": 1,
+      "maxLen": 800
+    }
+  ],
+  "feedModule": "M015",
+  "forbiddenFields": [
+    "verdict",
+    "score",
+    "confidence",
+    "accuracy",
+    "rows",
+    "rank",
+    "tag",
+    "cardM039",
+    "cardM046",
+    "cardM052"
+  ],
+  "unknownFieldsPolicy": "ignore",
+  "validation": {
+    "enabled": true,
+    "forbidUnknownFields": true,
+    "maxUnsourcedOpinionRatio": 0.2,
+    "fieldReadOnly": true
+  },
+  "shortCircuit": [
+    "hotTopicsWeekly"
+  ],
+  "display": [
+    "fieldOnly",
+    "#homeHotTopicsExtRead"
+  ],
+  "cleanup": {
+    "deletePrompt": false
+  },
+  "ttl": {
+    "kind": "market"
+  }
+}

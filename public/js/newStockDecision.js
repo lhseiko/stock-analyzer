@@ -713,6 +713,11 @@
     //   G1 降级（g2 为 null）→ 回退渲染原四维理由 dims 四行，避免降级页空白（卡 S2-3 二选一：取「回退标题」）。
     // dims 构建代码保留（卡 S2-4：降级回退专用，不得误删）。
     if (g2) {
+      // [第138条 S4] 部分口径来自外部供料（decision feed）的唯一角标；无供料/过期/无命中/降级/纯 internal 不渲染
+      var feed = ex.feed || (g2Ext && g2Ext.feed) || null;
+      var g2PartialRefHtml = (feed && feed.ok === true && feed.expired !== true && g2Api && typeof g2Api.hasFeedEvidence === 'function' && g2Api.hasFeedEvidence(feed))
+        ? '<span id="sdG2PartialRef" class="sd-g2-partial-ref" data-role="partial-ref" title="部分口径来自外部供料（decision feed），未经本系统核验；评分与结论由本地确定性内核给出">部分参考</span>'
+        : '';
       var isInsG2 = (g2.insurance === true);
       var isSecG2 = (g2.securities === true);
       var isIvdG2 = (g2.ivd === true);
@@ -746,6 +751,7 @@
           + '估值按「深析快照价 vs 合理区间」位置判定：低于下沿=低估、区间内=合理、高于上沿=高估；无可用区间时回退评级词。'
           + '本判定为经验计分表，非模型输出，仅供参考。')));
       html.push('<section class="sd-sec"><h3 class="sd-h">② 为什么：' + (isIvdG2 ? '十标准逐条核对' : ((isInsG2 || isSecG2) ? '七标准逐条核对' : '五标准逐条核对')) + '</h3>'
+        + g2PartialRefHtml
         + g2Api.buildChecklistHtml(g2)
         // [第69条 S5] 口径长行收进默认收起的折叠（非保险文本保持原样；保险/证券/IVD 分支见上）
         + '<details class="sd-g2-meth"><summary class="sd-g2-meth-s">判定口径说明 · 点开看计分与不可判规则</summary>'

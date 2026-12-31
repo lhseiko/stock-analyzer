@@ -161,6 +161,38 @@ const p130 = spawnSync(process.execPath, [MOD, '--case', '130', '--root', ROOT, 
 assert.notStrictEqual(p130.status, 0, 'case 130 legacy 应报错');
 assert.ok(/仅覆盖 127\/128/.test(p130.stdout), p130.stdout);
 
+// 9) 第136条 S3/S6：--stdin 只读输入壳（合规 exit 0；缺证据/缺点号/缺同块判定 exit 1；空输入清晰报错），--file 兼容
+const r136a = '反复出现格式问题无法验收，这个有没有记录下来？';
+const r136b = '立。完成135后，就推进.';
+const r136c = '按方案执行';
+const orig136 = `# 00-原话\n\n## 第 1 轮\n\n\`\`\`text\n${r136a}\n\`\`\`\n锚点：${anchor(r136a)}\n\n## 第 2 轮\n\n\`\`\`text\n${r136b}\n\`\`\`\n锚点：${anchor(r136b)}\n\n## 第 3 轮\n\n\`\`\`text\n${r136c}\n\`\`\`\n锚点：${anchor(r136c)}\n`;
+const root136 = fs.mkdtempSync(path.join(os.tmpdir(), 'r136-acv-'));
+const dir136 = path.join(root136, 'dialogue', '136-验收格式根治');
+fs.mkdirSync(dir136, { recursive: true });
+fs.writeFileSync(path.join(dir136, '00-原话.md'), orig136, 'utf8');
+const body136 = `角色：验收方\n作者：Trae\n时间：2026-12-26 00:30\n状态：有效\n结论：通过\n流程状态：验收通过（已归档 / 无）\n## 第 1 轮\n- 反复出现格式问题无法验收 → 已覆盖；证据：relay/entry.js L409\n- 这个有没有记录下来 → 已覆盖；证据：dialogue/136-验收格式根治/STATUS.md\n## 第 2 轮\n- 完成135后 → 已覆盖；证据：dialogue/135-验收-Trae.md\n- 就推进. → 已覆盖；证据：dialogue/136-验收格式根治/11-拍板.md\n## 第 3 轮\n- 按方案执行 → 已覆盖；证据：dialogue/136-验收格式根治/11-拍板.md\n`;
+const runStdin = (caseNo, root, input, extra) => spawnSync(process.execPath, [MOD, '--case', String(caseNo), '--root', root, '--stdin'].concat(extra || []), { encoding: 'utf8', input });
+const p136ok = runStdin(136, root136, body136);
+assert.strictEqual(p136ok.status, 0, `136 --stdin 合规应 exit 0: ${p136ok.stdout}\n${p136ok.stderr}`);
+assert.ok(/逐轮逐要求句校验通过/.test(p136ok.stdout), p136ok.stdout);
+const p136dot = runStdin(136, root136, body136.replace('- 就推进. → 已覆盖', '- 就推进 → 已覆盖'));
+assert.notStrictEqual(p136dot.status, 0, '就推进 缺半角句点应拒绝');
+assert.ok(/就推进\./.test(p136dot.stdout), p136dot.stdout);
+const p136ev = runStdin(136, root136, body136.replace('证据：dialogue/136-验收格式根治/11-拍板.md\n## 第 3 轮', '证据：\n## 第 3 轮'));
+assert.notStrictEqual(p136ev.status, 0, '已覆盖 空证据应拒绝');
+assert.ok(/证据|覆盖/.test(p136ev.stdout), p136ev.stdout);
+const body136cross = body136.replace('- 就推进. → 已覆盖；证据：dialogue/136-验收格式根治/11-拍板.md\n', '- 就推进.\n\n判定：已覆盖；证据：dialogue/136-验收格式根治/11-拍板.md\n');
+const p136cross = runStdin(136, root136, body136cross);
+assert.notStrictEqual(p136cross.status, 0, '跨块借判定应拒绝');
+const p136empty = runStdin(136, root136, '');
+assert.notStrictEqual(p136empty.status, 0, '空 stdin 应拒绝');
+assert.ok(/标准输入为空|未收到候选报告文本/.test(p136empty.stdout), p136empty.stdout);
+// --file 兼容
+const file136 = path.join(dir136, '14-验收-Trae.md');
+fs.writeFileSync(file136, body136, 'utf8');
+const p136file = spawnSync(process.execPath, [MOD, '--case', '136', '--root', root136, '--file', file136], { encoding: 'utf8' });
+assert.strictEqual(p136file.status, 0, `136 --file 兼容应 exit 0: ${p136file.stdout}\n${p136file.stderr}`);
+
 console.log('PASS  S3 验收硬闸按块匹配正反夹具（含 127/128 legacy）');
 console.log('PASS  missing clause preview sample:', (rMiss.errors[0] || '').slice(0, 120));
 console.log('PASS  occurrence lines sample:', (rLines.errors[0] || '').slice(0, 160));

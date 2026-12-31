@@ -402,6 +402,13 @@ function buildAsyncJob(ctx, opts) {
   let constructionAgent = ctx.constructionAgent || null;
   if (actionType === 'acceptance_submit') {
     if (ctx.phase !== '待验收') throw new Error('transition_reject:phase_reject');
+    const tg = require('./test-gate');
+    const curSt = exists(ctx.statusFile) ? sc.readStatus(ctx.statusFile) : { phase: ctx.phase, waiting: ctx.waiting, raw: '' };
+    const ev = tg.verifyTestGateEvidence({ projectRoot, taskNo: ctx.itemNo, status: curSt, itemDir: ctx.itemDir });
+    if (!ev.ok) {
+      appendAskFile(ctx.itemDir, '自动测试关证据校验未通过，拒绝派发验收（' + ev.error + '）；不自动回置待测试/不自动重跑，请施工方补齐后显式将 STATUS 置回 待测试 / 等自动测试关。');
+      throw new Error('test_gate_evidence_invalid:' + ev.error);
+    }
     constructionAgent = constructionAgent || ar.firstWithRole(ar.loadRoster(projectRoot, { noSnapshot: true, noAlert: true }), 'builder');
     if (!constructionAgent) throw new Error('construction_agent_unresolved');
     const failWaiting = '施工方(' + constructionAgent + ')';
@@ -419,9 +426,12 @@ function buildAsyncJob(ctx, opts) {
       const c11 = path.join(ctx.itemDir, '11-拍板.md');
       const roster = ar.loadRoster(projectRoot, { noSnapshot: true, noAlert: true });
       const fixedSummarizer = ctx.fixedSummarizer || ar.firstWithRole(roster, 'summarizer');
+      const allowedSummarizers = ar.membersWithRole(roster, 'summarizer');
+      const forbiddenSummarizers = ar.membersWithRole(roster, 'proposer').concat(ar.membersWithRole(roster, 'builder'));
       const rSm = S.resolveSummarizer({
         statusText: stText, card11Text: exists(c11) ? fs.readFileSync(c11, 'utf8') : '',
-        config: { fixedSummarizer }, participants: ctx.participants || [], lastReviewer: ctx.agent, projectRoot
+        config: { fixedSummarizer }, participants: ctx.participants || [], lastReviewer: ctx.agent, projectRoot,
+        allowedSummarizers, forbiddenSummarizers
       });
       if (!rSm.ok) throw new Error('summarizer_conflict:' + (rSm.reason || rSm.error));
       summarizer = rSm.name;
@@ -1110,6 +1120,13 @@ function applyWorkerEvent(projectRoot, task, job, event, opts, auditObj, seqBox)
   const parsedStatus = first.status;
   let resolvedExp = job.exp;
   if (job.exp.acceptance) {
+    const _tg = require('./test-gate');
+    const _curSt = exists(job.status_file) ? sc.readStatus(job.status_file) : { phase: job.phase_before, waiting: job.waiting_before, raw: '' };
+    const _ev = _tg.verifyTestGateEvidence({ projectRoot, taskNo: job.item_no, status: _curSt, itemDir: task.itemDir });
+    if (!_ev.ok) {
+      appendAskFile(task.itemDir, '异步验收事件被拒绝：待验收测试关证据校验未通过（' + _ev.error + '），不回写 STATUS/不归档。请施工方补齐后显式将 STATUS 置回 待测试 / 等自动测试关。');
+      return failAsync('gate:test_gate_evidence_invalid:' + _ev.error, 'format');
+    }
     if (first.status === job.exp.passStatus) resolvedExp = { phase: job.exp.passPhase, waiting: job.exp.passWaiting, statusText: job.exp.passStatus, expectedFile: job.expected_file };
     else if (first.status === job.exp.failStatus) resolvedExp = { phase: job.exp.failPhase, waiting: job.exp.failWaiting, statusText: job.exp.failStatus, expectedFile: job.expected_file };
     else return failAsync('gate:acceptance_status_invalid', 'format');

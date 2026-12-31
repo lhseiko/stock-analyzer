@@ -231,7 +231,7 @@ function countTag(html, tag) {
     const beforeWake = fs.existsSync(wakeFile) ? require('crypto').createHash('sha256').update(fs.readFileSync(wakeFile)).digest('hex') : 'MISSING';
     const child = cp.spawn(process.execPath, [path.join(ROOT, 'server.js')], {
       cwd: ROOT, windowsHide: true,
-      env: Object.assign({}, process.env, { PORT: String(port), SA_NO_AUTO_OPEN: '1', SA_NO_SECRETARY_DAEMON: '1' }),
+      env: Object.assign({}, process.env, { PORT: String(port), SA_NO_AUTO_OPEN: '1', SA_NO_SECRETARY_DAEMON: '1', SA_NO_MUSE_HELPER: '1', SA_NO_SERVER_MARKERS: '1', SA_NO_BG_AI: '1' }),
       stdio: ['ignore', 'pipe', 'pipe']
     });
     let sout = ''; let serr = '';

@@ -2,7 +2,7 @@
  * scripts/test_model_policy.js — AI 模型使用规范回归（任务卡 #054，20261126a）
  * ==================================================================================
  * 守住 6 条硬约束：
- *   ① 注册表覆盖全部 20 个调用点（8 本地 / 12 联网）
+ *   ① 注册表覆盖全部 19 个调用点（7 本地 / 12 联网；第 144 条已退役 deep_summary）
  *   ② needsWeb:true 必须写 webJustification（判据 A/B + 证据），否则视为缺陷
  *   ③ 本地任务必须有 ctxBudget 与 qualityGate.minChars
  *   ④ local-first：未登记任务默认本地（禁止静默升级到联网模型）
@@ -33,9 +33,10 @@ const policy = require(path.join(ROOT, 'lib', 'ai', 'modelPolicy.js'));
 group('§1 注册表完整性');
 {
   const audit = policy.auditRegistry();
-  ok(audit.total === 20, `登记 20 个调用点（实际 ${audit.total}）`);
-  ok(audit.localCount === 8, `本地推理 8 个（实际 ${audit.localCount}）`);
+  ok(audit.total === 19, `登记 19 个调用点（实际 ${audit.total}）`);
+  ok(audit.localCount === 7, `本地推理 7 个（实际 ${audit.localCount}）`);
   ok(audit.webCount === 12, `必须联网 12 个（实际 ${audit.webCount}）`);
+  ok(!Object.prototype.hasOwnProperty.call(policy.TASKS, 'deep_summary'), '第 144 条：deep_summary 不得再登记（本地生成链已删除）');
   ok(audit.ok === true, 'auditRegistry 无缺陷：' + (audit.ok ? '通过' : audit.problems.join('; ')));
   ok(policy.DEFAULT_LOCAL_CTX_BUDGET > 0, '本地默认上下文预算已定义');
 
@@ -49,7 +50,7 @@ group('§1 注册表完整性');
 
   // 每个本地任务都必须有预算与质量线
   const localIds = Object.keys(policy.TASKS).filter(id => policy.TASKS[id].needsWeb !== true);
-  ok(localIds.length === 8, '本地任务枚举 8 个');
+  ok(localIds.length === 7, '本地任务枚举 7 个');
   ok(localIds.every(id => {
     const t = policy.TASKS[id];
     return Number.isFinite(t.ctxBudget) && t.ctxBudget > 0 &&

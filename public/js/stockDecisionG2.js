@@ -179,6 +179,43 @@
 
   // [第69条] 「等外部供料」统一文案：一个字都不许改成 0 / 「未取数」/ 估算
   var FEED_TEXT = '等外部供料，未取到';
+  // [第138条 S4] 外部供料 G2 角标判定：confidence 白名单与后端 FEED_SCHEMA.confidenceEnum 去 'unavailable' 等价（测试直接对拍，不改 decisionFeed.js；前端不 require 服务端）
+  var FEED_CONFIDENCE_WHITELIST = Object.freeze(['high', 'mid', 'low']);
+  function isFeedConfidence(c) { return typeof c === 'string' && FEED_CONFIDENCE_WHITELIST.indexOf(c) >= 0; }
+  function isFeedVerdict(v) { return typeof v === 'string' && v.trim().length > 0; }
+  /**
+   * 判定决策 feed.points 是否存在「足够支撑部分参考」的供料证据：
+   *   - feed.ok===true 且 expired!==true；points 必须是字典（非数组、至少 1 键）；
+   *   - 普通点（含 role:'feed' / role:'feedscore'）：verdict 非空字符串且 confidence ∈ high|mid|low；
+   *   - fun.m4 只按 parts 逐段判，任一段满足即 true；全 unavailable/空/非白名单不算；
+   *   - 不读 g2.items[].points 与 internal 兜底点。
+   */
+  function hasFeedEvidence(feed) {
+    if (!feed || typeof feed !== 'object') return false;
+    if (feed.ok !== true || feed.expired === true) return false;
+    var pts = feed.points;
+    if (!pts || typeof pts !== 'object' || Array.isArray(pts)) return false;
+    var keys = Object.keys(pts);
+    if (!keys.length) return false;
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i];
+      var p = pts[key];
+      if (!p || typeof p !== 'object' || Array.isArray(p)) continue;
+      if (p.internal === true) continue;
+      if (key === 'fun.m4') {
+        var parts = p.parts;
+        if (!parts || typeof parts !== 'object') continue;
+        var pk = Object.keys(parts);
+        for (var j = 0; j < pk.length; j++) {
+          var seg = parts[pk[j]];
+          if (seg && typeof seg === 'object' && !Array.isArray(seg) && isFeedVerdict(seg.verdict) && isFeedConfidence(seg.confidence)) return true;
+        }
+        continue;
+      }
+      if (isFeedVerdict(p.verdict) && isFeedConfidence(p.confidence)) return true;
+    }
+    return false;
+  }
   // [第69条] 逻辑止损与退出条件：静态清单（纯文本方框，不渲染 input，物理上无法联动）
   var LOGIC_STOP_LIST = ['业绩证伪', '行业逻辑逆转', '护城河实质性侵蚀', '估值透支需减仓', '盈利达标分批兑现', '行业集中度超限'];
 
@@ -1601,6 +1638,8 @@
     IVD_STD_TEMPLATES: IVD_STD_TEMPLATES,
     IVD_SUMMARY_TEXT: IVD_SUMMARY_TEXT,
     FEED_TEXT: FEED_TEXT,
+    FEED_CONFIDENCE_WHITELIST: FEED_CONFIDENCE_WHITELIST,
+    hasFeedEvidence: hasFeedEvidence,
     LOGIC_STOP_LIST: LOGIC_STOP_LIST,
     // [第55条] ① 位置法（导出供守卫与其它模块复用，避免第二处实现漂移）
     valuationByPosition: valuationByPosition,

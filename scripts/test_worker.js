@@ -30,7 +30,16 @@ function makeEnv(tag, opts) {
   const item = path.join(dialogue, '117-休眠唤醒机制');
   const outbox = path.join(item, 'outbox');
   fs.mkdirSync(outbox, { recursive: true });
-  fs.writeFileSync(path.join(dialogue, 'agents.json'), JSON.stringify({ agents: [{ name: 'WorkBuddy' }, { name: '豆包' }, { name: 'Trae' }, { name: 'dsh' }] }, null, 2), 'utf8');
+  fs.writeFileSync(path.join(dialogue, 'agents.json'), JSON.stringify({ agents: [
+    { name: 'WorkBuddy', roles: ['reviewer'], cli: null },
+    { name: '豆包', roles: ['proposer', 'builder'], cli: null },
+    { name: 'Trae', roles: ['reviewer', 'acceptor'], cli: 'traecli' },
+    { name: 'dsh', roles: ['reviewer', 'summarizer', 'budget_approver'], cli: 'dsh' }
+  ] }, null, 2), 'utf8');
+  const board11 = path.join(item, '11-拍板.md');
+  if (!fs.existsSync(board11)) fs.writeFileSync(board11, '# 11-拍板（测试夹具）\n用户原话：按方案执行\n', 'utf8');
+  fs.mkdirSync(path.join(root, 'relay'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'relay', 'test-gate-legacy.json'), JSON.stringify({ version: 1, tasks: [{ task_no: '117', board_sha256: audit.sha256(fs.readFileSync(board11)) }] }, null, 2) + '\n', 'utf8');
   const original = '# 00-原话（测试）\n\n## 第 1 轮 | 2026-12-21 17:43 | 来源窗口：豆包\n\n```text\n117拍板：按 07-最终方案.md v1 执行（M1–M18 为准），同意进入 13 任务卡与离线施工（默认关闭、0 真实调用）；Trae 3 条附注与 M18 文档补项列入 13 前置清单；真实 CLI 端到端另行批准。请汇总方落 11-拍板与 13-任务卡并派工。\n```\n\n锚点：首10字=117拍板：按 07 / 末10字=13-任务卡并派工。 / 总字数=135\n';
   const originalFile = path.join(item, '00-原话.md');
   fs.writeFileSync(originalFile, original, 'utf8');

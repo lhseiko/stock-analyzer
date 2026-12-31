@@ -495,26 +495,18 @@ check('A17 calcLongTerm 不再出现旧 offset 变量；longTermJudgment 缺失�
 });
 
 // ============================================================
-console.log('\n[F4-2/A8] AI 总结上下文/提示词/版本');
-check('A8 context 含 score/components/winding/gate；STAGE2 含矛盾与不得简化；版本已升', () => {
-  const M = require(path.join(ROOT, 'lib/ai/techCardSummary'));
-  assert.notStrictEqual(M.TECH_CARD_SUMMARY_VERSION, '20261217a');
-  const ctx = M._normalizeContext({ symbol: '600909', longTermVerdict: '震荡', longTermScore: -0.5, longTermComponents: { slope: 0, position: -1, macd: 0.5 }, longTermWinding: false, longTermGate: '' });
-  assert.strictEqual(ctx.longTermScore, -0.5);
-  assert.ok(/slope=0/.test(ctx.longTermComponents || ''));
-  assert.strictEqual(ctx.longTermWinding, false);
-  assert.ok('longTermGate' in ctx);
-  const msgs = M._buildStage2Messages([{ label: M.CARD_LABELS[0], summary: '长期震荡 -0.5' }], ctx);
-  const all = msgs.map(m => m.content).join('\n');
-  assert.ok(/长期趋势评分/.test(all) && /-0\.5/.test(all), 'stage2 payload 缺新字段');
-  assert.ok(M.STAGE2_SYSTEM_PROMPT.includes('评分与判定') || M.STAGE2_SYSTEM_PROMPT.includes('score 与 verdict'));
-  assert.ok(/矛盾/.test(M.STAGE2_SYSTEM_PROMPT) && /不得简化/.test(M.STAGE2_SYSTEM_PROMPT));
-  assert.ok(M.STAGE1_SYSTEM_PROMPT.includes('score=') && /不一致|矛盾/.test(M.STAGE1_SYSTEM_PROMPT));
-  const cleaned = M._cleanSummary('短期偏强但评分与判定冲突，信号有分歧/矛盾，需继续观察。', 800);
-  assert.ok(cleaned.includes('评分与判定冲突'), 'cleanSummary 不应删掉矛盾字样');
-  // app.js 采集上下文接线
+console.log('\n[F4-2/A8] 第144条退役合同：AI 总结本地生成链已删除/只读保留');
+check('A8 旧模块不可加载、版本常量原值 20261218a、采集/提示词/生成入口删除、只读 GET 保留', () => {
+  assert.ok(!fs.existsSync(path.join(ROOT, 'lib/ai/techCardSummary.js')), '旧 techCardSummary.js 仍存在');
+  let err = null; try { require(path.join(ROOT, 'lib/ai/techCardSummary')); } catch (e) { err = e; }
+  assert.ok(err && /MODULE_NOT_FOUND|Cannot find module/.test(String(err.code || err.message)), '旧模块仍可 require');
+  const P = require(path.join(ROOT, 'lib/ai/p3SummaryCache'));
+  assert.notStrictEqual(P.TECH_CARD_SUMMARY_VERSION, '20261217a');
+  assert.strictEqual(P.TECH_CARD_SUMMARY_VERSION, '20261218a');
   const app = fs.readFileSync(path.join(ROOT, 'public/js/app.js'), 'utf8');
-  ['longTermScore', 'longTermComponents', 'longTermWinding', 'longTermGate'].forEach(k => assert.ok(app.includes(k), 'app 缺 ' + k));
+  ['_collectTechCards', '_triggerTechCardSummary', 'techSummaryRegenBtn'].forEach(k => assert.ok(!app.includes(k), 'app 仍残留本地生成链：' + k));
+  assert.ok(app.includes('暂无本地旧缓存（只读，非外部答案）'), '只读空态文案缺失');
+  assert.ok(app.includes("fetch('/api/ai/tech-card-summary/' + encodeURIComponent(symbol))"), 'GET 只读缓存保留缺失');
 });
 
 // ============================================================

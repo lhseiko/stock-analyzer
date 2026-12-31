@@ -37,6 +37,27 @@
     const n = Number(v);
     return Number.isFinite(n) ? (Math.round(n * 10) / 10) + ' 亿元' : '—';
   }
+  // 第149条：降级快照必须披露的数据缺口（breadth=null / quote=null / completeness=xx）
+  function gapSummary(review, ver) {
+    const ctx = (ver && ver.context) || (review && review.context) || {};
+    const m = ctx.market || {};
+    const gaps = [];
+    const br = m.breadth;
+    const hasBr = !!(br && Object.keys(br).some(k => br[k] != null));
+    if (!hasBr) gaps.push('breadth=null');
+    const q = m.quote;
+    const hasQuote = !!(q && ((Array.isArray(q.index) && q.index.length) || q.code || q.name || q.price != null));
+    if (!hasQuote) gaps.push('quote=null');
+    const comp = (ver && ver.completeness && ver.completeness.score != null) ? ver.completeness.score
+      : (review && review.completeness && review.completeness.score != null ? review.completeness.score
+        : (ctx.meta && ctx.meta.completeness != null ? ctx.meta.completeness : null));
+    if (comp != null && Number(comp) < 100) gaps.push('completeness=' + comp);
+    return gaps.join('、');
+  }
+  function filterNews(items) {
+    const F = (typeof window !== 'undefined' && window.ReviewNewsFilter) || null;
+    return F ? F.filterReviewNews(items) : (Array.isArray(items) ? items : []);
+  }
   function localToday() {
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -141,7 +162,9 @@
     const llm = (ver && ver.llm) || (review && review.llm) || null;
     if (!llm) return '<div class="dr-llm-bar dr-llm-legacy">该日期为旧版结构化复盘，已按原结构还原展示；点右上角「手动重跑」可重新生成大模型 Markdown 报告。</div>';
     if (!llm.ok) {
-      return '<div class="dr-llm-bar dr-llm-degraded">⚠ AI 生成暂不可用，当前展示当日数据摘要，已照常发布（不因缺数据拦截）。' +
+      const gaps = gapSummary(review, ver);
+      return '<div class="dr-llm-bar dr-llm-degraded"><b>⚠️ AI 分析失败 · 当日数据快照，非分析</b>' +
+        (gaps ? '<br><span class="dr-meta">数据缺口：' + esc(gaps) + '</span>' : '') +
         (llm.error ? '<br><span class="dr-meta">原因：' + esc(llm.error) + '</span>' : '') + '</div>';
     }
     const bits = ['✦ 本报告由大模型生成'];
@@ -156,13 +179,14 @@
    * [20261116d] 降级快照的可读版：不再把 Context JSON 原样倾倒给用户。
    * 只做「字段 → 表格/条目」的如实转写，不写推演、不下结论；字段缺失就省略或写「—」。
    */
-  function snapshotMarkdown(ctx) {
+  function snapshotMarkdown(ctx, gaps) {
     const c = ctx || {};
     const m = c.market || {};
     const d = (c.meta && c.meta.reviewDate) || '';
     const L = [];
     L.push('# 每日复盘 · ' + d + '（数据快照）', '');
-    L.push('> AI 生成暂不可用，下面是工作台采集到的当日数据，只做如实罗列、不做推演；右上角「手动重跑」可生成完整版。', '');
+    L.push('> ⚠️ AI 分析失败 · 当日数据快照，非分析。下面是工作台采集到的当日数据，只做如实罗列、不做推演；右上角「手动重跑」可生成完整版。', '');
+    if (gaps) L.push('> 数据缺口：' + gaps, '');
 
     const q = m.quote || {};
     const b = m.breadth || null;
@@ -231,9 +255,10 @@
       L.push('');
     }
 
-    if (Array.isArray(c.news) && c.news.length) {
-      L.push('## 消息面（前 5 条）', '');
-      c.news.slice(0, 5).forEach(n => L.push('- ' + mdCell(n.title || '（无标题）') + (n.source ? '（' + mdCell(n.source) + '）' : '')));
+    const relNews = filterNews(c.news);
+    if (relNews.length) {
+      L.push('## 消息面（' + relNews.length + ' 条）', '');
+      relNews.forEach(n => L.push('- ' + mdCell(n.title || '（无标题）') + (n.source ? '（' + mdCell(n.source) + '）' : '')));
       L.push('');
     }
 
@@ -311,18 +336,30 @@
   function renderVersion(review, ver, today) {
     const main = $('drMain');
     const date = (review && review.reviewDate) || (today && today.date) || S.date || '';
+    // 第149条四态：on + M104 done_ext 时主区不渲染任何本地旧版/降级快照，交由 refreshM104 只显示外部答案或待供料空态
+    const externalOnly = !!(window.ExamFieldRenderers && typeof window.ExamFieldRenderers.m104LocalAllowed === 'function' && !window.ExamFieldRenderers.m104LocalAllowed());
+    if (externalOnly) {
+      main.hidden = false; main.style.display = '';
+      main.innerHTML = '<div class="dr-loading">正在加载外部 AI 每日复盘…</div>';
+      setStatus(today, review, ver);
+      if (window.ExamFieldRenderers) window.ExamFieldRenderers.refreshM104(date, false, gapSummary(review, ver));
+      return;
+    }
+    const gaps = gapSummary(review, ver);
     const rawMd = (ver && ver.markdown) || (review && review.markdown) || '';
     const md = rawMd || (ver && ver.sections ? legacySectionsToMarkdown(ver.sections) : '');
     // [20261116d] AI 降级时不再把落盘的 JSON 快照原样渲染，改由 Context 生成可读摘要；
     // 旧记录（已存 JSON 快照）也走这里，无需重跑即可正常阅读；没有 context 时才回退原文。
     const degraded = !!(ver && ver.llm && ver.llm.ok === false);
     const ctx = (ver && ver.context) || (review && review.context) || null;
-    const bodyMd = (degraded && ctx) ? snapshotMarkdown(ctx) : md;
+    const bodyMd = (degraded && ctx) ? snapshotMarkdown(ctx, gaps) : md;
+    main.hidden = false; main.style.display = '';
     const dateHeading = date ? '<div class="dr-review-date">📅 <span>' + esc(date) + '</span> 盘后复盘</div>' : '';
     main.innerHTML = dateHeading + noticeBar(review, ver) + versionBar(review, ver && ver.version) + llmBar(review, ver) + markdownHtml(bodyMd);
     decorateWatchPool(main);
     setStatus(today, review, ver);
     bindVersionButtons(review, today);
+    if (window.ExamFieldRenderers) window.ExamFieldRenderers.refreshM104(date);
   }
 
   function bindVersionButtons(review, today) {
@@ -336,8 +373,16 @@
     const ver = currentVersion(review);
     const main = $('drMain');
     if (!ver) {
+      if (window.ExamFieldRenderers && typeof window.ExamFieldRenderers.m104LocalAllowed === 'function' && !window.ExamFieldRenderers.m104LocalAllowed()) {
+        main.hidden = false; main.style.display = '';
+        main.innerHTML = '<div class="dr-loading">正在加载外部 AI 每日复盘…</div>';
+        setStatus(today, review, null);
+        if (window.ExamFieldRenderers) window.ExamFieldRenderers.refreshM104((review && review.reviewDate) || (today && today.date) || S.date || '', false, '');
+        return;
+      }
       main.innerHTML = '<div class="dr-empty">当日尚无复盘记录。交易日 15:35 自动生成，或点击右上角「手动重跑」。</div>';
       setStatus(today, review, null);
+      if (window.ExamFieldRenderers) window.ExamFieldRenderers.refreshM104((review && review.reviewDate) || (today && today.date) || S.date || '');
       return;
     }
     renderVersion(review, ver, today);
@@ -371,6 +416,7 @@
           '<h2>今日休市</h2><p>' + esc(d.date) + ' 为非交易日（' + esc((d.calendar && d.calendar.day_type) || '休市') + '），不生成当日复盘。</p>' +
           '<button class="btn-secondary" type="button" id="drViewHistoryBtn">查看最近一份复盘</button></div>';
         setStatus(d, d.review, currentVersion(d.review));
+        if (window.ExamFieldRenderers) window.ExamFieldRenderers.refreshM104(d.date);
         const vb = $('drViewHistoryBtn');
         if (vb) vb.addEventListener('click', loadLatest);
         stopPoll();
@@ -387,6 +433,7 @@
       else {
         main.innerHTML = '<div class="dr-empty">当日尚无复盘记录。交易日 15:35 自动生成，或点击右上角「手动重跑」。</div>';
         setStatus(d, null, null);
+        if (window.ExamFieldRenderers) window.ExamFieldRenderers.refreshM104(d.date);
       }
     } catch (e) {
       main.innerHTML = '<div class="dr-empty">加载失败：' + esc(e.message) + '</div>';
@@ -437,7 +484,9 @@
       }
     } catch (e) {
       main.innerHTML = '<div class="dr-empty">查询失败：' + esc(e.message) + '</div>';
+      if (window.ExamFieldRenderers) window.ExamFieldRenderers.refreshM104(date);
     }
+    if (window.ExamFieldRenderers) window.ExamFieldRenderers.refreshM104(date);
   }
 
   function switchView(v) {
@@ -455,6 +504,11 @@
 
   async function rerun() {
     const target = S.date || localToday();
+    if (window.ExamFieldRenderers && !window.ExamFieldRenderers.m104LocalAllowed()) {
+      const note = $('drToolbarNote'); if (note) note.textContent = 'M104 已外包且 EXAM_OUTSOURCE=on：不新调本地 daily_review 模型，直接展示外部复盘（无有效答案时回退已有本地/空态）';
+      if (window.ExamFieldRenderers) window.ExamFieldRenderers.refreshM104(target, true);
+      return;
+    }
     if (!window.confirm('手动重跑 ' + target + ' 的复盘？\n将重新采集数据并调用大模型生成一篇新的 Markdown 复盘（约 1-3 分钟）。')) return;
     const btn = $('drRerunBtn');
     btn.disabled = true;
@@ -504,5 +558,6 @@
       loadToday();
     },
     loadToday, loadByDate, rerun,
+    _snapshotMarkdown: snapshotMarkdown, _gapSummary: gapSummary, _llmBar: llmBar,
   };
 })();

@@ -1,0 +1,60 @@
+{
+  "questionId": "Q_M080",
+  "moduleIds": [
+    "M080"
+  ],
+  "title": "行业景气度",
+  "mode": "card_ext",
+  "subjectKind": "sector",
+  "targetKind": "sector",
+  "targetSlug": {
+    "kind": "sector",
+    "pattern": "^IND-[A-Za-z0-9._-]{1,60}$"
+  },
+  "collectDate": {
+    "kind": "market",
+    "format": "YYYY-MM-DD"
+  },
+  "fields": [
+    {
+      "name": "prosperity",
+      "type": "string",
+      "kind": "opinion",
+      "required": true,
+      "minLen": 1,
+      "maxLen": 800
+    }
+  ],
+  "feedModule": "M080",
+  "forbiddenFields": [
+    "verdict",
+    "score",
+    "confidence",
+    "accuracy",
+    "rows",
+    "rank",
+    "tag",
+    "extra",
+    "dataOrigin",
+    "state"
+  ],
+  "unknownFieldsPolicy": "ignore",
+  "validation": {
+    "enabled": true,
+    "forbidUnknownFields": false,
+    "maxUnsourcedOpinionRatio": 0.2
+  },
+  "shortCircuit": [
+    "industryProsperityAnalysis"
+  ],
+  "display": [
+    "externalBlock",
+    "#indProsperityCard"
+  ],
+  "cleanup": {
+    "deletePrompt": false
+  },
+  "ttl": {
+    "kind": "market"
+  }
+}

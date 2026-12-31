@@ -184,7 +184,7 @@ function listJsFiles(dir, acc) {
   let names = [];
   try { names = fs.readdirSync(dir); } catch (e) { return out; }
   for (const name of names) {
-    if (name === 'node_modules' || name === '.git' || name === 'tmp' || name === 'data') continue;
+    if (name === 'node_modules' || name === '.git' || name === 'tmp' || name === 'data' || name === '_backup' || name === 'dialogue') continue;
     // scripts/ 是测试夹具目录：那边的 `router.get('/api/ai/...')` 全是断言里的字符串，不是生产注册点。
     // 生产注册面 = routes/ + server.js + lib/ 等（测试脚本若真起服务，也只在本机端口自测，不对外）。
     if (name === 'scripts') continue;
@@ -291,22 +291,22 @@ section('扩展：夹具隔离与前端「过期不自动 POST」红线');
   const startIdx = appSrc.indexOf('async loadCapitalCardSummary(');
   ok(startIdx > 0, '前端存在 loadCapitalCardSummary');
   const tail = appSrc.slice(startIdx);
-  const endIdx = tail.indexOf('\n  async _triggerCapitalCardSummary(');
-  const loadBody = endIdx > 0 ? tail.slice(0, endIdx) : tail.slice(0, 5000);
+  const endIdx = tail.indexOf('\n  renderVolumeEngine(');
+  const loadBody = endIdx > 0 ? tail.slice(0, endIdx) : tail.slice(0, 3000);
   ok(loadBody.indexOf('method: \'POST\'') < 0 && loadBody.indexOf('method: "POST"') < 0,
     'loadCapitalCardSummary 内没有任何 POST（读缓存函数绝不自动生成）');
   ok(loadBody.indexOf('契约红线') >= 0 && loadBody.indexOf("status: 'empty'") >= 0,
     '读缓存函数：过期早返回 + 无内容走 empty 态（两条都不落 POST）');
 
-  // 生成入口只能由按钮回调触发（黄条里的按钮 onclick 绑到 _triggerCapitalCardSummary）
+  // [第144条] 本地生成链已清理：不再有「生成/重新生成」按钮或触发入口，只读空态保留
   const paintIdx = appSrc.indexOf('_paintCapitalSummaryFreshness(block) {');
   ok(paintIdx > 0, '存在 _paintCapitalSummaryFreshness（黄条/角标渲染）');
-  const paintBody = paintIdx > 0 ? appSrc.slice(paintIdx, paintIdx + 4000) : '';
-  ok(/capSummaryRegenBtn[\s\S]{0,600}_triggerCapitalCardSummary\(\)/.test(paintBody),
-    '「重新生成」按钮绑定到唯一生成入口（点击才生成，不自动）');
+  const paintBody = paintIdx > 0 ? appSrc.slice(paintIdx, paintIdx + 2500) : '';
+  ok(!/capSummaryRegenBtn|_triggerCapitalCardSummary/.test(paintBody) && paintBody.includes('暂无本地旧缓存（只读，非外部答案）'),
+    '第144条：资金总结只读渲染不再含生成按钮/触发入口，空态保持只读文案');
 
   const postUrlCount = (appSrc.match(/fetch\('\/api\/ai\/capital-card-summary'/g) || []).length;
-  ok(postUrlCount === 1, `前端只有 1 处 POST 该接口（实测 ${postUrlCount}）`);
+  ok(postUrlCount === 0, `第144条：前端不再 POST 资金总结接口（实测 ${postUrlCount}，应为 0）`);
   ok(appSrc.indexOf('expired: j.expired === true') >= 0, 'GET 命中时把 expired 记进状态（供黄条用）');
   ok(appSrc.indexOf("status: 'empty'") >= 0, '无内容态用 empty，不落到 POST');
   ok(appSrc.indexOf('不会自动重新生成') >= 0, '黄条文案明示「不会自动重新生成」');
