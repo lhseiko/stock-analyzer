@@ -1,3 +1,4 @@
+// @test-scope: local（纯本地临时目录/127.0.0.1 回环测试，无外网访问）
 'use strict';
 const T = require('./test_157_helpers');
 const fs = require('fs');
@@ -160,7 +161,26 @@ T.test('real_cli_fake_transport_full_chain_to_backfill', async () => {
     }
     store.createPaper({ examId, moduleId: 'M037', routeId: 'M037-daily', scopeKey: '601318', tradeDate: '2026-12-31', priorityClass: 'normal' });
     store.transition(examId, '已出卷');
-    const md = '# M037 测试卷\n\n请输出 JSON。\n';
+    // 158 材料门要求卷面含“## 随附材料 … ### 1.”结构；夹具同步升级，不再使用旧薄卷
+    const md = [
+      '# M037 测试卷',
+      '',
+      '## 题目',
+      '',
+      '请输出 JSON。',
+      '',
+      '## 随附材料',
+      '',
+      '### 1. 测试日行情（2026-12-31）',
+      '',
+      '- 参考链接：https://www.cninfo.com.cn/x',
+      '- 收盘：100',
+      '',
+      '## 请回答',
+      '',
+      '1. 请围绕「估值结论」按材料作答。',
+      '',
+    ].join('\n');
     const rel = 'exam/run/papers/2026-12-31/' + examId + '.md';
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), md, 'utf8');

@@ -1,3 +1,4 @@
+// @test-scope: local（纯本地临时目录/127.0.0.1 回环测试，无外网访问）
 'use strict';
 const fs = require('fs');
 const path = require('path');

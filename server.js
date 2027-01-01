@@ -1837,6 +1837,35 @@ app.use(moduleSyncRoutes); // 20261024h：模块联动应答机制（依赖图 /
 app.use(healthRoutes); // [4-1 Strangler] 健康检查 + 数据面板子路由挂载（/api/health + /api/health/dashboard）
 app.use('/api/exam', require('./lib/examRoutes')); // [第 135 条 P0] 试卷化只读接口：modules / feed / config（EXAM_OUTSOURCE 默认 off）/ 未登记告警
 app.use('/api/exam/runner', require('./lib/examRunnerRoutes')); // [第 157 条] 非 G4 受控接口：平台化 feed 读取 / 受控建卷 / v17 ops（loopback only）
+// [第 161 条 B 方案] M-B inbox 常驻扫描器随 3005 进程创建，listen 成功后启动；只自动导入，不自动阅卷/写候选。
+const examEmergencyInbox = require('./lib/examEmergencyInbox');
+const examEmergencyInboxMonitor = examEmergencyInbox.createInboxMonitor({
+  intervalMs: Number(process.env.SA_EMERGENCY_INBOX_INTERVAL_MS) || 3000,
+  heartbeatMs: Number(process.env.SA_EMERGENCY_INBOX_HEARTBEAT_MS) || 10000,
+  onResult: (_result, summary) => {
+    if (summary && summary.freshFiles > 0) {
+      console.log(`  [第161条][M-B inbox] 新处理 ${summary.freshFiles} 个答卷文件：${(summary.packages || []).join(', ')}`);
+    }
+  },
+  onError: (e) => console.error('  [第161条][M-B inbox] 扫描失败（不阻断工作台）:', e && e.message || e),
+});
+// [第161条 WB自动提交生产化] 只轮询 WB 已落盘 review；grant 未显式 autoSubmit 时只跳过，不扣次数。
+const examEmergencyReviewWatcher = require('./lib/examEmergencyReviewWatcher');
+const examEmergencyReviewMonitor = examEmergencyReviewWatcher.createReviewMonitor({
+  intervalMs: Number(process.env.SA_EMERGENCY_REVIEW_INTERVAL_MS) || 5000,
+  heartbeatMs: Number(process.env.SA_EMERGENCY_REVIEW_HEARTBEAT_MS) || 30000,
+  onResult: (result) => {
+    const c = result && result.counts;
+    if (c && (c.submitted > 0 || c.blocked > 0 || c.retry > 0)) {
+      console.log(`  [第161条][WB review] 提交 ${c.submitted}、幂等 ${c.idempotent}、跳过 ${c.skipped}、阻断 ${c.blocked}、等待重试 ${c.retry}`);
+    }
+  },
+  onError: (e) => console.error('  [第161条][WB review] 扫描失败（不阻断工作台）:', e && e.message || e),
+});
+app.use('/api/exam/emergency', require('./lib/examEmergencyRoutes').createEmergencyRouter({
+  inboxMonitor: examEmergencyInboxMonitor,
+  reviewMonitor: examEmergencyReviewMonitor,
+})); // [第 161 条] 人工转运/应急 grant/候选 feed/M-B 本地桥/WB review 自动提交（loopback only）
 app.use(capitalFlowRoutes); // [4-1 Strangler 第二切片] 资金量能子路由挂载（/api/capital-flow/:symbol）
 
 // 个股市值历史走势（亿元，日频），供行业分析页叠加当前股票市值双坐标轴
@@ -3799,6 +3828,36 @@ function startExamReaperScheduler() {
   sch.start();
   return sch;
 }
+// [第 161 条 B 方案] M-B 目录桥随 3005 启动补扫；只使用工作台进程内轮询，不碰 Windows 计划任务/服务/启动项。
+function startExamEmergencyInboxWatcher() {
+  if (process.env.SA_EMERGENCY_INBOX_WATCHER === '0' || process.env.SA_EMERGENCY_INBOX_WATCHER === 'off') {
+    console.log('  [第161条][M-B inbox] SA_EMERGENCY_INBOX_WATCHER=off，已跳过常驻扫描');
+    return null;
+  }
+  try {
+    const status = examEmergencyInboxMonitor.start();
+    console.log(`  [第161条][M-B inbox] 启动补扫与 ${status.intervalMs}ms 轮询；只自动导入，不自动阅卷/写候选`);
+    return status;
+  } catch (e) {
+    console.error('  [第161条][M-B inbox] 启动失败（不阻断工作台）:', e && e.message || e);
+    return null;
+  }
+}
+// [第161条 WB自动提交生产化] 随用户自有3005窗口启动；不注册系统服务/计划任务。
+function startExamEmergencyReviewWatcher() {
+  if (process.env.SA_EMERGENCY_REVIEW_WATCHER === '0' || process.env.SA_EMERGENCY_REVIEW_WATCHER === 'off') {
+    console.log('  [第161条][WB review] SA_EMERGENCY_REVIEW_WATCHER=off，已跳过自动提交扫描');
+    return null;
+  }
+  try {
+    const status = examEmergencyReviewMonitor.start();
+    console.log(`  [第161条][WB review] 启动补扫与 ${status.intervalMs}ms 轮询；仅提交 grant.autoSubmit=true 的 WB 落盘结论`);
+    return status;
+  } catch (e) {
+    console.error('  [第161条][WB review] 启动失败（不阻断工作台）:', e && e.message || e);
+    return null;
+  }
+}
 // [第 157 条 C6] v17 ops 3005 进程内定时器：启动 sweep + 60s tick + 09:00 边界 / 09:20 preopen / TTL。
 // 仅本地账本与 PaperStore transition（不调模型/不联网）；默认 config.exam-runner.json enabled=false 时不启用，避免未经授权改动运行态。
 let examRunnerSchedulerInstance = null;
@@ -4167,6 +4226,10 @@ const server = app.listen(port, '127.0.0.1', () => {
     startExamReaperScheduler();
     // [第 157 条 C6] v17 ops 定时器（默认 enabled=false 时不启用）
     startExamV17OpsScheduler();
+    // [第 161 条 B 方案] M-B inbox 启动补跑 + 常驻轮询（本地文件导入，不调模型）
+    startExamEmergencyInboxWatcher();
+    // [第161条 WB自动提交生产化] review JSON 启动补扫 + 常驻轮询（仍受逐 grant autoSubmit 控制）
+    startExamEmergencyReviewWatcher();
     // 启动后做一次静默首扫；后台 AI 总开关开启时不扫，避免每次重启都静默调用 LLM 计费。
     if (process.env.SA_NO_BG_AI === '1') {
       console.log('  [事件] 后台 AI 总开关(SA_NO_BG_AI=1)已启用，跳过启动首扫');

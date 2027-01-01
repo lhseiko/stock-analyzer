@@ -1,3 +1,4 @@
+// @test-scope: local（纯本地临时目录/127.0.0.1 回环测试，无外网访问）
 'use strict';
 const T = require('./test_157_helpers');
 const fs = require('fs');
@@ -96,6 +97,21 @@ T.test('v17_bridge', async () => {
     T.eq(missSources.code, 'CONTENT_MISSING');
     const fut = Object.assign({}, good99, { sources: [{ url: 'https://example.com/a', date: '2027-01-02' }] });
     T.eq(Bridge.validateV17Answer({ contract: c99, paper: paper99, answer: fut, transportMeta: tm('glm'), now }).code, 'SOURCE_DATE_OUT_OF_WINDOW');
+
+    // 7b) 禁用字段嵌套也拒收（M023 levels 内藏 volumeRatio；更深层 evidence[0].metrics.ma5 同样拒收）
+    const c23 = contracts.modules.M023;
+    const paper23 = { examId: 'M023-601318-20261231-1530', module: 'M023', paperId: 'P-23', paperSha256: 'd'.repeat(64), takerPlatform: 'glm', allowedDomains: ['example.com'], windowKind: 'market', ttlKind: 'market', collectDate: '2026-12-31' };
+    const good23 = { technicalSummary: '均线多头排列，量能温和放大，短线偏强', levels: [{ label: '支撑位', priceNote: '关注前低附近', reasoning: '缩量回踩不破' }], evidence: [{ url: 'https://example.com/a', date: '2026-12-31' }], asOf: '2026-12-31' };
+    const pass23 = Bridge.validateV17Answer({ contract: c23, paper: paper23, answer: good23, transportMeta: tm('glm'), now, collectDate: '2026-12-31' });
+    T.ok(pass23.ok === true && pass23.level === 'pass', 'M023 valid nested answer pass: ' + JSON.stringify(pass23).slice(0, 200));
+    const nested23 = Object.assign({}, good23, { levels: [{ label: '压力位', volumeRatio: 1.82 }] });
+    const rNested23 = Bridge.validateV17Answer({ contract: c23, paper: paper23, answer: nested23, transportMeta: tm('glm'), now, collectDate: '2026-12-31' });
+    T.eq(rNested23.code, 'FIELD_NOT_ALLOWED');
+    T.ok(Array.isArray(rNested23.errors) && rNested23.errors.some((e) => e.field === 'levels[0].volumeRatio'), 'nested forbidden path: ' + JSON.stringify(rNested23.errors));
+    const deep23 = Object.assign({}, good23, { evidence: [{ url: 'https://example.com/a', date: '2026-12-31', metrics: { ma5: 10.2 } }] });
+    const rDeep23 = Bridge.validateV17Answer({ contract: c23, paper: paper23, answer: deep23, transportMeta: tm('glm'), now, collectDate: '2026-12-31' });
+    T.eq(rDeep23.code, 'FIELD_NOT_ALLOWED');
+    T.ok(Array.isArray(rDeep23.errors) && rDeep23.errors.some((e) => e.field === 'evidence[0].metrics.ma5'), 'deep nested forbidden path: ' + JSON.stringify(rDeep23.errors));
 
     // 8) feed 桥：只有 review pass + validation pass 才写；四平台各自 feedId；同内容 no-op、不同内容 conflict
     const base = { validation: pass, paper: paper37, takerPlatform: 'glm', collectDate: '2026-12-31', validUntil: pass.validUntil, ttlKind: 'market' };

@@ -7,13 +7,16 @@ const I = require('../lib/examIngest');
 T.test('platforms', async () => {
   const cfg = EP.loadRunnerConfig();
   const list = EP.listPlatforms({ config: cfg });
-  T.eq(list.map((p) => p.id), ['chatgpt', 'deepseek', 'glm', 'qwen'], 'merged platforms');
-  for (const id of ['deepseek', 'qwen', 'glm', 'chatgpt']) T.ok(EP.isKnownTaker(id), 'known ' + id);
+  T.eq(list.map((p) => p.id), ['chatgpt', 'deepseek', 'doubao_emergency', 'glm', 'manual_external', 'manual_transport', 'qwen'], 'merged platforms');
+  for (const id of ['deepseek', 'qwen', 'glm', 'chatgpt', 'manual_external', 'manual_transport', 'doubao_emergency']) T.ok(EP.isKnownTaker(id), 'known ' + id);
   T.ok(!EP.isKnownTaker('unknown-ai'), 'unknown rejected');
   T.eq(EP.suffixFor('deepseek'), '');
   T.eq(EP.suffixFor('qwen'), '-qwen');
   T.eq(EP.suffixFor('glm'), '-glm');
   T.eq(EP.suffixFor('chatgpt'), '-chatgpt');
+  T.eq(EP.suffixFor('manual_external'), '-manual');
+  T.eq(EP.suffixFor('manual_transport'), '-mt');
+  T.eq(EP.suffixFor('doubao_emergency'), '-doubao-emergency');
   T.eq(EP.suffixFor('nope'), null);
   const examId = 'M037-601318-20261231-1530';
   T.eq(F.feedIdFor(examId, 'deepseek'), examId);

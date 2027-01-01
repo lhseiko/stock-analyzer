@@ -14,7 +14,12 @@
   "fileBridgeEnabled": false,
   "feedSourcesEnabled": false,
   "opsTriggerEnabled": false,
-  "externalModels": ["deepseek", "qwen", "glm", "chatgpt"],
+  "externalModels": [
+    "deepseek",
+    "qwen",
+    "glm",
+    "chatgpt"
+  ],
   "billing": {
     "basis": "actual_usage",
     "paidOverflowTeacher": "WorkBuddy",
@@ -40,7 +45,12 @@
     "workbuddyDaily": 20,
     "traeDailyOverflow": 0,
     "dshDailyOverflow": 0,
-    "panelOrder": ["WorkBuddy", "Trae", "dsh", "豆包"]
+    "panelOrder": [
+      "WorkBuddy",
+      "Trae",
+      "dsh",
+      "豆包"
+    ]
   },
   "platforms": [
     {
@@ -63,7 +73,7 @@
       "name": "智谱清言",
       "entry": "https://chatglm.cn",
       "takerSuffix": "-glm",
-      "enabled": false,
+      "enabled": true,
       "free": true,
       "selectors": {
         "input": "textarea",
@@ -74,6 +84,21 @@
         "onboardingSkip": ".onboarding-tour__skip",
         "historyButton": ".sidebar-rail-history",
         "historyRow": ".sidebar-recent__row"
+      }
+    },
+    {
+      "id": "qwen",
+      "name": "国内千问",
+      "entry": "https://www.qianwen.com",
+      "takerSuffix": "-qwen",
+      "enabled": true,
+      "free": true,
+      "selectors": {
+        "input": "[data-slate-editor=\"true\"]",
+        "send": "button[aria-label=\"发送消息\"]",
+        "reply": ".qk-markdown-complete",
+        "login": "button[aria-haspopup=\"menu\"] span[title]",
+        "captcha": "[class*=captcha], iframe[src*=captcha]"
       }
     },
     {
@@ -100,16 +125,40 @@
     "headless": true,
     "profilesDir": "exam/run/browser-profiles",
     "debugHost": "127.0.0.1",
-    "debugPortRange": [0, 0],
+    "debugPortRange": [
+      0,
+      0
+    ],
     "minMajorVersion": 100,
     "disallowAiBrowsers": true,
-    "aiBrowserProcessPatterns": ["doubao", "muse", "豆包"]
+    "aiBrowserProcessPatterns": [
+      "doubao",
+      "muse",
+      "豆包"
+    ]
   },
   "inputSnapshotTtl": {
-    "M037": { "ruleKey": "market", "mode": "sameDay", "ttlKey": "market" },
-    "M038": { "ruleKey": "disclosure", "mode": "latestValid", "ttlKey": "opinion", "days": 90 },
-    "M064": { "ruleKey": "market", "mode": "latestValid", "ttlKey": "market" },
-    "M065": { "ruleKey": "announcement", "mode": "latestValid", "ttlKey": "market" }
+    "M037": {
+      "ruleKey": "market",
+      "mode": "sameDay",
+      "ttlKey": "market"
+    },
+    "M038": {
+      "ruleKey": "disclosure",
+      "mode": "latestValid",
+      "ttlKey": "opinion",
+      "days": 90
+    },
+    "M064": {
+      "ruleKey": "market",
+      "mode": "latestValid",
+      "ttlKey": "market"
+    },
+    "M065": {
+      "ruleKey": "announcement",
+      "mode": "latestValid",
+      "ttlKey": "market"
+    }
   },
   "scheduler": {
     "owner": "workbench_process",

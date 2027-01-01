@@ -151,16 +151,34 @@
     const rv = feed.review || {};
     const flags = [];
     if (feed.notice) flags.push(esc(feed.notice));
-    const takerLabel = feed.takerPlatform === 'qwen' ? '千问 Qwen' : 'DeepSeek';
-    const pts = Array.isArray(f.points) ? f.points : (f.points ? [f.points] : []);
-    const risks = Array.isArray(f.risks) ? f.risks : (f.risks ? [f.risks] : []);
+    const takerMap = { qwen: '千问 Qwen', deepseek: 'DeepSeek', glm: '智谱清言 GLM', chatgpt: 'ChatGPT' };
+    const takerLabel = takerMap[feed.takerPlatform] || feed.takerPlatform || '外部考生';
+    const reviewLabel = rv.mode === 'direct_internal_review'
+      ? '内部阅卷通过（' + esc(rv.reviewer || '') + '）'
+      : '双阅通过（' + esc((rv.reviewers || []).join(' + ')) + '）';
+    const isV17 = f.whatHappened != null || f.why != null || f.whatNext != null;
+    let bodyHtml = '';
+    if (isV17) {
+      const srcs = Array.isArray(f.sources) ? f.sources : [];
+      bodyHtml =
+        '<div class="sr-ef-item"><b>今天发生了什么：</b>' + esc(f.whatHappened || '') + '</div>' +
+        '<div class="sr-ef-item"><b>为什么会这样：</b>' + esc(f.why || '') + '</div>' +
+        '<div class="sr-ef-item"><b>之后怎么看：</b>' + esc(f.whatNext || '') + '</div>' +
+        '<div class="sr-ef-item"><b>数据截至：</b>' + esc(f.asOf || '') + '</div>' +
+        '<div class="sr-ef-item"><b>来源：</b>' + (srcs.length ? '<ul>' + srcs.map(function (x) { return '<li>' + esc((x && x.url) || x) + '（' + esc((x && x.date) || '') + '）</li>'; }).join('') + '</ul>' : '') + '</div>';
+    } else {
+      const pts = Array.isArray(f.points) ? f.points : (f.points ? [f.points] : []);
+      const risks = Array.isArray(f.risks) ? f.risks : (f.risks ? [f.risks] : []);
+      bodyHtml =
+        '<div class="sr-ef-item"><b>结论：</b>' + esc(f.conclusion || '') + '</div>' +
+        '<div class="sr-ef-item"><b>要点：</b>' + (pts.length ? '<ul>' + pts.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + '</div>' +
+        '<div class="sr-ef-item"><b>风险：</b>' + (risks.length ? '<ul>' + risks.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + '</div>' +
+        '<div class="sr-ef-item"><b>当日涨跌幅：</b>' + esc(f.changePct == null ? '' : f.changePct) + '%</div>';
+    }
     box.innerHTML =
       '<h4>外部试卷答案（已校验 · 仅作参考，非本地判断）</h4>' +
-      '<div class="sr-ef-meta">examId：' + esc(feed.examId || '') + ' · 交易日：' + esc(feed.collectDate || '') + ' · 股票：' + esc(feed.targetSlug || '') + ' · 考生：' + takerLabel + ' · 有效期至：' + esc(feed.validUntil || '') + ' · 双阅通过（' + esc((rv.reviewers || []).join(' + ')) + '）' + (flags.length ? '<br>' + flags.join(' ') : '') + '</div>' +
-      '<div class="sr-ef-item"><b>结论：</b>' + esc(f.conclusion || '') + '</div>' +
-      '<div class="sr-ef-item"><b>要点：</b>' + (pts.length ? '<ul>' + pts.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + '</div>' +
-      '<div class="sr-ef-item"><b>风险：</b>' + (risks.length ? '<ul>' + risks.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + '</div>' +
-      '<div class="sr-ef-item"><b>当日涨跌幅：</b>' + esc(f.changePct == null ? '' : f.changePct) + '%</div>';
+      '<div class="sr-ef-meta">examId：' + esc(feed.examId || '') + ' · 交易日：' + esc(feed.collectDate || '') + ' · 股票：' + esc(feed.targetSlug || '') + ' · 考生：' + takerLabel + ' · 有效期至：' + esc(feed.validUntil || '') + ' · ' + reviewLabel + (flags.length ? '<br>' + flags.join(' ') : '') + '</div>' +
+      bodyHtml;
     box.hidden = false;
   }
   function hideExamFeed() { const box = document.getElementById('srExamFeed'); if (box) { box.hidden = true; box.innerHTML = ''; } }

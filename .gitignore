@@ -65,6 +65,8 @@ exam/answers/
 exam/briefs/
 exam/mistakes/
 exam/state-log.jsonl
+exam/manual-transport/
+exam/review-emergency-grants/
 
 # 多 AI 桥接运行时日志与锁文件
 relay/muse-bridge/*.log

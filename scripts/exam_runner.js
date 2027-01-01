@@ -47,11 +47,19 @@ async function dispatchBatch(opts = {}) {
   for (const task of opts.tasks || []) {
     if (!task || !task.examId) continue;
     const examId = task.examId;
+    const platformKey = task.platformKey || task.platform || task.takerPlatform || null;
+    const accountKey = task.accountKey || task.account || task.profileKey || null;
     state.init(examId, { moduleId: task.moduleId || null, operatingDate: task.operatingDate || null });
     const gate = state.canSend(examId);
     if (!gate.ok) {
       journal.append({ type: 'dispatch_skipped', examId, reason: gate.code });
       results.push({ examId, skipped: true, code: gate.code });
+      continue;
+    }
+    if (opts.breaker && typeof opts.breaker.isOpen === 'function' && opts.breaker.isOpen(platformKey, accountKey)) {
+      const code = 'BREAKER_OPEN_MANUAL_OR_EMERGENCY_ONLY';
+      journal.append({ type: 'dispatch_skipped', examId, reason: code, platformKey, accountKey });
+      results.push({ examId, skipped: true, code, platformKey, accountKey });
       continue;
     }
     const attemptId = opts.attemptIdFor ? opts.attemptIdFor(task) : ('att_' + Date.now().toString(36) + '_' + results.length);
@@ -65,19 +73,32 @@ async function dispatchBatch(opts = {}) {
       if (!receipt || receipt.ok !== true) throw Object.assign(new Error('SEND_RECEIPT_INVALID'), { code: 'SEND_RECEIPT_INVALID' });
       state.markSent(examId, receipt, opts.now);
       metrics.recordDispatch({ examId, attemptId, receiptId: receipt.receiptId || null, status: 'sent' });
-      journal.append({ type: 'sent', examId, attemptId, receiptId: receipt.receiptId || null, duplicate: !!receipt.duplicate });
-      results.push({ examId, ok: true, status: 'sent', attemptId, receiptId: receipt.receiptId || null, conversationUrl: receipt.conversationUrl || null });
+      let breakerSuccess = null;
+      if (opts.breaker && typeof opts.breaker.recordSuccess === 'function') {
+        try { breakerSuccess = opts.breaker.recordSuccess({ platformKey, accountKey, examId, at: opts.now }); }
+        catch (breakerError) { journal.append({ type: 'breaker_record_failed', examId, code: breakerError.code || 'BREAKER_RECORD_FAILED' }); }
+      }
+      journal.append({ type: 'sent', examId, attemptId, receiptId: receipt.receiptId || null, duplicate: !!receipt.duplicate, breakerReset: !!(breakerSuccess && breakerSuccess.changed) });
+      results.push({ examId, ok: true, status: 'sent', attemptId, receiptId: receipt.receiptId || null, conversationUrl: receipt.conversationUrl || null, breaker: breakerSuccess });
     } catch (e) {
       const code = e && e.code ? e.code : 'SEND_FAILED_OUTCOME_UNKNOWN';
+      let breakerResult = null;
+      if (opts.breaker && typeof opts.breaker.recordError === 'function') {
+        try {
+          breakerResult = opts.breaker.recordError({ platformKey, accountKey, code, examId, at: opts.now });
+        } catch (breakerError) {
+          journal.append({ type: 'breaker_record_failed', examId, code: breakerError.code || 'BREAKER_RECORD_FAILED' });
+        }
+      }
       if (code === 'SEND_FAILED_BEFORE_IO' || code === 'CAPTCHA_REQUIRED') {
         state.markFailedBeforeSend(examId, code, opts.now);
-        journal.append({ type: 'send_failed_before_io', examId, attemptId, code });
-        results.push({ examId, ok: false, status: 'failed_before_send', code, attemptId });
+        journal.append({ type: 'send_failed_before_io', examId, attemptId, code, breakerSignal: breakerResult && breakerResult.signal || null });
+        results.push({ examId, ok: false, status: 'failed_before_send', code, attemptId, breaker: breakerResult });
       } else {
         state.markUnknownAfterSend(examId, code, opts.now);
         metrics.recordDispatch({ examId, attemptId, status: 'unknown_after_send', code });
-        journal.append({ type: 'unknown_after_send', examId, attemptId, code });
-        results.push({ examId, ok: false, status: 'unknown_after_send', code, attemptId });
+        journal.append({ type: 'unknown_after_send', examId, attemptId, code, breakerSignal: breakerResult && breakerResult.signal || null });
+        results.push({ examId, ok: false, status: 'unknown_after_send', code, attemptId, breaker: breakerResult });
       }
     }
   }
